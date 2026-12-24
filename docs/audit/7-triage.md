@@ -299,8 +299,9 @@ quotes them all. A paging property is refused under its own name and in
 its own words (`Page`: "is not valid for Page."), in camel case on Radarr,
 whose `type` names RFC 9110. Left: with several keys refused at once,
 Radarr lists them in an order of its own (Unarr sorts them, as Sonarr
-does); `paging.page=` (the parameter's prefix) is not read; `page` and
-`pageSize` below one are still taken as one, where the originals echo them.
+does); `paging.page=` (the parameter's prefix) is not read. (`page` and
+`pageSize` below one were taken as one until December 2026; they are now
+echoed and read as the originals do.)
 
 The same gaps on Radarr's side, which the triage did not cover, closed
 with them where there was something to close

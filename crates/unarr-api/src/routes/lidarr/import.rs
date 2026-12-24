@@ -218,6 +218,13 @@ pub async fn manual_import(State(state): State<AppState>, uri: Uri) -> ApiResult
         FilterFiles::None
     };
     let replace = p.bool("replaceExistingFiles", true);
+    // `GetMediaFiles(path, …)` insists on a folder when no download says
+    // where to look.
+    if folder.as_deref().is_none_or(|v| v.trim().is_empty())
+        && download_id.as_deref().is_none_or(|v| v.trim().is_empty())
+    {
+        return Err(ApiError::blank_path());
+    }
     let env = state.commands()?.music_env().await?;
     let downloads = state.music_downloads().clone();
     let items = tokio::task::spawn_blocking(move || {

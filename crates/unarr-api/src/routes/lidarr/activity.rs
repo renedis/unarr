@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use axum::extract::State;
 use axum::http::Uri;
 use axum::Json;
+use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use unarr_core::model::QualityProfile;
@@ -206,6 +207,8 @@ fn history_order(key: &str) -> &'static str {
         "albums.title" => "b.title",
         "sourcetitle" | "history.sourcetitle" => "h.source_title",
         "eventtype" | "history.eventtype" => "h.event_type",
+        // The column's JSON, as the original sorts it.
+        "quality" => "h.quality",
         "id" | "history.id" => "h.id",
         _ => "h.date",
     }
@@ -218,6 +221,7 @@ const HISTORY_KEYS: &[&str] = &[
     "albums.title",
     "sourceTitle",
     "eventType",
+    "quality",
     "id",
 ];
 
@@ -239,8 +243,15 @@ pub async fn history(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<
     let order = format!(
         "{} {}, h.id {}",
         history_order(&paging.sort_key),
-        if paging.descending { "DESC" } else { "ASC" },
-        if paging.descending { "DESC" } else { "ASC" }
+        paging.direction_sql(),
+        // Ties keep the rows' order, whatever the direction; by date the id
+        // follows it, since rows of one second are told apart by the
+        // fraction this schema does not keep.
+        if history_order(&paging.sort_key) == "h.date" {
+            paging.direction_sql()
+        } else {
+            "ASC"
+        }
     );
     let (page, size) = (paging.page, paging.page_size);
     let (total, rows, cx) = state
@@ -315,11 +326,13 @@ pub async fn history_since(State(state): State<AppState>, uri: Uri) -> ApiResult
     let mut b = Binder::new(&p, state.personality());
     let include = includes(&mut b);
     let event = b.enum_value("eventType", EVENT_TYPES);
+    let since = b.time_or_min("date");
     b.finish()?;
-    let since = p
-        .time("date")
-        .map(unarr_core::time::sql_bound)
-        .unwrap_or_else(|| "0001-01-01T00:00:00Z".into());
+    let since = if since == DateTime::<Utc>::MIN_UTC {
+        "0001-01-01T00:00:00Z".into()
+    } else {
+        unarr_core::time::sql_bound(since)
+    };
     let (rows, cx) = state
         .db()
         .call(move |conn| {

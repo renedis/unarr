@@ -138,8 +138,14 @@ pub fn paged(
         _ => "h.date",
     };
     let sql = format!(
-        "SELECT h.* {base} ORDER BY {column} {dir}, h.id {dir} LIMIT ?1 OFFSET ?2",
-        dir = paging.direction_sql()
+        "SELECT h.* {base} ORDER BY {column} {dir}, h.id {ties} LIMIT ?1 OFFSET ?2",
+        dir = paging.direction_sql(),
+        // Ties, as for the blocklist below.
+        ties = if column == "h.date" {
+            paging.direction_sql()
+        } else {
+            "ASC"
+        }
     );
     let records = query(conn, &sql, &[&paging.page_size, &paging.offset()])?;
     Ok((records, total))
@@ -250,7 +256,9 @@ pub(crate) fn blocklist_filter(id_column: &str, ids: &[i64], protocols: Option<&
 
 /// One page of the blocklist, joined with series as the originals do. Ties on
 /// the sort column come in id order whatever the direction: SQLite's sorter
-/// keeps the scan order, and the originals add no secondary key.
+/// keeps the scan order, and the originals add no secondary key. By date the
+/// id follows the direction: rows of one second are told apart by the
+/// fraction this schema does not keep.
 pub fn blocklist_paged(
     conn: &Connection,
     paging: &Paging,
@@ -267,8 +275,13 @@ pub fn blocklist_paged(
     let base = format!("FROM blocklist b JOIN series s ON s.id = b.series_id WHERE {filter}");
     let total: i64 = conn.query_row(&format!("SELECT count(*) {base}"), [], |r| r.get(0))?;
     let sql = format!(
-        "SELECT b.* {base} ORDER BY {column} {} , b.id LIMIT ?1 OFFSET ?2",
-        paging.direction_sql()
+        "SELECT b.* {base} ORDER BY {column} {}, b.id {} LIMIT ?1 OFFSET ?2",
+        paging.direction_sql(),
+        if column == "b.date" {
+            paging.direction_sql()
+        } else {
+            "ASC"
+        }
     );
     let mut stmt = conn.prepare(&sql)?;
     let mut rows = stmt.query(params![paging.page_size, paging.offset()])?;

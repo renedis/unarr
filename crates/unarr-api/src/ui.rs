@@ -733,7 +733,11 @@ fn over_https(state: &AppState, remote: Option<std::net::IpAddr>, headers: &Head
 /// `scheme://host` as the client names this server: the `Host` header, or
 /// what a proxy `TrustedNetworks` believes says it was asked for. `None`
 /// for a request that names no host (HTTP/1.0).
-fn origin(state: &AppState, remote: Option<std::net::IpAddr>, headers: &HeaderMap) -> Option<String> {
+pub(crate) fn origin(
+    state: &AppState,
+    remote: Option<std::net::IpAddr>,
+    headers: &HeaderMap,
+) -> Option<String> {
     let forwarded = crate::forwarded::walk(remote, headers, &state.settings().trusted_networks);
     let host = forwarded.host.or_else(|| {
         headers

@@ -13,7 +13,7 @@ use unarr_core::movies::quality::{
 use unarr_core::movies::store as movies;
 use unarr_core::store;
 
-use crate::error::{found, ApiResult};
+use crate::error::{found, ApiError, ApiResult};
 use crate::query::Params;
 use crate::resources::PagingResource;
 use crate::state::AppState;
@@ -87,7 +87,7 @@ pub async fn languages() -> Json<Vec<Value>> {
 }
 
 pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let l = found(MovieLanguage::by_id(id))?;
+    let l = MovieLanguage::by_id(id).ok_or_else(ApiError::unknown_language)?;
     Ok(Json(
         json!({"id": l.id, "name": l.name, "nameLower": l.name.to_lowercase()}),
     ))
@@ -148,9 +148,10 @@ pub async fn quality_definition(
         .db()
         .call(|c| store::catalog::list_quality_definitions(c))
         .await?;
-    Ok(Json(found(
-        defs.iter().find(|d| d.id == id).map(quality_definition_resource),
-    )?))
+    defs.iter()
+        .find(|d| d.id == id)
+        .map(|d| Json(quality_definition_resource(d)))
+        .ok_or_else(ApiError::no_matching_element)
 }
 
 /// `QualityDefinitionLimits`: megabytes per minute.

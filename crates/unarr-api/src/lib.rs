@@ -574,6 +574,46 @@ async fn reject_put_without_id(
     next.run(request).await
 }
 
+/// `Accepted(id)` of the originals' `RestController`: the 202 of a resource
+/// that was saved names it in `Location`, as a 201 does. An episode and the
+/// deprecated language profile are answered without it, and so is an edit
+/// of several resources. [`http::finish`] makes the path a whole URL.
+async fn saved_at(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let saved = (request.method() == axum::http::Method::PUT)
+        .then(|| {
+            request
+                .uri()
+                .path()
+                .trim_start_matches(state.personality().api_prefix())
+        })
+        .filter(|path| !path.starts_with("/episode/") && !path.starts_with("/languageprofile/"))
+        .filter(|path| {
+            path.rsplit('/')
+                .next()
+                .is_some_and(|id| id.parse::<i64>().is_ok())
+        })
+        .map(|path| {
+            format!(
+                "{}{}{path}",
+                state.settings().url_base,
+                state.personality().api_prefix()
+            )
+        });
+    let mut response = next.run(request).await;
+    if let Some(Ok(location)) = saved.map(axum::http::HeaderValue::try_from) {
+        if response.status() == axum::http::StatusCode::ACCEPTED {
+            response
+                .headers_mut()
+                .insert(axum::http::header::LOCATION, location);
+        }
+    }
+    response
+}
+
 /// A controller's `NotFound()` is Radarr 7's `TypedResults.NotFound()`: a
 /// 404 with no body, where Sonarr, at its pin, answers ASP.NET's problem
 /// details. The handlers both share answer Sonarr's, replaced here. Lidarr
@@ -606,6 +646,7 @@ pub fn router(state: AppState) -> Router {
         // A route with a limit of its own (the backup upload) keeps it.
         .layer(axum::extract::DefaultBodyLimit::max(API_BODY_LIMIT))
         .route_layer(axum::middleware::from_fn(reject_put_without_id))
+        .route_layer(axum::middleware::from_fn_with_state(state.clone(), saved_at))
         // A panic in an action is the exception handler's 500, which
         // `finish` then sends as the originals send theirs.
         .layer(axum::middleware::from_fn(http::catch_panic))

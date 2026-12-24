@@ -402,10 +402,13 @@ pub async fn list(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Val
     let total = full.len() as i64;
     let embedded = embedded_for(&state, &full.iter().collect::<Vec<_>>()).await?;
     sort(&mut full, &embedded, &paging.sort_key, paging.descending);
-    let mut records = paging.slice(&full);
+    let mut records = paging.slice_taken(&full);
     if records.is_empty() && paging.page > 1 {
-        paging.page = (total / paging.page_size).max(1);
-        records = paging.slice(&full);
+        paging.page = total
+            .checked_div(paging.page_size)
+            .ok_or_else(ApiError::divide_by_zero)?
+            .max(1);
+        records = paging.slice_taken(&full);
     }
     let out: Vec<Value> = records
         .iter()

@@ -435,7 +435,7 @@ pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
         .into_iter()
         .find(|l| l["id"] == id)
         .map(Json)
-        .ok_or_else(|| ApiError::ServerMessage("Sequence contains no matching element".into()))
+        .ok_or_else(ApiError::unknown_language)
 }
 
 /// `GET /indexerflag`: Lidarr's seven.

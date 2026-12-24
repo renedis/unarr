@@ -3319,3 +3319,172 @@ async fn a_missing_id_of_prowlarrs_is_the_exception_handlers_answer() {
         );
     }
 }
+
+/// `Accepted(id)` names what was saved, as `Created` does: MVC writes the
+/// whole URL, Radarr's typed results the path.
+#[tokio::test]
+async fn a_save_says_where_the_resource_is() {
+    let headers = [
+        ("X-Api-Key", KEY),
+        ("Content-Type", "application/json"),
+        ("Host", "media.example:8080"),
+    ];
+    for (personality, base, api, expected) in [
+        (
+            Personality::Sonarr,
+            "",
+            "/api/v3",
+            "http://media.example:8080/api/v3/tag/",
+        ),
+        (
+            Personality::Sonarr,
+            "/tv",
+            "/tv/api/v3",
+            "http://media.example:8080/tv/api/v3/tag/",
+        ),
+        (Personality::Radarr, "", "/api/v3", "/api/v3/tag/"),
+        (
+            Personality::Lidarr,
+            "",
+            "/api/v1",
+            "http://media.example:8080/api/v1/tag/",
+        ),
+        (
+            Personality::Prowlarr,
+            "",
+            "/api/v1",
+            "http://media.example:8080/api/v1/tag/",
+        ),
+    ] {
+        let app = app_for(personality, base);
+        let tags = format!("{api}/tag");
+        let (status, answer, body) = ask(&app, "POST", &tags, &headers, r#"{"label":"kept"}"#).await;
+        assert_eq!(status, StatusCode::CREATED, "{personality:?}");
+        let saved: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let id = saved["id"].as_i64().unwrap();
+        let location = format!("{expected}{id}");
+        assert_eq!(header(&answer, "location"), Some(location.as_str()));
+        let path = format!("{tags}/{id}");
+        // An id of zero is none: the route's counts.
+        let renamed = r#"{"id":0,"label":"renamed"}"#;
+        let (status, answer, _) = ask(&app, "PUT", &path, &headers, renamed).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{personality:?}");
+        assert_eq!(header(&answer, "location"), Some(location.as_str()));
+    }
+}
+
+/// Answers measured on Sonarr 4.0.20, Radarr 7.1.2, Lidarr 3.1.6 and
+/// Prowlarr 3.2.1 with the fixtures' own databases.
+#[tokio::test]
+async fn odd_requests_are_answered_as_the_originals_answer_them() {
+    use Personality::{Lidarr, Prowlarr, Radarr, Sonarr};
+    let key = [("X-Api-Key", KEY)];
+    for (personality, cases) in [
+        (
+            Sonarr,
+            &[
+                // A page or a size below one is echoed.
+                (
+                    "/api/v3/history?page=0&pageSize=-1",
+                    200,
+                    r#""page":0,"pageSize":-1"#,
+                ),
+                (
+                    "/api/v3/queue?page=2&pageSize=0",
+                    500,
+                    "Attempted to divide by zero.",
+                ),
+                (
+                    "/api/v3/history/since?date=foo",
+                    400,
+                    "The value 'foo' is not valid.",
+                ),
+                (
+                    "/api/v3/episode?episodeIds=999999",
+                    500,
+                    "Expected query to return 1 rows but returned 0",
+                ),
+                (
+                    "/api/v3/language/999",
+                    500,
+                    "ID does not match a known language (Parameter 'id')",
+                ),
+                (
+                    "/api/v3/qualitydefinition/999",
+                    500,
+                    "Sequence contains no matching element",
+                ),
+                (
+                    "/api/v3/customformat/999",
+                    500,
+                    "The given key '999' was not present in the dictionary.",
+                ),
+                (
+                    "/api/v3/filesystem/type",
+                    500,
+                    "The string can't be left empty, null or consist of only whitespaces. (Parameter 'path')",
+                ),
+                ("/api/v3/log/file/none.txt", 404, ""),
+                ("/api/v3/seasonpass", 404, ""),
+            ][..],
+        ),
+        (
+            Radarr,
+            &[
+                ("/api/v3/config/ui/abc", 404, ""),
+                ("/api/v3/movie/999999", 404, ""),
+                (
+                    "/api/v3/history/since?date=foo",
+                    400,
+                    "The value 'foo' is not valid.",
+                ),
+            ][..],
+        ),
+        (
+            Lidarr,
+            &[
+                ("/api/v1/config/ui/abc", 404, ""),
+                (
+                    "/api/v1/wanted/missing/999999",
+                    404,
+                    "Album with ID 999999 does not exist",
+                ),
+                (
+                    "/api/v1/manualimport",
+                    500,
+                    "The string can't be left empty, null or consist of only whitespaces. (Parameter 'path')",
+                ),
+            ][..],
+        ),
+        (Prowlarr, &[("/api/v1/config/ui/abc", 404, "")][..]),
+    ] {
+        let app = app_for(personality, "");
+        for (path, status, text) in cases {
+            let (answered, _, body) = ask(&app, "GET", path, &key, "").await;
+            let body = String::from_utf8(body).unwrap().replace("\\u0027", "'");
+            assert_eq!(answered.as_u16(), *status, "{personality:?} {path}: {body}");
+            assert!(body.contains(text), "{personality:?} {path}: {body}");
+        }
+    }
+}
+
+/// `[Obsolete]` actions carry `Deprecation`; what replaced them does not.
+#[tokio::test]
+async fn deprecated_actions_say_so() {
+    let key = [("X-Api-Key", KEY)];
+    for (personality, path, deprecated) in [
+        (Personality::Sonarr, "/api/v3/languageprofile", true),
+        (Personality::Sonarr, "/api/v3/importlistexclusion", true),
+        (Personality::Sonarr, "/api/v3/importlistexclusion/paged", false),
+        (Personality::Radarr, "/api/v3/exclusions", true),
+        (Personality::Radarr, "/api/v3/exclusions/paged", false),
+    ] {
+        let (status, headers, _) = ask(&app_for(personality, ""), "GET", path, &key, "").await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(
+            header(&headers, "deprecation"),
+            deprecated.then_some("true"),
+            "{path}"
+        );
+    }
+}

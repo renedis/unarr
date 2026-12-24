@@ -326,12 +326,15 @@ pub async fn list(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Pag
         .collect();
     let total = full.len() as i64;
     sort(&mut full, &paging.sort_key, paging.descending);
-    let mut records = paging.slice(&full);
+    let mut records = paging.slice_taken(&full);
     if records.is_empty() && paging.page > 1 {
         // The originals fall back to the last page (integer division, at
         // least one).
-        paging.page = (total / paging.page_size).max(1);
-        records = paging.slice(&full);
+        paging.page = total
+            .checked_div(paging.page_size)
+            .ok_or_else(ApiError::divide_by_zero)?
+            .max(1);
+        records = paging.slice_taken(&full);
     }
     let catalog = catalog(&state, &records.iter().collect::<Vec<_>>(), include_episode).await?;
     let out: Vec<Value> = records

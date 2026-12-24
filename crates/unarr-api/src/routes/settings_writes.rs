@@ -1583,7 +1583,6 @@ pub async fn tag_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    let id = body.get("id").and_then(Value::as_i64).unwrap_or(id);
     let label = text(&body, "label");
     if tag_rules(&state) {
         check(radarr_label_failures(&label))?;
@@ -2575,7 +2574,10 @@ async fn auto_tagging_json(state: &AppState, id: i64) -> ApiResult<Value> {
 }
 
 pub async fn auto_tagging_one(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    Ok(Json(auto_tagging_json(&state, id).await?))
+    match auto_tagging_json(&state, id).await {
+        Err(ApiError::NotFound) => Err(ApiError::key_not_found(id)),
+        read => Ok(Json(read?)),
+    }
 }
 
 pub async fn auto_tagging_create(
@@ -2881,7 +2883,6 @@ pub async fn quality_definition_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    let id = body.get("id").and_then(Value::as_i64).unwrap_or(id);
     if !replace(
         &state,
         "quality_definitions",

@@ -884,6 +884,7 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<axum
     let mut b = Binder::new(&p, state.personality());
     let unmonitored = b.bool("unmonitored", false);
     let _ = b.bool("includeArtist", false);
+    let (start, end) = (b.time("start"), b.time("end"));
     b.finish()?;
     let today = state
         .now()
@@ -891,8 +892,8 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<axum
         .and_hms_opt(0, 0, 0)
         .unwrap_or_default()
         .and_utc();
-    let start = p.time("start").unwrap_or(today);
-    let end = p.time("end").unwrap_or(today + chrono::Duration::days(2));
+    let start = start.unwrap_or(today);
+    let end = end.unwrap_or(today + chrono::Duration::days(2));
     let tags = p.get("tags").unwrap_or("").to_string();
     let now = now_text(&state);
     let data = state
