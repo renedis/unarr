@@ -97,12 +97,8 @@ impl MovieLookup for StoreMovieLookup<'_> {
         Self::log(store::pending_movie_ids(self.conn))
     }
 
-    /// The original asks the mount the path is on, whether the movie's
-    /// folder exists yet or not: the nearest folder that does answers.
     fn free_space(&self, path: &str) -> Option<i64> {
-        std::path::Path::new(path)
-            .ancestors()
-            .find_map(crate::fs::free_space)
+        crate::fs::free_space(std::path::Path::new(path))
     }
 }
 

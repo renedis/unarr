@@ -587,9 +587,10 @@ fn compare_age_if_usenet(catalog: &MovieCatalog, x: &MovieDecision, y: &MovieDec
     bucket(rx).partial_cmp(&bucket(ry)).unwrap_or(Ordering::Equal)
 }
 
-/// `long.Round(level)`: to the nearest multiple of `level`.
+/// `long.Round(level)`: to the multiple of `level` nearer to zero. Sonarr's
+/// goes down below zero as well.
 fn round_to(value: i64, level: i64) -> i64 {
-    ((value as f64 / level as f64).round() as i64) * level
+    value / level * level
 }
 
 fn compare_size(catalog: &MovieCatalog, x: &MovieDecision, y: &MovieDecision) -> Ordering {
@@ -599,7 +600,7 @@ fn compare_size(catalog: &MovieCatalog, x: &MovieDecision, y: &MovieDecision) ->
         let two_hundred = megabytes(200);
         match preferred {
             Some(preferred) if runtime > 0 => {
-                let preferred_size = (runtime as f64 * preferred * 1024.0 * 1024.0) as i64;
+                let preferred_size = runtime * (preferred * 1024.0 * 1024.0).round_ties_even() as i64;
                 -round_to(d.remote.release.size - preferred_size, two_hundred).abs()
             }
             _ => round_to(d.remote.release.size, two_hundred),

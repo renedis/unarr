@@ -48,15 +48,16 @@ pub const SPECIFICATIONS: &[(u8, Spec)] = &[
     (0, upgrade_allowed),
     (0, upgrade_disk),
     (0, year_match),
+    // The original's `Search` and `RssSync` folders, after the rest.
+    (0, album_requested),
+    (0, artist),
+    (0, single_album_search_match),
     (0, delay),
     (1, deleted_track_file),
     (0, history),
     (0, indexer_tag),
     (0, monitored_album),
     (0, proper),
-    (0, album_requested),
-    (0, artist),
-    (0, single_album_search_match),
 ];
 
 fn reject(message: impl Into<String>) -> anyhow::Result<Option<MusicRejection>> {
@@ -459,10 +460,7 @@ fn free_space(cx: &Context) -> anyhow::Result<Option<MusicRejection>> {
     let Some(artist) = &cx.remote.artist else {
         return accept();
     };
-    let Some(free) = std::path::Path::new(&artist.path)
-        .ancestors()
-        .find_map(crate::fs::free_space)
-    else {
+    let Some(free) = crate::fs::free_space(std::path::Path::new(&artist.path)) else {
         return accept();
     };
     let minimum = megabytes(cx.catalog.base.config.minimum_free_space_when_importing_mb);
