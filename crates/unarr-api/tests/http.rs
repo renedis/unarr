@@ -89,15 +89,21 @@ fn app_with_config_file(
     (unarr_api::router(state.clone()), state)
 }
 
-/// A cover folder of this test run's own, with one poster in it.
+/// A cover folder of this test run's own, with one poster in it. Written
+/// once: a second write would empty the file while another test reads it.
 fn covers_dir(personality: Personality) -> std::path::PathBuf {
+    static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = WRITES.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!(
         "unarr_http_covers_{}_{}",
         personality.app_name(),
         std::process::id()
     ));
     std::fs::create_dir_all(dir.join("6")).expect("cover folder");
-    std::fs::write(dir.join("6/poster.jpg"), b"\xff\xd8\xff\xd9").expect("cover");
+    let poster = dir.join("6/poster.jpg");
+    if !poster.exists() {
+        std::fs::write(poster, b"\xff\xd8\xff\xd9").expect("cover");
+    }
     dir
 }
 
