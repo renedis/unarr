@@ -64,8 +64,9 @@ impl Subject<'_> {
 
 pub type Spec = fn(&Context<'_>, &Subject<'_>) -> Option<Rejection>;
 
-/// Every specification with its priority, in the order the originals
-/// evaluate them.
+/// Every specification with its priority, in the order the original
+/// evaluates them, which `rejections` shows: that of its source files, a
+/// folder's own before those of its subfolders.
 pub const SPECIFICATIONS: &[(&str, Priority, Spec)] = &[
     ("AcceptableSize", Priority::Default, acceptable_size),
     ("AlreadyImported", Priority::Default, already_imported),
@@ -94,14 +95,14 @@ pub const SPECIFICATIONS: &[(&str, Priority, Spec)] = &[
     ("ReleaseRestrictions", Priority::Default, release_restrictions),
     ("Repack", Priority::Default, repack),
     ("Retention", Priority::Default, retention),
-    ("Delay", Priority::Default, delay),
-    ("DeletedEpisodeFile", Priority::Disk, deleted_episode_file),
-    ("History", Priority::Default, history),
-    ("IndexerTag", Priority::Default, indexer_tag),
-    ("MonitoredEpisode", Priority::Default, monitored_episode),
-    ("Proper", Priority::Default, proper),
     ("SameEpisodesGrab", Priority::Default, same_episodes_grab),
     ("SceneMapping", Priority::Default, scene_mapping),
+    ("SeasonPackOnly", Priority::Default, season_pack_only),
+    ("SplitEpisode", Priority::Default, split_episode),
+    ("TorrentSeeding", Priority::Default, torrent_seeding),
+    ("UpgradeAllowed", Priority::Default, upgrade_allowed),
+    ("UpgradeDisk", Priority::Default, upgrade_disk),
+    // The original's `Search` and `RssSync` folders, after the rest.
     ("EpisodeRequested", Priority::Default, episode_requested),
     ("SeasonMatch", Priority::Default, season_match),
     ("SeriesSpecification", Priority::Default, series_matches_search),
@@ -110,11 +111,12 @@ pub const SPECIFICATIONS: &[(&str, Priority, Spec)] = &[
         Priority::Default,
         single_episode_search_match,
     ),
-    ("SeasonPackOnly", Priority::Default, season_pack_only),
-    ("SplitEpisode", Priority::Default, split_episode),
-    ("TorrentSeeding", Priority::Default, torrent_seeding),
-    ("UpgradeAllowed", Priority::Default, upgrade_allowed),
-    ("UpgradeDisk", Priority::Default, upgrade_disk),
+    ("Delay", Priority::Default, delay),
+    ("DeletedEpisodeFile", Priority::Disk, deleted_episode_file),
+    ("History", Priority::Default, history),
+    ("IndexerTag", Priority::Default, indexer_tag),
+    ("MonitoredEpisode", Priority::Default, monitored_episode),
+    ("Proper", Priority::Default, proper),
 ];
 
 fn permanent(reason: R, message: impl Into<String>) -> Option<Rejection> {

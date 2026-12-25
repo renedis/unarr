@@ -103,7 +103,8 @@ pub const SPECIFICATIONS: &[(&str, Priority, Spec)] = &[
     ("TorrentSeeding", Priority::Default, torrent_seeding),
     ("UpgradeAllowed", Priority::Default, upgrade_allowed),
     ("UpgradeDisk", Priority::Default, upgrade_disk),
-    // The original's `RssSync` and `Search` folders, after the rest.
+    // The original's `Search` and `RssSync` folders, after the rest.
+    ("Movie", Priority::Default, movie_matches_search),
     ("Availability", Priority::Default, availability),
     ("Delay", Priority::Default, delay),
     ("DeletedMovieFile", Priority::Disk, deleted_movie_file),
@@ -112,7 +113,6 @@ pub const SPECIFICATIONS: &[(&str, Priority, Spec)] = &[
     ("MonitoredMovie", Priority::Default, monitored_movie),
     ("Pending", Priority::Default, pending),
     ("Proper", Priority::Default, proper),
-    ("Movie", Priority::Default, movie_matches_search),
 ];
 
 fn permanent(reason: R, message: impl Into<String>) -> Option<MovieRejection> {

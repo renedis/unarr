@@ -32,6 +32,12 @@ an original (issue #9) is an entry of its own. How a version is cut:
   so custom formats and profiles judged a release by the wrong ones.
 - `GET /release` gives no `indexerFlags` for a usenet release, as the
   originals.
+- Sonarr and Radarr rank releases by size in the originals' steps of 200 MB.
+  Unarr rounded to the nearest step, so it could take another of two similar
+  releases.
+- Sonarr rejects a release that does not fit on the disk of a series whose
+  folder is not made yet. Before, the check was skipped.
+- The reasons for which a release is rejected come in the originals' order.
 
 ## 0.3.0 — 2026-12-24
 
