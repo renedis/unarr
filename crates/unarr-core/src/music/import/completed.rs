@@ -18,6 +18,7 @@ use super::events::{ImportIncomplete, MusicImportEvent};
 use super::local::TrackImportResult;
 use crate::db::Db;
 use crate::downloadclients::{Client, DownloadClientItem, DownloadItemStatus};
+use crate::downloads::grab::file_flag_names;
 use crate::downloads::{StatusMessage, TrackedDownloadState, TrackedDownloadStatus};
 use crate::mediafiles::local::{ImportMode, ImportResultType};
 use crate::music::decision::{history_event, protocol_name};
@@ -376,7 +377,7 @@ fn record_incomplete(db: &Db, t: &TrackedAlbumDownload, now: DateTime<Utc>) {
                     json!({
                         "statusMessages": messages,
                         "releaseGroup": group,
-                        "indexerFlags": remote.release.indexer_flags.to_string(),
+                        "indexerFlags": file_flag_names(remote.release.indexer_flags),
                     })
                     .to_string(),
                     history_event::ALBUM_IMPORT_INCOMPLETE,

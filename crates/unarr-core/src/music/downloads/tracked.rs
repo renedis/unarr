@@ -8,6 +8,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
 use crate::downloadclients::{DownloadClientDefinition, DownloadClientItem};
+use crate::downloads::grab::parse_flag_names;
 use crate::downloads::{StatusMessage, TrackedDownloadState, TrackedDownloadStatus};
 use crate::indexers::rss::ReleaseInfo;
 use crate::model::Protocol;
@@ -255,7 +256,7 @@ pub fn track(
         if let Some(remote) = &mut tracked.remote {
             if let Some(flags) = grabbed
                 .and_then(|g| g.data["indexerFlags"].as_str())
-                .and_then(|f| f.parse::<i64>().ok())
+                .and_then(parse_flag_names)
             {
                 Arc::make_mut(remote).release.indexer_flags = flags;
             }

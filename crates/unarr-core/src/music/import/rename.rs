@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use super::decide::DecisionEnv;
 use super::events::MusicImportEvent;
+use crate::downloads::grab::file_flag_names;
 use crate::mediafiles::transfer::{self, TransferMode};
 use crate::music::decision::history_event;
 
@@ -272,7 +273,7 @@ fn rename(
                             "path": f.path,
                             "releaseGroup": f.release_group,
                             "size": f.size.to_string(),
-                            "indexerFlags": f.indexer_flags.to_string(),
+                            "indexerFlags": file_flag_names(f.indexer_flags),
                         })
                         .to_string(),
                         history_event::TRACK_FILE_RENAMED,

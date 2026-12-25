@@ -16,6 +16,7 @@ use super::events::{AlbumImported, DeleteReason, MusicImportEvent, TrackImported
 use super::local::{MusicLocalTrack, TrackDecision, TrackImportResult};
 use crate::decision::upgradable::compare_model;
 use crate::downloadclients::DownloadClientItem;
+use crate::downloads::grab::{file_flag_names, parse_flag_names};
 use crate::mediafiles::local::ImportMode;
 use crate::mediafiles::transfer::{self, TransferError, TransferMode};
 use crate::model::QualityModel;
@@ -107,7 +108,7 @@ pub fn delete_track_file(
                         "reason": reason.as_str(),
                         "releaseGroup": file.release_group,
                         "size": file.size.to_string(),
-                        "indexerFlags": file.indexer_flags.to_string(),
+                        "indexerFlags": file_flag_names(file.indexer_flags),
                     })
                     .to_string(),
                     history_event::TRACK_FILE_DELETED,
@@ -375,7 +376,7 @@ pub fn import(
                         crate::music::downloads::tracked::history_by_download_id(conn, &download_id)?
                             .into_iter()
                             .find(|h| h.event_type == history_event::GRABBED)
-                            .and_then(|h| h.data["indexerFlags"].as_str().and_then(|f| f.parse().ok())),
+                            .and_then(|h| h.data["indexerFlags"].as_str().and_then(parse_flag_names)),
                     )
                 })
                 .ok()
@@ -714,7 +715,7 @@ fn record_track_imported(
                         "downloadClient": client.as_ref().map(|c| c.name.clone()),
                         "releaseGroup": release_group,
                         "size": size.to_string(),
-                        "indexerFlags": file.indexer_flags.to_string(),
+                        "indexerFlags": file_flag_names(file.indexer_flags),
                     })
                     .to_string(),
                     history_event::TRACK_FILE_IMPORTED,

@@ -23,7 +23,9 @@ use chrono::{DateTime, Utc};
 
 use crate::commands::CommandQueue;
 use crate::db::Db;
-use crate::downloadclients::{Client, DownloadClientDefinition, DownloadClientItem, DownloadClientService};
+use crate::downloadclients::{
+    Client, DownloadClientDefinition, DownloadClientItem, DownloadClientService, DownloadItemStatus,
+};
 use crate::downloads::{GrabError, Grabbed, RemoveError, RemoveOptions, TrackedDownloadState};
 use crate::music::decision::{QueuedAlbum, RemoteAlbum, StoreMusicLookup};
 
@@ -151,9 +153,10 @@ impl MusicDownloads {
             }
         }
         let existing = self.tracked_downloads();
-        let tracked_now: Vec<TrackedAlbumDownload> = self
+        let (tracked_now, handle_completed) = self
             .db
             .call(move |conn| {
+                let config = crate::store::config::MediaManagementConfig::load(conn)?;
                 let lookup = StoreMusicLookup::new(conn);
                 let mut out = Vec::new();
                 for (definition, item) in fetched {
@@ -173,7 +176,7 @@ impl MusicDownloads {
                         Err(e) => tracing::error!(title, error = %e, "couldn't process tracked download"),
                     }
                 }
-                Ok(out)
+                Ok((out, config.enable_completed_download_handling))
             })
             .await?;
         let mut processed = Vec::with_capacity(tracked_now.len());
@@ -197,12 +200,15 @@ impl MusicDownloads {
             }
             for (order, mut t) in processed.into_iter().enumerate() {
                 t.order = order;
+                // `DownloadIsTrackable`: what is imported, failed or ignored
+                // is left alone, and so is what is complete when completed
+                // download handling is off.
                 t.is_trackable = !matches!(
                     t.state,
                     TrackedDownloadState::Imported
                         | TrackedDownloadState::Failed
                         | TrackedDownloadState::Ignored
-                );
+                ) && (handle_completed || t.item.status != DownloadItemStatus::Completed);
                 cache.insert(t.item.download_id.clone(), t);
             }
         }

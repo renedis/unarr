@@ -11,6 +11,20 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Lidarr keeps a pending release of a better quality when a lesser one of
+  the same album is grabbed. All of them went before, so the better release
+  that waited for its delay never came.
+- A release that Lidarr's RSS sync rejects takes only itself out of the
+  pending ones, not the same title from another indexer.
+- A pending release that waits for a download client keeps that reason in
+  Lidarr's queue when a delay applies to it as well.
+- With *Completed Download Handling* off, a finished download leaves Lidarr's
+  queue.
+- Lidarr's history names the indexer flags (`Freeleech`), and reads the
+  names in an imported history. It wrote and read their number.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**
