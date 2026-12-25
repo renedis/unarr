@@ -11,6 +11,24 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Changed**
+
+- Answers to unusual requests match the originals': `page` and `pageSize`
+  below one, dates that are not dates, ids that do not exist, a missing
+  folder in *Manual Import* and in the file browser, an unknown task or log
+  file. Most were a 200 or a plain 404 where the original answers 400, 404
+  or 500 with a message of its own.
+- What is saved or created is named in `Location`, as a whole URL (Radarr:
+  a path).
+- Deprecated actions say so in `Deprecation`.
+- Radarr's `GET /credit` without a movie gives the proxied `url` of every
+  portrait.
+- History and blocklist sorted by anything but the date keep rows with the
+  same value in the originals' order. Lidarr's history can be sorted by
+  quality.
+- A release name of up to 512 characters is parsed whatever its script. The
+  limit counted bytes, so a Chinese name of 200 characters was not.
+
 **Fixed**
 
 - Radarr: *Clean Library* keeps the movies of a disabled import list. With
@@ -54,7 +72,8 @@ an original (issue #9) is an entry of its own. How a version is cut:
     said `show`, the folder stayed `Show` and the files were lost from the
     library;
   - moving a series, a movie or an artist to a folder that has content adds
-    to it instead of failing;
+    to it instead of failing. When both paths lead to the same folder nothing
+    is moved, where the originals delete its files;
   - a copied file keeps its date, a folder keeps its set-group-id bit when
     permissions are set with three digits, and an import leaves the date of
     the folder to the file system;
@@ -72,23 +91,6 @@ an original (issue #9) is an entry of its own. How a version is cut:
   was the calendar of everything.
 - Prowlarr's statistics can be asked for a tag by its name.
 - The list of tags names the auto tagging rules that look at a tag.
-**Changed**
-
-- Answers to unusual requests match the originals': `page` and `pageSize`
-  below one, dates that are not dates, ids that do not exist, a missing
-  folder in *Manual Import* and in the file browser, an unknown task or log
-  file. Most were a 200 or a plain 404 where the original answers 400, 404
-  or 500 with a message of its own.
-- What is saved or created is named in `Location`, as a whole URL (Radarr:
-  a path).
-- Deprecated actions say so in `Deprecation`.
-- Radarr's `GET /credit` without a movie gives the proxied `url` of every
-  portrait.
-- History and blocklist sorted by anything but the date keep rows with the
-  same value in the originals' order. Lidarr's history can be sorted by
-  quality.
-- A release name of up to 512 characters is parsed whatever its script. The
-  limit counted bytes, so a Chinese name of 200 characters was not.
 - Prowlarr sends a release of its own search to the download client as the
   original does. The file is fetched the way of the indexer, so a site that
   needs a login, or whose link is to a page, works. The client gets the

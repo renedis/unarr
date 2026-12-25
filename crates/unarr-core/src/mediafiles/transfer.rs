@@ -210,6 +210,19 @@ fn same_path(a: &Path, b: &Path) -> bool {
         }
 }
 
+/// Whether two paths lead to one file or folder, through a link or a second
+/// mount.
+fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |path: &Path| fs::metadata(path).ok().map(|m| (m.dev(), m.ino()));
+        id(a).is_some_and(|a| id(b) == Some(a))
+    }
+    #[cfg(not(unix))]
+    same_path(a, b)
+}
+
 /// `RecycleBinProvider.DeleteFile(path, subfolder)`: to the recycling bin
 /// when one is configured (under `subfolder`, numbered when the name is
 /// taken), else deleted for good. Returns where the file went.
@@ -548,8 +561,18 @@ pub fn create_folder(config: &MediaManagementConfig, path: &Path) -> io::Result<
 /// rename when both are on one file system and the destination is not
 /// there yet, else every file moved, into what the destination holds, then
 /// the source removed.
+///
+/// Two paths to one folder (a link, a second mount) have nothing to move.
+/// The original does not look, and deletes every file as the one in its way.
 pub fn move_folder(source: &Path, destination: &Path) -> io::Result<()> {
-    if source == destination {
+    if source != destination && !only_case_differs(source, destination) && same_file(source, destination) {
+        return Ok(());
+    }
+    move_into(source, destination)
+}
+
+fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
+    if source == destination || (!only_case_differs(source, destination) && same_file(source, destination)) {
         return Err(io::Error::other(format!(
             "Source and destination can't be the same {}",
             source.display()
@@ -584,7 +607,7 @@ pub fn move_folder(source: &Path, destination: &Path) -> io::Result<()> {
     };
     for folder in directories_under(source) {
         if !name(&folder).starts_with(".nfs") {
-            move_folder(&folder, &destination.join(name(&folder)))?;
+            move_into(&folder, &destination.join(name(&folder)))?;
         }
     }
     let files = || -> io::Result<Vec<PathBuf>> {
@@ -597,6 +620,13 @@ pub fn move_folder(source: &Path, destination: &Path) -> io::Result<()> {
             continue;
         }
         let target = destination.join(&name);
+        if file.is_symlink() && same_file(&file, &target) {
+            return Err(io::Error::other(format!(
+                "{} is a link to {}, which it would replace",
+                file.display(),
+                target.display()
+            )));
+        }
         if target.is_symlink() || target.exists() {
             fs::remove_file(&target)?;
         }
@@ -787,6 +817,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!(names(&show), ["a file.mkv"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// None of these may cost a file: the one in the way is the one to move.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_moved_onto_itself_keeps_its_files() {
+        use std::os::unix::fs::symlink;
+        let dir = temp();
+        let file = |path: &str| {
+            fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+            fs::write(dir.join(path), "video").unwrap();
+        };
+        // The library's folder by another path.
+        file("tv/Show/a.mkv");
+        symlink(dir.join("tv"), dir.join("media")).unwrap();
+        move_folder(&dir.join("tv/Show"), &dir.join("media/Show")).unwrap();
+        assert!(dir.join("tv/Show/a.mkv").is_file());
+        // A season of the destination that is a link to the source's.
+        file("from/Season 01/b.mkv");
+        fs::create_dir(dir.join("to")).unwrap();
+        symlink(dir.join("from/Season 01"), dir.join("to/Season 01")).unwrap();
+        assert!(move_folder(&dir.join("from"), &dir.join("to")).is_err());
+        assert!(dir.join("from/Season 01/b.mkv").is_file());
+        // A file that is a link to the one it would replace.
+        file("new/c.mkv");
+        fs::create_dir(dir.join("old")).unwrap();
+        symlink(dir.join("new/c.mkv"), dir.join("old/c.mkv")).unwrap();
+        assert!(move_folder(&dir.join("old"), &dir.join("new")).is_err());
+        assert!(dir.join("new/c.mkv").is_file());
         fs::remove_dir_all(&dir).unwrap();
     }
 
