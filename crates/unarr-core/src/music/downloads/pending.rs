@@ -76,8 +76,21 @@ pub fn get_pending(conn: &Connection) -> anyhow::Result<Vec<ReleaseInfo>> {
     Ok(rows(conn, "", [])?.into_iter().map(|p| p.release).collect())
 }
 
-/// `AddMany`: a release kept, replacing what is already kept for the
-/// same albums and title.
+/// `MatchingReleasePredicate`: the same release from the same indexer.
+fn matching(p: &PendingAlbum, release: &ReleaseInfo) -> bool {
+    p.release.title == release.title
+        && p.release.publish_date == release.publish_date
+        && p.release.indexer == release.indexer
+}
+
+fn delete(conn: &Connection, id: i64) -> anyhow::Result<()> {
+    conn.execute("DELETE FROM pending_releases WHERE id = ?1", [id])?;
+    Ok(())
+}
+
+/// `AddMany`: each release kept, unless the same one is pending for one of
+/// its albums. Then only the reason may change: a release once held back
+/// for want of a client keeps that reason.
 pub fn add_many(
     conn: &Connection,
     now: DateTime<Utc>,
@@ -91,16 +104,19 @@ pub fn add_many(
         };
         let album_ids = remote.album_ids();
         let existing = pending_of_artist(conn, artist.id)?;
-        if let Some(same) = existing.iter().find(|p| {
-            p.release.title.eq_ignore_ascii_case(&remote.release.title)
-                && p.release.indexer_id == remote.release.indexer_id
-                && p.album_ids == album_ids
-        }) {
-            if same.reason != *reason {
+        let mut same = existing
+            .iter()
+            .filter(|p| p.album_ids.iter().any(|id| album_ids.contains(id)) && matching(p, &remote.release));
+        if let Some(first) = same.next() {
+            if first.reason != *reason && first.reason != PendingReleaseReason::DownloadClientUnavailable {
                 conn.execute(
                     "UPDATE pending_releases SET reason = ?2 WHERE id = ?1",
-                    rusqlite::params![same.id, reason.as_i64()],
+                    rusqlite::params![first.id, reason.as_i64()],
                 )?;
+                changed = true;
+            }
+            for duplicate in same {
+                delete(conn, duplicate.id)?;
                 changed = true;
             }
             continue;
@@ -129,17 +145,36 @@ pub fn add_many(
     Ok(changed)
 }
 
-/// `Handle(AlbumGrabbedEvent)`: what was pending for the grabbed albums
-/// goes.
+/// `Handle(AlbumGrabbedEvent)`: what was pending for the grabbed albums at
+/// the grabbed quality or below goes. A better release stays, for the next
+/// round to decide on.
 pub fn remove_grabbed(conn: &Connection, remote: &RemoteAlbum) -> anyhow::Result<bool> {
     let Some(artist) = &remote.artist else {
         return Ok(false);
     };
     let ids = remote.album_ids();
+    let mut existing = pending_of_artist(conn, artist.id)?;
+    existing.retain(|p| p.album_ids.iter().any(|id| ids.contains(id)));
+    if existing.is_empty() {
+        return Ok(false);
+    }
+    let profiles = crate::store::catalog::list_quality_profiles(conn)?;
+    let profile = profiles.iter().find(|p| p.id == artist.quality_profile_id);
+    let grabbed = remote.quality();
     let mut changed = false;
-    for p in pending_of_artist(conn, artist.id)? {
-        if p.album_ids.iter().any(|id| ids.contains(id)) {
-            conn.execute("DELETE FROM pending_releases WHERE id = ?1", [p.id])?;
+    for p in existing {
+        let quality = crate::music::parser::parse_album_title(&p.release.title)
+            .map(|i| i.quality.quality)
+            .unwrap_or(crate::model::QualityModel {
+                version: 1,
+                ..Default::default()
+            });
+        let compare = match profile {
+            Some(profile) => crate::decision::upgradable::compare_model(profile, &grabbed, &quality),
+            None => std::cmp::Ordering::Equal,
+        };
+        if compare != std::cmp::Ordering::Less {
+            delete(conn, p.id)?;
             changed = true;
         }
     }
@@ -148,12 +183,13 @@ pub fn remove_grabbed(conn: &Connection, remote: &RemoteAlbum) -> anyhow::Result
 
 /// `Handle(RssSyncCompleteEvent)`: what the sync rejected goes.
 pub fn remove_rejected(conn: &Connection, rejected: &[MusicDecision]) -> anyhow::Result<bool> {
+    let pending = rows(conn, "", [])?;
     let mut changed = false;
     for d in rejected {
-        changed |= conn.execute(
-            "DELETE FROM pending_releases WHERE title = ?1",
-            [&d.remote.release.title],
-        )? > 0;
+        for p in pending.iter().filter(|p| matching(p, &d.remote.release)) {
+            delete(conn, p.id)?;
+            changed = true;
+        }
     }
     Ok(changed)
 }
@@ -382,4 +418,102 @@ pub fn block_release(
         ],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::music::decision::specs::vectors::{album, profile, remote};
+    use PendingReleaseReason::{Delay, DownloadClientUnavailable, Fallback};
+
+    const MP3: &str = "Artist - Test Album (2020) MP3 320kbps";
+    const FLAC: &str = "Artist - Test Album (2020) FLAC";
+
+    fn now() -> DateTime<Utc> {
+        "2026-12-25T10:00:00Z".parse().unwrap()
+    }
+
+    fn library() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&mut conn, crate::Personality::Lidarr).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+        crate::store::catalog::insert_quality_profile(&conn, &profile(&[], 6)).unwrap();
+        conn
+    }
+
+    /// A release for `albums` from `indexer`, as a decision with no say on
+    /// whether it was approved: that is the caller's.
+    fn decision(title: &str, indexer: &str, albums: &[i64]) -> MusicDecision {
+        let quality = crate::music::parser::parse_album_title(title)
+            .unwrap()
+            .quality
+            .quality;
+        let albums = albums.iter().map(|id| album(*id, None, 0)).collect();
+        let mut remote = remote(title, albums, quality);
+        remote.release.indexer = indexer.into();
+        remote.release.publish_date = now();
+        MusicDecision {
+            remote,
+            rejections: Vec::new(),
+        }
+    }
+
+    fn pending(conn: &Connection) -> Vec<(String, String, PendingReleaseReason)> {
+        rows(conn, "", [])
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.release.title, p.release.indexer, p.reason))
+            .collect()
+    }
+
+    #[test]
+    fn a_grab_leaves_a_better_pending_release() {
+        let conn = library();
+        let kept = [
+            (decision(MP3, "One", &[1]), Delay),
+            (decision(FLAC, "One", &[1]), Delay),
+            (decision(MP3, "One", &[2]), Delay),
+        ];
+        add_many(&conn, now(), &kept).unwrap();
+        assert!(remove_grabbed(&conn, &decision(MP3, "Two", &[1]).remote).unwrap());
+        // The other album's stays as well.
+        assert_eq!(
+            pending(&conn),
+            [
+                (FLAC.into(), "One".into(), Delay),
+                (MP3.into(), "One".into(), Delay)
+            ]
+        );
+        assert!(remove_grabbed(&conn, &decision(FLAC, "Two", &[1]).remote).unwrap());
+        assert_eq!(pending(&conn), [(MP3.into(), "One".into(), Delay)]);
+    }
+
+    #[test]
+    fn a_rejected_release_takes_only_itself_out() {
+        let conn = library();
+        let kept = [
+            (decision(MP3, "One", &[1]), Delay),
+            (decision(MP3, "Two", &[1]), Delay),
+        ];
+        add_many(&conn, now(), &kept).unwrap();
+        assert!(remove_rejected(&conn, &[decision(MP3, "One", &[1])]).unwrap());
+        assert_eq!(pending(&conn), [(MP3.into(), "Two".into(), Delay)]);
+        let mut newer = decision(MP3, "Two", &[1]);
+        newer.remote.release.publish_date = now() + chrono::Duration::hours(1);
+        assert!(!remove_rejected(&conn, &[newer]).unwrap());
+    }
+
+    #[test]
+    fn a_release_that_waits_for_a_client_keeps_that_reason() {
+        let conn = library();
+        let add = |reason| {
+            add_many(&conn, now(), &[(decision(MP3, "One", &[1]), reason)]).unwrap();
+            pending(&conn)
+        };
+        assert_eq!(add(Delay), [(MP3.into(), "One".into(), Delay)]);
+        assert_eq!(add(Fallback), [(MP3.into(), "One".into(), Fallback)]);
+        let waiting = [(MP3.into(), "One".into(), DownloadClientUnavailable)];
+        assert_eq!(add(DownloadClientUnavailable), waiting);
+        assert_eq!(add(Delay), waiting);
+    }
 }

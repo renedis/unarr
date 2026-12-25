@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use super::tracked::{download_event, history_by_download_id, DownloadHistoryRow, TrackedAlbumDownload};
 use super::MusicDownloads;
 use crate::downloadclients::DownloadItemStatus;
+use crate::downloads::grab::parse_flag_names;
 use crate::downloads::TrackedDownloadState;
 use crate::music::decision::{history_event, parse_date};
 
@@ -324,7 +325,7 @@ async fn publish_event(
                                 text("indexer"),
                                 message,
                                 torrent_hash,
-                                text("indexerFlags").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0),
+                                text("indexerFlags").as_deref().and_then(parse_flag_names).unwrap_or(0),
                             ],
                         )?;
                     }
