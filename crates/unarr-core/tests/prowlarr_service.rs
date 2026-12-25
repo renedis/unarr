@@ -17,7 +17,7 @@ use serde_json::json;
 use unarr_core::model::{Provider, ProviderKind};
 use unarr_core::prowlarr::search::Criteria;
 use unarr_core::prowlarr::service::{
-    Answer, AnswerError, DownloadError, FetchError, NabIndexer, Query, Service,
+    Answer, AnswerError, DownloadError, Downloaded, FetchError, NabIndexer, Query, Service,
 };
 use unarr_core::store;
 use unarr_core::{Db, Personality};
@@ -179,6 +179,44 @@ async fn a_failed_fetch_counts_against_the_indexer_its_capabilities_too() {
     let fetched = service.fetch(&indexer, &criteria(), now).await.unwrap();
     assert!(fetched.releases.is_empty());
     assert_eq!(status(&db, 1).await.escalation_level, 1);
+}
+
+/// `HttpIndexerBase.Fetch`: a search of a type looks at the capabilities
+/// before `FetchReleases`, whose failures alone are the indexer's.
+#[tokio::test]
+async fn capabilities_a_typed_search_cannot_get_do_not_count() {
+    let (service, db, site, base) = setup().await;
+    let indexer = NabIndexer::from_provider(&provider(1, "Newznab", &base, json!({}))).unwrap();
+    site.caps_fail.store(true, Ordering::SeqCst);
+    for search_type in ["tvsearch", "movie", "music", "book"] {
+        let typed = Criteria {
+            search_type: search_type.into(),
+            ..criteria()
+        };
+        assert!(service.fetch(&indexer, &typed, Utc::now()).await.is_err());
+        assert_eq!(status(&db, 1).await.escalation_level, 0, "{search_type}");
+    }
+}
+
+/// `SupportsRedirect`: a Cardigann indexer fetches the file itself, whatever
+/// its Redirect says.
+#[tokio::test]
+async fn only_an_indexer_that_can_redirect_does() {
+    let (service, _db, _site, base) = setup().await;
+    let link = format!("{base}/again");
+    for (implementation, redirects) in [("Torznab", true), ("Newznab", true), ("Knaben", false)] {
+        let mut stored = provider(1, implementation, &base, json!({}));
+        stored.attributes["redirect"] = json!(true);
+        let indexer = NabIndexer::from_provider(&stored).unwrap();
+        let served = service
+            .serve_download(&indexer, &link, "Prowlarr", "host", "A Show", Utc::now())
+            .await;
+        assert_eq!(
+            matches!(served, Ok(Downloaded::Redirect(to)) if to == link),
+            redirects,
+            "{implementation}"
+        );
+    }
 }
 
 #[tokio::test]

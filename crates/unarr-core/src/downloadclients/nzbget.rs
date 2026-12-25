@@ -134,13 +134,13 @@ impl<'a> Nzbget<'a> {
             request = request.basic_auth(&s.username, Some(&s.password));
         }
         // Sonarr's proxy wraps the runtime's `HttpRequestException`;
-        // Radarr's and Lidarr's catch the `WebException` of a timeout or of
+        // the others' catch the `WebException` of a timeout or of
         // a broken answer only, so the runtime's own exception gets out.
         let unavailable = |e: &reqwest::Error| {
             ClientError::Unavailable(format!("Unable to connect to NzbGet. {}", transport_message(e)))
         };
         let response = request.send().await.map_err(|e| {
-            if s.app == super::RADARR || s.app == super::LIDARR {
+            if s.app != super::SONARR {
                 http_request_error(&e, || unavailable(&e))
             } else {
                 unavailable(&e)
@@ -154,7 +154,8 @@ impl<'a> Nzbget<'a> {
         }
         if !status.is_success() {
             return Err(ClientError::Other(format!(
-                "Unable to connect to NzbGet. {}",
+                "Unable to connect to {}. {}",
+                if s.app == super::PROWLARR { NAME } else { "NzbGet" },
                 http_error_message(status, "POST", &url)
             )));
         }
@@ -509,7 +510,7 @@ impl<'a> Nzbget<'a> {
         Ok(())
     }
 
-    async fn test_connection(&self) -> Option<ValidationFailure> {
+    pub(super) async fn test_connection(&self) -> Option<ValidationFailure> {
         let outcome = async {
             let raw = self.version().await?;
             let version = raw.split('-').next().unwrap_or("").to_string();
@@ -557,7 +558,7 @@ impl<'a> Nzbget<'a> {
         Ok(None)
     }
 
-    async fn test_settings(&self) -> ClientResult<Option<ValidationFailure>> {
+    pub(super) async fn test_settings(&self) -> ClientResult<Option<ValidationFailure>> {
         let app = self.settings.app.name;
         let config = self.config().await?;
         let keep = config.get("KeepHistory").cloned().unwrap_or_else(|| "7".into());

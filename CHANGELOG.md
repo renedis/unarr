@@ -89,6 +89,17 @@ an original (issue #9) is an entry of its own. How a version is cut:
   quality.
 - A release name of up to 512 characters is parsed whatever its script. The
   limit counted bytes, so a Chinese name of 200 characters was not.
+- Prowlarr sends a release of its own search to the download client as the
+  original does. The file is fetched the way of the indexer, so a site that
+  needs a login, or whose link is to a page, works. The client gets the
+  indexer's seed ratio and seed time, and the category mapped to the release.
+- In Prowlarr, a release that is gone, a page without its download link or
+  capabilities that a typed search cannot get no longer switch the indexer off
+  for a while, and a site that says how long to wait is left alone that long.
+- Prowlarr accepts a qBittorrent without a category, or one that removes
+  torrents at their share limit, and a SABnzbd category without job folders:
+  it imports nothing, so they do not matter. *Test* checks the mapped
+  categories, and makes them in qBittorrent.
 
 ## 0.3.0 — 2026-12-24
 

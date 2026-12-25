@@ -131,7 +131,7 @@ impl<'a> QBittorrent<'a> {
         build_base_url(s.use_ssl, &s.host, s.port, &s.url_base)
     }
 
-    fn uses_api_key(&self) -> bool {
+    pub(super) fn uses_api_key(&self) -> bool {
         !self.settings.api_key.trim().is_empty()
     }
 
@@ -1001,7 +1001,7 @@ impl<'a> QBittorrent<'a> {
         Ok(None)
     }
 
-    async fn test_priority_support(&self) -> Option<ValidationFailure> {
+    pub(super) async fn test_priority_support(&self) -> Option<ValidationFailure> {
         let recent_default = !self.settings.move_to_top(true);
         let older_default = !self.settings.move_to_top(false);
         if recent_default && older_default {
@@ -1031,7 +1031,7 @@ impl<'a> QBittorrent<'a> {
         }
     }
 
-    async fn test_get_torrents(&self) -> Option<ValidationFailure> {
+    pub(super) async fn test_get_torrents(&self) -> Option<ValidationFailure> {
         match self.torrents().await {
             Ok(_) => None,
             Err(e) => {
@@ -1214,6 +1214,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(
@@ -1276,6 +1277,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(
@@ -1325,6 +1327,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(

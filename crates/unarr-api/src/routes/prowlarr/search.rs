@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use unarr_core::downloadclients::{App, ClientContext, DownloadClientDefinition};
 use unarr_core::model::ProviderKind;
 use unarr_core::prowlarr::search::{Criteria, NewznabRequest};
-use unarr_core::prowlarr::service::{GrabError, NabIndexer, SearchError};
+use unarr_core::prowlarr::service::{DownloadError, GrabError, NabIndexer, SearchError};
 use unarr_core::store;
 use unarr_core::validation::ValidationFailure;
 
@@ -230,6 +230,14 @@ fn grab_error(e: GrabError) -> ApiError {
             StatusCode::CONFLICT,
             format!("Download client rejected release: {m}"),
         ),
+        GrabError::Download(DownloadError::Invalid(message)) => ApiError::ServerException {
+            message,
+            exception: "System.NotSupportedException".into(),
+        },
+        GrabError::Download(DownloadError::Unprepared(message)) => ApiError::ServerException {
+            message,
+            exception: "NzbDrone.Core.Indexers.Definitions.Cardigann.Exceptions.CardigannException".into(),
+        },
         GrabError::Download(_) => {
             ApiError::ClientMessage(StatusCode::CONFLICT, "Getting release from indexer failed".into())
         }
