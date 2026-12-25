@@ -143,8 +143,6 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Media info that is too old for `{MediaInfo VideoDynamicRangeType}` or
   `{MediaInfo VideoDynamicRange}` is read again before Sonarr previews or
   does a rename. The name had no dynamic range before.
-**Fixed**
-
 - Lidarr keeps a pending release of a better quality when a lesser one of
   the same album is grabbed. All of them went before, so the better release
   that waited for its delay never came.
