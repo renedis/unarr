@@ -266,20 +266,24 @@ pub async fn rename_preview(State(state): State<AppState>, uri: Uri) -> ApiResul
     let series_id = p.i64("seriesId").unwrap_or(0);
     let season = p.i64("seasonNumber");
     let now = state.now();
-    let previews = state
+    let (env, series) = state
         .db()
         .call(move |conn| {
             let env = Environment::load(conn, now)?;
-            let Some(series) = store::series::get(conn, series_id)? else {
-                return Ok(None);
-            };
-            Ok(Some(match season {
-                Some(s) => rename::previews_for_season(conn, &env, &series, s)?,
-                None => rename::previews_for_series(conn, &env, &series)?,
-            }))
+            Ok(store::series::get(conn, series_id)?.map(|s| (env, s)))
         })
         .await?
         .ok_or_else(|| ApiError::ModelNotFound(format!("Series with ID {series_id} does not exist")))?;
+    let db = state.db().clone();
+    let previews = tokio::task::spawn_blocking(move || {
+        rename::refresh_media_info_for_previews(&db, &env, &series, season)?;
+        db.call_blocking(move |conn| match season {
+            Some(s) => rename::previews_for_season(conn, &env, &series, s),
+            None => rename::previews_for_series(conn, &env, &series),
+        })
+    })
+    .await
+    .map_err(anyhow::Error::from)??;
     Ok(Json(Value::Array(
         previews
             .iter()

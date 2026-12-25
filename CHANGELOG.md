@@ -11,6 +11,22 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- When the import of a file fails, a lesser file of the same episode or movie
+  in the same download is no longer imported in its place (Sonarr, Radarr).
+- Sonarr's custom formats on an *Indexer Flag* count when a download is
+  imported, by itself or by hand, and not only when it is grabbed.
+- Sonarr's *Season Pass*, the monitoring of a new series and *Clean Library*
+  apply the auto tagging rules, as every other edit of a series does.
+- *Clean Library* no longer passes over a series without an IMDb id because
+  some list item has none either.
+- A new root folder in the series editor, without moving the files, keeps
+  only the series' own folder when one root folder lies within another.
+- Media info that is too old for `{MediaInfo VideoDynamicRangeType}` or
+  `{MediaInfo VideoDynamicRange}` is read again before Sonarr previews or
+  does a rename. The name had no dynamic range before.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**

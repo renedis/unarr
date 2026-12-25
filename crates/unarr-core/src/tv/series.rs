@@ -506,12 +506,17 @@ pub fn update(conn: &Connection, edit: &SeriesEdit) -> anyhow::Result<Option<(Se
             }
         }
     }
-    // `UpdateTags`, on every update of a series.
-    if super::autotag::Rules::load(conn)?.apply(&mut series) {
+    update_tags_and_settings(conn, &mut series)?;
+    Ok(Some((stored, series)))
+}
+
+/// `UpdateTags` and the write, as every `SeriesService.UpdateSeries` ends:
+/// the auto tagging rules see the settings that are about to be stored.
+pub fn update_tags_and_settings(conn: &Connection, series: &mut Series) -> anyhow::Result<()> {
+    if super::autotag::Rules::load(conn)?.apply(series) {
         series.tags.sort_unstable();
     }
-    store::series::update_settings(conn, &series)?;
-    Ok(Some((stored, series)))
+    store::series::update_settings(conn, series)
 }
 
 /// A series folder to move: the series and where its folder is now.
@@ -569,14 +574,11 @@ pub fn update_many(conn: &Connection, edit: &BulkEdit) -> anyhow::Result<(Vec<Se
             // `SeriesPathBuilder.BuildPath`: the folder it has under its
             // current root, or the one the naming builds.
             let folder = if !edit.move_files {
-                let current_root = roots
-                    .iter()
-                    .filter(|r| crate::mediafiles::is_parent_path(&r.path, &s.path))
-                    .map(|r| r.path.clone())
-                    .next();
-                match current_root {
-                    Some(r) => crate::mediafiles::relative_path(&r, &s.path).to_string(),
-                    None => crate::mediafiles::file_name(&s.path).to_string(),
+                let current_root = crate::mediafiles::approve::best_root_folder_path(&roots, &s.path);
+                if crate::mediafiles::is_parent_path(&current_root, &s.path) {
+                    crate::mediafiles::relative_path(&current_root, &s.path).to_string()
+                } else {
+                    crate::mediafiles::file_name(&s.path).to_string()
                 }
             } else {
                 crate::naming::series_folder(&crate::mediafiles::approve::naming_series(&s), &naming)
@@ -643,7 +645,7 @@ pub fn season_pass(
     if let Some(options) = options {
         set_episode_monitored_status(conn, &mut series, options, now)?;
     } else {
-        store::series::update_settings(conn, &series)?;
+        update_tags_and_settings(conn, &mut series)?;
     }
     Ok(Some(series))
 }
@@ -662,7 +664,7 @@ pub fn set_episode_monitored_status(
             store::episodes::update_episode(conn, e)?;
         }
     }
-    store::series::update_settings(conn, series)
+    update_tags_and_settings(conn, series)
 }
 
 /// `SeriesService.DeleteSeries` and the database side of its handlers:
@@ -856,5 +858,86 @@ mod add_many_tests {
         // The same single add, on the same rules.
         let single = add(&db, &Known, new(1001, "/tv/Show 1 elsewhere", vec![]), now).await;
         assert!(matches!(single, Err(WriteError::Invalid(_))), "{single:?}");
+    }
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+    use crate::model::RootFolder;
+
+    /// A library with one series, in a root folder within another one, and
+    /// a rule that tags every monitored series.
+    fn library() -> Connection {
+        let mut conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&mut conn, crate::Personality::Sonarr).unwrap();
+        conn.execute_batch(
+            "INSERT INTO quality_profiles (id, name, cutoff, items) VALUES (1, 'Any', 1, '[]');
+             INSERT INTO tags (id, label) VALUES (1, 'drama'), (2, 'followed');",
+        )
+        .unwrap();
+        for (id, path) in [(1, "/tv"), (2, "/tv/anime")] {
+            let root = RootFolder {
+                id,
+                path: path.into(),
+            };
+            store::catalog::insert_root_folder(&conn, &root).unwrap();
+        }
+        let mut series = store::series::tests::sample(1);
+        series.path = "/tv/anime/Firefly".into();
+        store::series::insert(&conn, &series).unwrap();
+        store::providers::insert_auto_tagging(
+            &conn,
+            &crate::model::AutoTagging {
+                id: 1,
+                name: "followed".into(),
+                remove_tags_automatically: true,
+                tags: vec![2],
+                specifications: serde_json::json!([{"type": "MonitoredSpecification", "body": {}}]),
+            },
+        )
+        .unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_new_root_folder_replaces_the_deepest_one_the_series_is_in() {
+        let conn = library();
+        let edit = BulkEdit {
+            series_ids: vec![1],
+            monitored: None,
+            monitor_new_items: None,
+            quality_profile_id: None,
+            series_type: None,
+            season_folder: None,
+            root_folder_path: Some("/more".into()),
+            tags: None,
+            apply_tags: "add".into(),
+            move_files: false,
+        };
+        let (updated, _) = update_many(&conn, &edit).unwrap();
+        // Not `/more/anime/Firefly`, which `/tv` would give.
+        assert_eq!(updated[0].path, "/more/Firefly");
+    }
+
+    #[test]
+    fn the_season_pass_applies_the_auto_tagging_rules() {
+        let conn = library();
+        let pass = |monitored| {
+            season_pass(&conn, 1, Some(monitored), &[], None, Utc::now()).unwrap();
+            store::series::get(&conn, 1).unwrap().unwrap().tags
+        };
+        assert_eq!(pass(true), [1, 2]);
+        assert_eq!(pass(false), [1]);
+        let options = MonitoringOptions {
+            monitor: MonitorType::None,
+            ignore_episodes_with_files: false,
+            ignore_episodes_without_files: false,
+        };
+        pass(true);
+        season_pass(&conn, 1, None, &[], Some(&options), Utc::now()).unwrap();
+        let series = store::series::get(&conn, 1).unwrap().unwrap();
+        assert!(!series.monitored);
+        assert_eq!(series.tags, [1]);
     }
 }

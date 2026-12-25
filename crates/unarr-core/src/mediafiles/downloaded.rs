@@ -58,13 +58,13 @@ pub fn process_root_folder(db: &Db, env: &Environment, path: &str, now: DateTime
         let folder = folder.to_string_lossy().into_owned();
         merge(
             &mut out,
-            process_folder(db, env, &folder, ImportMode::Auto, None, None, now),
+            process_folder(db, env, &folder, ImportMode::Auto, None, None, None, now),
         );
     }
     for file in scan::video_files(path, false) {
         merge(
             &mut out,
-            process_file(db, env, &file, ImportMode::Auto, None, None, now),
+            process_file(db, env, &file, ImportMode::Auto, None, None, None, now),
         );
     }
     out
@@ -77,6 +77,9 @@ fn merge(into: &mut Imported, from: Imported) {
 }
 
 /// `ProcessPath(path, importMode, series, downloadClientItem)`.
+/// `tracked_flags` are the indexer flags of the release the download was
+/// tracked with, when it has one.
+#[allow(clippy::too_many_arguments)]
 pub fn process_path(
     db: &Db,
     env: &Environment,
@@ -84,14 +87,15 @@ pub fn process_path(
     mode: ImportMode,
     series: Option<&Series>,
     item: Option<&DownloadClientItem>,
+    tracked_flags: Option<i64>,
     now: DateTime<Utc>,
 ) -> Imported {
     tracing::debug!("Processing path: {path}");
     if Path::new(path).is_dir() {
-        return process_folder(db, env, path, mode, series, item, now);
+        return process_folder(db, env, path, mode, series, item, tracked_flags, now);
     }
     if Path::new(path).is_file() {
-        return process_file(db, env, path, mode, series, item, now);
+        return process_file(db, env, path, mode, series, item, tracked_flags, now);
     }
     tracing::error!(
         "Import failed, path does not exist or is not accessible by Sonarr: {path}. Ensure the path exists and the user running Sonarr has the correct permissions to access this file/folder"
@@ -161,6 +165,7 @@ fn series_for_title(db: &Db, title: &str) -> Option<Series> {
     .flatten()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn process_folder(
     db: &Db,
     env: &Environment,
@@ -168,6 +173,7 @@ fn process_folder(
     mode: ImportMode,
     series: Option<&Series>,
     item: Option<&DownloadClientItem>,
+    tracked_flags: Option<i64>,
     now: DateTime<Utc>,
 ) -> Imported {
     let name = super::file_name(folder).to_string();
@@ -210,6 +216,7 @@ fn process_folder(
         &video_files,
         &series,
         item,
+        tracked_flags,
         folder_info.as_ref(),
         mode,
         now,
@@ -238,6 +245,7 @@ fn process_folder(
     imported
 }
 
+#[allow(clippy::too_many_arguments)]
 fn process_file(
     db: &Db,
     env: &Environment,
@@ -245,6 +253,7 @@ fn process_file(
     mode: ImportMode,
     series: Option<&Series>,
     item: Option<&DownloadClientItem>,
+    tracked_flags: Option<i64>,
     now: DateTime<Utc>,
 ) -> Imported {
     let name = super::file_name(file);
@@ -304,7 +313,17 @@ fn process_file(
             ..Default::default()
         };
     }
-    import_files(db, env, &[file.to_string()], &series, item, None, mode, now)
+    import_files(
+        db,
+        env,
+        &[file.to_string()],
+        &series,
+        item,
+        tracked_flags,
+        None,
+        mode,
+        now,
+    )
 }
 
 /// The decisions for `files` (probed first, off the database thread), then
@@ -316,6 +335,7 @@ fn import_files(
     files: &[String],
     series: &Series,
     item: Option<&DownloadClientItem>,
+    tracked_flags: Option<i64>,
     folder_info: Option<&parser::title::ParsedEpisodeInfo>,
     mode: ImportMode,
     now: DateTime<Utc>,
@@ -345,7 +365,7 @@ fn import_files(
             folder_info2.as_ref(),
             true,
             true,
-            None,
+            tracked_flags,
         )
     });
     let decisions = match decisions {
