@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use unarr_core::model::{ProfileItem, ProviderKind, QualityProfile};
 use unarr_core::music::{quality, store as music};
 use unarr_core::store;
+use unarr_core::tv::autotag::rules_with_tag;
 
 use super::resources::{monitor_type, new_item_monitor, object};
 use crate::error::{ApiError, ApiResult};
@@ -358,11 +359,12 @@ pub async fn root_folder(State(state): State<AppState>, Path(id): Path<i64>) -> 
 }
 
 /// `TagDetailsResource`, with the artists in place of the series.
-async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
+async fn tag_details_of(state: &AppState, only: Option<i64>) -> anyhow::Result<Vec<Value>> {
     state
         .db()
-        .call(|conn| {
-            let tags = store::catalog::list_tags(conn)?;
+        .call(move |conn| {
+            let mut tags = store::catalog::list_tags(conn)?;
+            tags.retain(|t| only.is_none_or(|id| t.id == id));
             let artists = music::list_artists(conn)?;
             let delay = store::providers::list_delay_profiles(conn)?;
             let release = store::providers::list_release_profiles(conn)?;
@@ -378,18 +380,6 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
             Ok(tags
                 .iter()
                 .map(|t| {
-                    let auto_ids: Vec<i64> = auto
-                        .iter()
-                        .filter(|a| {
-                            a.tags.contains(&t.id)
-                                || a.specifications.as_array().is_some_and(|specs| {
-                                    specs.iter().any(|s| {
-                                        s["implementation"] == "TagSpecification" && s["value"].as_i64() == Some(t.id)
-                                    })
-                                })
-                        })
-                        .map(|a| a.id)
-                        .collect();
                     json!({
                         "label": t.label,
                         "delayProfileIds": with(delay.iter().map(|d| (d.id, &d.tags)).collect(), t.id),
@@ -398,7 +388,7 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
                         "restrictionIds": with(release.iter().map(|r| (r.id, &r.tags)).collect(), t.id),
                         "indexerIds": with(indexers.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
                         "downloadClientIds": with(clients.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
-                        "autoTagIds": auto_ids,
+                        "autoTagIds": rules_with_tag(&auto, t.id, only.is_none()),
                         "artistIds": with(artists.iter().map(|a| (a.id, &a.tags)).collect(), t.id),
                         "id": t.id,
                     })
@@ -409,14 +399,13 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
 }
 
 pub async fn tag_details(State(state): State<AppState>) -> ApiResult<Json<Vec<Value>>> {
-    Ok(Json(tag_details_all(&state).await?))
+    Ok(Json(tag_details_of(&state, None).await?))
 }
 
 pub async fn tag_detail(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    tag_details_all(&state)
+    tag_details_of(&state, Some(id))
         .await?
-        .into_iter()
-        .find(|t| t["id"] == id)
+        .pop()
         .map(Json)
         .ok_or_else(|| not_found("Tag", id))
 }
@@ -435,7 +424,7 @@ pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
         .into_iter()
         .find(|l| l["id"] == id)
         .map(Json)
-        .ok_or_else(|| ApiError::ServerMessage("Sequence contains no matching element".into()))
+        .ok_or_else(ApiError::unknown_language)
 }
 
 /// `GET /indexerflag`: Lidarr's seven.

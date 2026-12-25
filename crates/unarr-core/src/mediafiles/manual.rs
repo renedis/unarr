@@ -385,6 +385,10 @@ fn process_folder(
     let files = scan::filter_paths(root_folder, &scan::video_files(base_folder, true), true);
     let probes = Probes::probe_all(&files);
     let scene = scene_source(&series, base_folder);
+    let tracked_flags = tracked
+        .as_ref()
+        .and_then(|t| t.remote.as_ref())
+        .map(|r| r.release.indexer_flags);
     let (env2, series2, item2, folder_info2, files2) = (
         env.clone(),
         series.clone(),
@@ -404,7 +408,7 @@ fn process_folder(
                 folder_info2.as_ref(),
                 scene,
                 filter_existing,
-                None,
+                tracked_flags,
             )
         })
         .unwrap_or_default();
@@ -476,6 +480,10 @@ fn process_file(
     let probes = Probes::probe_all(std::slice::from_ref(&file.to_string()));
     let scene = scene_source(&series, base_folder);
     let item = tracked.as_ref().map(|t| t.item.clone());
+    let tracked_flags = tracked
+        .as_ref()
+        .and_then(|t| t.remote.as_ref())
+        .map(|r| r.release.indexer_flags);
     let (env2, series2, file2) = (env.clone(), series.clone(), file.to_string());
     let decisions = db
         .call_blocking(move |conn| {
@@ -489,7 +497,7 @@ fn process_file(
                 None,
                 scene,
                 false,
-                None,
+                tracked_flags,
             )
         })
         .unwrap_or_default();

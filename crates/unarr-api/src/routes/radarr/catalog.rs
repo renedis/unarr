@@ -12,8 +12,9 @@ use unarr_core::movies::quality::{
 };
 use unarr_core::movies::store as movies;
 use unarr_core::store;
+use unarr_core::tv::autotag::rules_with_tag;
 
-use crate::error::{found, ApiResult};
+use crate::error::{found, ApiError, ApiResult};
 use crate::query::Params;
 use crate::resources::PagingResource;
 use crate::state::AppState;
@@ -21,20 +22,20 @@ use crate::state::AppState;
 // --- tags
 
 pub async fn tag_details(State(state): State<AppState>) -> ApiResult<Json<Vec<Value>>> {
-    Ok(Json(tag_details_all(&state).await?))
+    Ok(Json(tag_details_of(&state, None).await?))
 }
 
 pub async fn tag_detail(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let all = tag_details_all(&state).await?;
-    Ok(Json(found(all.into_iter().find(|t| t["id"] == id))?))
+    Ok(Json(found(tag_details_of(&state, Some(id)).await?.pop())?))
 }
 
-async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
+async fn tag_details_of(state: &AppState, only: Option<i64>) -> anyhow::Result<Vec<Value>> {
     state
         .db()
-        .call(|conn| {
+        .call(move |conn| {
             let mut tags = store::catalog::list_tags(conn)?;
             tags.sort_by(|a, b| a.label.cmp(&b.label));
+            tags.retain(|t| only.is_none_or(|id| t.id == id));
             let all_movies = movies::list_movies(conn)?;
             let delay = store::providers::list_delay_profiles(conn)?;
             let release = store::providers::list_release_profiles(conn)?;
@@ -62,7 +63,7 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
                         "releaseProfileIds": with(release.iter().map(|r| (r.id, &r.tags)).collect(), t.id),
                         "indexerIds": with(indexers.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
                         "downloadClientIds": with(clients.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
-                        "autoTagIds": with(auto.iter().map(|a| (a.id, &a.tags)).collect(), t.id),
+                        "autoTagIds": rules_with_tag(&auto, t.id, only.is_none()),
                         "movieIds": with(all_movies.iter().map(|m| (m.id, &m.tags)).collect(), t.id),
                     })
                 })
@@ -87,7 +88,7 @@ pub async fn languages() -> Json<Vec<Value>> {
 }
 
 pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let l = found(MovieLanguage::by_id(id))?;
+    let l = MovieLanguage::by_id(id).ok_or_else(ApiError::unknown_language)?;
     Ok(Json(
         json!({"id": l.id, "name": l.name, "nameLower": l.name.to_lowercase()}),
     ))
@@ -148,9 +149,10 @@ pub async fn quality_definition(
         .db()
         .call(|c| store::catalog::list_quality_definitions(c))
         .await?;
-    Ok(Json(found(
-        defs.iter().find(|d| d.id == id).map(quality_definition_resource),
-    )?))
+    defs.iter()
+        .find(|d| d.id == id)
+        .map(|d| Json(quality_definition_resource(d)))
+        .ok_or_else(ApiError::no_matching_element)
 }
 
 /// `QualityDefinitionLimits`: megabytes per minute.

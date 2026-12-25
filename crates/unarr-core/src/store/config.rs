@@ -137,38 +137,6 @@ pub fn meta(conn: &Connection, key: &str) -> anyhow::Result<Option<String>> {
         .optional()?)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db::Db;
-
-    #[test]
-    fn naming_defaults_then_overrides() {
-        let db = Db::open_in_memory().unwrap();
-        db.call_blocking(|conn| {
-            assert_eq!(naming(conn)?, NamingConfig::default());
-            let custom = NamingConfig {
-                rename_episodes: true,
-                ..NamingConfig::default()
-            };
-            set_naming(conn, &custom)?;
-            set_naming(conn, &custom)?;
-            assert_eq!(naming(conn)?, custom);
-            set_config(conn, "EnableCompletedDownloadHandling", "True")?;
-            assert_eq!(
-                config(conn, "enablecompleteddownloadhandling")?.as_deref(),
-                Some("True")
-            );
-            assert_eq!(config(conn, "missing")?, None);
-            assert_eq!(all_config(conn)?.len(), 1);
-            set_meta(conn, "source", "sonarr")?;
-            assert_eq!(meta(conn, "source")?.as_deref(), Some("sonarr"));
-            Ok(())
-        })
-        .unwrap();
-    }
-}
-
 /// `EpisodeTitleRequiredType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EpisodeTitleRequired {
@@ -264,7 +232,9 @@ impl MediaManagementConfig {
                 .unwrap_or(default))
         };
         let string = |key: &str, default: &str| -> anyhow::Result<String> {
-            Ok(text(key)?.unwrap_or_else(|| default.to_string()))
+            Ok(text(key)?
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| default.to_string()))
         };
         let int = |key: &str, default: i64| -> anyhow::Result<i64> {
             Ok(text(key)?.and_then(|v| v.trim().parse().ok()).unwrap_or(default))
@@ -332,5 +302,37 @@ impl MediaManagementConfig {
                 &d.download_client_working_folders,
             )?,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::Db;
+
+    #[test]
+    fn naming_defaults_then_overrides() {
+        let db = Db::open_in_memory().unwrap();
+        db.call_blocking(|conn| {
+            assert_eq!(naming(conn)?, NamingConfig::default());
+            let custom = NamingConfig {
+                rename_episodes: true,
+                ..NamingConfig::default()
+            };
+            set_naming(conn, &custom)?;
+            set_naming(conn, &custom)?;
+            assert_eq!(naming(conn)?, custom);
+            set_config(conn, "EnableCompletedDownloadHandling", "True")?;
+            assert_eq!(
+                config(conn, "enablecompleteddownloadhandling")?.as_deref(),
+                Some("True")
+            );
+            assert_eq!(config(conn, "missing")?, None);
+            assert_eq!(all_config(conn)?.len(), 1);
+            set_meta(conn, "source", "sonarr")?;
+            assert_eq!(meta(conn, "source")?.as_deref(), Some("sonarr"));
+            Ok(())
+        })
+        .unwrap();
     }
 }

@@ -602,7 +602,7 @@ impl<'a> Sabnzbd<'a> {
             .collect())
     }
 
-    async fn has_version(&self, major: i64, minor: i64) -> ClientResult<bool> {
+    pub(super) async fn has_version(&self, major: i64, minor: i64) -> ClientResult<bool> {
         let raw = self.version().await?;
         Ok(parse_version(&raw).is_some_and(|v| v >= Version::with_build(major, minor, 0)))
     }
@@ -678,7 +678,7 @@ impl<'a> Sabnzbd<'a> {
         ))
     }
 
-    async fn test_authentication(&self) -> ClientResult<Option<ValidationFailure>> {
+    pub(super) async fn test_authentication(&self) -> ClientResult<Option<ValidationFailure>> {
         match self.config().await {
             Ok(_) => Ok(None),
             Err(e) => {
@@ -800,7 +800,7 @@ fn check_for_error(content: &str) -> ClientResult<()> {
 }
 
 /// `ParseVersion`: `major.minor.patch|x`, or 3.0.0 for `develop`.
-fn parse_version(raw: &str) -> Option<Version> {
+pub(super) fn parse_version(raw: &str) -> Option<Version> {
     if raw.trim().is_empty() {
         return None;
     }
@@ -834,7 +834,7 @@ fn parse_version(raw: &str) -> Option<Version> {
 }
 
 /// `ContainsCategory`: an empty list means every category.
-fn contains_category(categories: &[String], category: &str) -> bool {
+pub(super) fn contains_category(categories: &[String], category: &str) -> bool {
     if categories.is_empty() {
         return true;
     }

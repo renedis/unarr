@@ -246,6 +246,7 @@ pub async fn episodes(State(state): State<AppState>, uri: Uri) -> ApiResult<Json
             "seriesId or episodeIds must be provided".into(),
         ));
     }
+    let asked = if series_id.is_none() { ids.len() } else { 0 };
     let out = state
         .db()
         .call(move |conn| {
@@ -261,6 +262,9 @@ pub async fn episodes(State(state): State<AppState>, uri: Uri) -> ApiResult<Json
             Ok(render(&catalog, &episodes, &files, include))
         })
         .await?;
+    if asked > 0 {
+        ApiError::unless_all_found(asked, out.len())?;
+    }
     Ok(Json(out))
 }
 
@@ -298,6 +302,7 @@ pub async fn episode_files(
             "seriesId or episodeFileIds must be provided".into(),
         ));
     }
+    let asked = if series_id.is_none() { ids.len() } else { 0 };
     let out = state
         .db()
         .call(move |conn| {
@@ -317,6 +322,9 @@ pub async fn episode_files(
                 .collect::<Vec<_>>())
         })
         .await?;
+    if asked > 0 {
+        ApiError::unless_all_found(asked, out.len())?;
+    }
     Ok(Json(out))
 }
 
@@ -345,32 +353,17 @@ pub async fn episode_file(
 pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Vec<EpisodeResource>>> {
     let p = Params::from_uri(&uri);
     let today = state.now().date_naive().and_hms_opt(0, 0, 0).unwrap().and_utc();
-    let start = p.time("start").unwrap_or(today);
-    let end = p.time("end").unwrap_or(today + Duration::days(2));
+    let mut b = Binder::new(&p, state.personality());
+    let (start, end) = (b.time("start"), b.time("end"));
+    b.finish()?;
+    let start = start.unwrap_or(today);
+    let end = end.unwrap_or(today + Duration::days(2));
     let unmonitored = p.bool("unmonitored", false);
     let include = include_from(&p, "includeEpisodeImages");
-    let tags: Vec<String> = p
-        .get("tags")
-        .unwrap_or("")
-        .split(',')
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-        .collect();
+    let tag_ids = super::catalog::tags_asked(&state, &p).await?;
     let out = state
         .db()
         .call(move |conn| {
-            let tag_ids: Vec<i64> = if tags.is_empty() {
-                Vec::new()
-            } else {
-                let all = store::catalog::list_tags(conn)?;
-                tags.iter()
-                    .filter_map(|t| {
-                        t.parse::<i64>()
-                            .ok()
-                            .or_else(|| all.iter().find(|x| x.label.eq_ignore_ascii_case(t)).map(|x| x.id))
-                    })
-                    .collect()
-            };
             let in_range = store::episodes::episodes_between(conn, start, end, unmonitored)?;
             // Only the series the range shows, not the whole library.
             let catalog = Catalog::load_for(conn, &series_ids_of(&in_range))?;

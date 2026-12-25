@@ -3414,12 +3414,13 @@ impl Runtime {
             }
             let db = self.db.clone();
             let (imported, updated, verify_events) = tokio::task::spawn_blocking(move || {
-                let (series, item) = match tracked.as_ref() {
+                let (series, item, flags) = match tracked.as_ref() {
                     Some(t) => (
                         t.remote.as_ref().and_then(|r| r.series.clone()),
                         Some(t.item.clone()),
+                        t.remote.as_ref().map(|r| r.release.indexer_flags),
                     ),
-                    None => (None, None),
+                    None => (None, None, None),
                 };
                 let imported = downloaded::process_path(
                     &db,
@@ -3428,6 +3429,7 @@ impl Runtime {
                     import_mode,
                     series.as_deref(),
                     item.as_ref(),
+                    flags,
                     now,
                 );
                 let mut events = crate::mediafiles::Events::default();

@@ -6,13 +6,17 @@ use std::path::Path as FsPath;
 use axum::extract::{Path, State};
 use axum::Json;
 use serde_json::{json, Value};
+use unarr_core::mediafiles::transfer::directories_under;
+use unarr_core::mediafiles::{file_name, path_equals, relative_path};
 use unarr_core::model::{CustomFormat, ProfileItem, ProviderKind, QualityProfile, RootFolder};
 use unarr_core::quality::{Quality, LANGUAGES, LAST_RELEASED_LANGUAGE_ID};
 use unarr_core::store;
+use unarr_core::tv::autotag::rules_with_tag;
 use unarr_core::Personality;
 
-use crate::error::{found, ApiResult};
+use crate::error::{found, ApiError, ApiResult};
 use crate::fs;
+use crate::query::Params;
 use crate::resources::best_root_folder_path;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -36,20 +40,20 @@ pub async fn tag(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResul
 }
 
 pub async fn tag_details(State(state): State<AppState>) -> ApiResult<Json<Vec<Value>>> {
-    Ok(Json(tag_details_all(&state).await?))
+    Ok(Json(tag_details_of(&state, None).await?))
 }
 
 pub async fn tag_detail(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let all = tag_details_all(&state).await?;
-    Ok(Json(found(all.into_iter().find(|t| t["id"] == id))?))
+    Ok(Json(found(tag_details_of(&state, Some(id)).await?.pop())?))
 }
 
-async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
+async fn tag_details_of(state: &AppState, only: Option<i64>) -> anyhow::Result<Vec<Value>> {
     state
         .db()
-        .call(|conn| {
+        .call(move |conn| {
             let mut tags = store::catalog::list_tags(conn)?;
             tags.sort_by(|a, b| a.label.cmp(&b.label));
+            tags.retain(|t| only.is_none_or(|id| t.id == id));
             let series = store::series::list(conn)?;
             let delay = store::providers::list_delay_profiles(conn)?;
             let release = store::providers::list_release_profiles(conn)?;
@@ -77,13 +81,51 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
                         "restrictionIds": with(release.iter().map(|r| (r.id, &r.tags)).collect(), t.id),
                         "indexerIds": with(indexers.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
                         "downloadClientIds": with(clients.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
-                        "autoTagIds": with(auto.iter().map(|a| (a.id, &a.tags)).collect(), t.id),
+                        "autoTagIds": rules_with_tag(&auto, t.id, only.is_none()),
                         "seriesIds": with(series.iter().map(|s| (s.id, &s.tags)).collect(), t.id),
                     })
                 })
                 .collect())
         })
         .await
+}
+
+/// The tags of a calendar's or the statistics' `?tags=`, ids or labels
+/// (`TagService.GetTag`): one that is not there is an error, not an answer
+/// about everything.
+pub(crate) async fn tags_asked(state: &AppState, query: &Params) -> ApiResult<Vec<i64>> {
+    let asked = query.get("tags").unwrap_or("");
+    if asked.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let known = state.db().call(|c| store::catalog::list_tags(c)).await?;
+    let server = |message: String| Err(ApiError::ServerMessage(message));
+    let mut ids = Vec::new();
+    for tag in asked.split(',') {
+        if !tag.bytes().all(|b| b.is_ascii_digit()) {
+            match known.iter().find(|t| t.label == tag) {
+                Some(t) => ids.push(t.id),
+                None => return server(format!("Didn't find tag with label {tag}")),
+            }
+        } else if tag.is_empty() {
+            // As the runtime of each words it.
+            return server(match state.personality() {
+                Personality::Sonarr => "Input string was not in a correct format.".into(),
+                _ => "The input string '' was not in a correct format.".into(),
+            });
+        } else {
+            match tag.parse::<i32>().map(i64::from) {
+                Ok(id) if known.iter().any(|t| t.id == id) => ids.push(id),
+                Ok(id) => {
+                    return Err(ApiError::ModelNotFound(format!(
+                        "Tag with ID {id} does not exist"
+                    )))
+                }
+                Err(_) => return server("Value was either too large or too small for an Int32.".into()),
+            }
+        }
+    }
+    Ok(ids)
 }
 
 // --- root folders
@@ -102,52 +144,49 @@ const SPECIAL_FOLDERS: [&str; 9] = [
     ".grab",
 ];
 
-/// Radarr's resource has no `totalSpace`. The unmapped folders are
+/// Radarr's resource has no `totalSpace`. A folder that cannot be reached
+/// has neither space nor unmapped folders. The unmapped folders are
 /// `GetUnmappedFolders`'s: the library's own folders, hidden ones (a name
-/// starting with a dot, as .NET reads it on Linux), the recycling bin and
-/// the special folders left out, sorted by name in any case.
+/// starting with a dot, as .NET reads it on Linux) and the recycling bin for
+/// Radarr alone, and the special folders left out, sorted by name in any
+/// case, as deep as the naming puts the folder of a series or a movie.
 fn root_folder_resource(
     r: &RootFolder,
     series_paths: &[String],
-    total_space: bool,
+    personality: Personality,
     recycle_bin: &str,
+    depth: usize,
 ) -> Value {
+    let radarr = personality == Personality::Radarr;
     let path = FsPath::new(&r.path);
-    let mut out =
-        json!({"id": r.id, "path": r.path.trim_end_matches('/'), "accessible": false, "unmappedFolders": []});
+    let mut out = json!({"id": r.id, "path": r.path.trim_end_matches('/'), "accessible": false});
     if path.is_dir() {
         out["accessible"] = json!(true);
         if let Some((free, total)) = fs::disk_space(path) {
             out["freeSpace"] = json!(free);
-            if total_space {
+            if !radarr {
                 out["totalSpace"] = json!(total);
             }
         }
+        let mut dirs = directories_under(path);
+        for _ in 0..depth {
+            dirs = dirs.iter().flat_map(|d| directories_under(d)).collect();
+        }
+        dirs.sort_by_key(|d| file_name(&d.to_string_lossy()).to_lowercase());
         let mut unmapped = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(path) {
-            let mut dirs: Vec<_> = entries
-                .flatten()
-                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-                .collect();
-            dirs.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
-            for e in dirs {
-                let full = e.path().display().to_string();
-                let name = e.file_name().to_string_lossy().to_lowercase();
-                let excluded = name.starts_with('.')
-                    || SPECIAL_FOLDERS.contains(&name.as_str())
-                    || (!recycle_bin.trim().is_empty()
-                        && unarr_core::mediafiles::path_equals(&full, recycle_bin));
-                if !excluded
-                    && !series_paths
-                        .iter()
-                        .any(|p| unarr_core::mediafiles::path_equals(p, &full))
-                {
-                    unmapped.push(json!({
-                        "name": e.file_name().to_string_lossy(),
-                        "path": full,
-                        "relativePath": e.file_name().to_string_lossy(),
-                    }));
-                }
+        for dir in dirs {
+            let full = dir.to_string_lossy();
+            let name = file_name(&full);
+            let excluded = SPECIAL_FOLDERS.contains(&name.to_lowercase().as_str())
+                || (radarr
+                    && (name.starts_with('.')
+                        || (!recycle_bin.trim().is_empty() && path_equals(&full, recycle_bin))));
+            if !excluded && !series_paths.iter().any(|p| path_equals(p, &full)) {
+                unmapped.push(json!({
+                    "name": name,
+                    "path": full,
+                    "relativePath": relative_path(&r.path, &full),
+                }));
             }
         }
         out["unmappedFolders"] = Value::Array(unmapped);
@@ -174,22 +213,26 @@ fn library_paths(conn: &rusqlite::Connection, personality: Personality) -> anyho
 
 async fn root_folders_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
     let personality = state.personality();
-    let (roots, paths, bin) = state
+    let (roots, paths, bin, depth) = state
         .db()
         .call(move |conn| {
             let roots = store::catalog::list_root_folders(conn)?;
             let paths = library_paths(conn, personality)?;
             let bin = store::config::config(conn, "recyclebin")?.unwrap_or_default();
-            Ok((roots, paths, bin))
+            let format = match personality {
+                Personality::Radarr => unarr_core::movies::store::naming(conn)?.movie_folder_format,
+                Personality::Sonarr => store::config::naming(conn)?.series_folder_format,
+                Personality::Lidarr | Personality::Prowlarr => String::new(),
+            };
+            Ok((roots, paths, bin, format.matches('/').count()))
         })
         .await?;
     // Free space and directory listings touch the disks: a hung network
     // mount must not park an async worker.
-    let total_space = personality != Personality::Radarr;
     crate::blocking::run(move || {
         roots
             .iter()
-            .map(|r| root_folder_resource(r, &paths, total_space, &bin))
+            .map(|r| root_folder_resource(r, &paths, personality, &bin, depth))
             .collect()
     })
     .await
@@ -226,7 +269,10 @@ pub async fn languages() -> Json<Vec<Value>> {
 }
 
 pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let l = found(LANGUAGES.iter().find(|l| l.id == id))?;
+    let l = LANGUAGES
+        .iter()
+        .find(|l| l.id == id)
+        .ok_or_else(ApiError::unknown_language)?;
     Ok(Json(
         json!({"id": l.id, "name": l.name, "nameLower": l.name.to_lowercase()}),
     ))
@@ -275,9 +321,10 @@ pub async fn quality_definition(
         .db()
         .call(|c| store::catalog::list_quality_definitions(c))
         .await?;
-    Ok(Json(found(
-        defs.iter().find(|d| d.id == id).map(quality_definition_resource),
-    )?))
+    defs.iter()
+        .find(|d| d.id == id)
+        .map(|d| Json(quality_definition_resource(d)))
+        .ok_or_else(ApiError::no_matching_element)
 }
 
 pub(crate) fn profile_item_resource(item: &ProfileItem) -> Value {
@@ -403,12 +450,11 @@ pub async fn custom_format(State(state): State<AppState>, Path(id): Path<i64>) -
         .db()
         .call(|c| store::catalog::list_custom_formats(c))
         .await?;
-    Ok(Json(found(
-        formats
-            .iter()
-            .find(|f| f.id == id)
-            .map(|f| custom_format_resource(state.personality(), f)),
-    )?))
+    formats
+        .iter()
+        .find(|f| f.id == id)
+        .map(|f| Json(custom_format_resource(state.personality(), f)))
+        .ok_or_else(|| ApiError::key_not_found(id))
 }
 
 // --- disk space

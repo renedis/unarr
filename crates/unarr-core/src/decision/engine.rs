@@ -634,9 +634,9 @@ fn compare_age_if_usenet(_c: &Catalog, now: DateTime<Utc>, x: &Decision, y: &Dec
     bucket(x).cmp(&bucket(y))
 }
 
-/// `long.Round(level)`: to the nearest multiple of `level`.
+/// `long.Round(level)`: down to a multiple of `level`, below zero as well.
 fn round_to(value: i64, level: i64) -> i64 {
-    ((value as f64 / level as f64).round() as i64) * level
+    value.div_euclid(level) * level
 }
 
 fn compare_size(catalog: &Catalog, _now: DateTime<Utc>, x: &Decision, y: &Decision) -> Ordering {
@@ -647,7 +647,7 @@ fn compare_size(catalog: &Catalog, _now: DateTime<Utc>, x: &Decision, y: &Decisi
         let two_hundred = crate::decision::megabytes(200);
         match preferred {
             Some(preferred) if series.runtime > 0 => {
-                let preferred_size = (series.runtime as f64 * preferred * 1024.0 * 1024.0) as i64;
+                let preferred_size = series.runtime * (preferred * 1024.0 * 1024.0).round_ties_even() as i64;
                 -round_to(d.remote.release.size - preferred_size, two_hundred).abs()
             }
             _ => round_to(d.remote.release.size, two_hundred),
@@ -1025,6 +1025,107 @@ mod tests {
             ],
         );
         assert_eq!(titles(&ranked), ["C", "A", "B"]);
+    }
+
+    /// Sizes rank in steps of 200 MB that `long.Round` counts down, below the
+    /// preferred size as well: 590 MB is a step away from 600 MB, 610 MB is
+    /// not.
+    #[test]
+    fn sizes_rank_in_steps_counted_down() {
+        let mut catalog = catalog();
+        let mut show = series(1, "The Show", 1);
+        show.runtime = 60;
+        let show = Arc::new(show);
+        let ranked = |catalog: &Catalog, sizes: &[i64]| -> Vec<i64> {
+            let decisions = sizes
+                .iter()
+                .map(|megabytes| {
+                    let mut r = RemoteEpisode::new(release("A"));
+                    r.series = Some(show.clone());
+                    r.episodes = vec![episode(1, 1, 1, 1)].into();
+                    r.release.size = megabytes * 1024 * 1024;
+                    Decision {
+                        remote: r,
+                        rejections: Vec::new(),
+                    }
+                })
+                .collect();
+            prioritize(catalog, now(), decisions)
+                .iter()
+                .map(|d| d.remote.release.size / 1024 / 1024)
+                .collect()
+        };
+        let definition = |preferred_size| crate::model::QualityDefinition {
+            preferred_size,
+            ..catalog.definition(0)
+        };
+        let (unlimited, preferred) = (definition(None), definition(Some(10.0)));
+        catalog.definitions = vec![unlimited];
+        assert_eq!(ranked(&catalog, &[90, 110]), [90, 110]);
+        assert_eq!(ranked(&catalog, &[190, 210]), [210, 190]);
+        catalog.definitions = vec![preferred];
+        assert_eq!(ranked(&catalog, &[590, 610, 790, 810]), [610, 790, 590, 810]);
+    }
+
+    /// The rejections of a release read in the order the original evaluates
+    /// its specifications, those of its `Search` folder last.
+    #[test]
+    fn rejections_come_in_the_originals_order() {
+        let mut lookup = library();
+        lookup.episodes[1].episode_file_id = 7;
+        lookup.files = vec![EpisodeFile {
+            id: 7,
+            series_id: 1,
+            season_number: 1,
+            relative_path: "Season 01/The Show - S01E02.mkv".into(),
+            original_file_path: None,
+            size: 1024 * 1024 * 1024,
+            date_added: now() - Duration::days(30),
+            scene_name: None,
+            release_group: None,
+            release_hash: None,
+            quality: crate::model::QualityModel {
+                quality_id: 7,
+                version: 1,
+                real: 0,
+                is_repack: false,
+            },
+            languages: vec![1],
+            media_info: None,
+            indexer_flags: 0,
+            release_type: crate::model::ReleaseType::SingleEpisode,
+        }];
+        let search = SearchCriteria {
+            series: lookup.series[0].clone(),
+            episodes: vec![lookup.episodes[0].clone()],
+            kind: crate::decision::SearchKind::SingleEpisode {
+                season_number: 1,
+                episode_number: 1,
+            },
+            monitored_episodes_only: false,
+            user_invoked_search: true,
+            interactive_search: true,
+        };
+        let decisions = decide(
+            &catalog(),
+            &lookup,
+            now(),
+            vec![release("The.Show.S01E02.720p.HDTV.x264-GRP")],
+            DecisionInput::Search(&search),
+        );
+        let messages: Vec<&str> = decisions[0]
+            .rejections
+            .iter()
+            .map(|r| r.message.as_str())
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                "Existing file meets cutoff: Unknown",
+                "Episode wasn't requested: 1x2",
+                "Wrong episode"
+            ]
+        );
     }
 
     /// `compare` is a total order on the decisions of one series, on random

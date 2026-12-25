@@ -476,6 +476,17 @@ impl Language {
     }
 }
 
+/// `IsoLanguages.FindByName`: the language an indexer names. The table
+/// holds every released language but the two that are none, `Unknown` and
+/// `Original`.
+pub fn language_by_name(name: &str) -> Option<i64> {
+    LANGUAGES
+        .iter()
+        .filter(|l| (1..=LAST_RELEASED_LANGUAGE_ID).contains(&l.id))
+        .find(|l| l.name.eq_ignore_ascii_case(name))
+        .map(|l| l.id)
+}
+
 /// `QualityProfileService.GetDefaultProfile`: the position of a quality in
 /// the default profile, whose items are the qualities grouped by weight in
 /// definition order. The release resource's `qualityWeight` counts from it.

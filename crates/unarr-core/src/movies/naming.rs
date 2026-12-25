@@ -16,6 +16,7 @@ use std::sync::OnceLock;
 use fancy_regex::Regex;
 
 use super::model::{MovieMetadata, MovieNamingConfig};
+use super::quality::RADARR_LANGUAGES;
 use crate::model::QualityModel;
 use crate::naming::{
     add_custom_format_tokens, add_media_info_tokens, clean_file_name_as, clean_folder_name, file_stem,
@@ -240,6 +241,24 @@ pub fn language_by_iso_code(code: &str) -> Option<i64> {
 /// written with, `None` for one the table has no row for.
 pub fn iso_two_letter_code(language_id: i64) -> Option<&'static str> {
     ISO_LANGUAGES.iter().find(|l| l.3 == language_id).map(|l| l.0)
+}
+
+/// `IsoLanguages.FindByName`: the language an indexer names, by its English
+/// name in the table. Only the two written forms of Norwegian are named
+/// there otherwise than in the list of languages.
+pub fn language_by_name(name: &str) -> Option<i64> {
+    let name = name.trim();
+    if ["Norwegian Bokmal", "Norwegian Nynorsk"]
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case(name))
+    {
+        return Some(15);
+    }
+    RADARR_LANGUAGES
+        .iter()
+        .find(|l| l.name.eq_ignore_ascii_case(name))
+        .map(|l| l.id)
+        .filter(|id| three_letter_code(*id).is_some())
 }
 
 /// Letters the decomposition leaves whole, as `RemoveDiacritics` folds them.

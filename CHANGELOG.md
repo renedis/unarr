@@ -11,6 +11,119 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Changed**
+
+- Answers to unusual requests match the originals': `page` and `pageSize`
+  below one, dates that are not dates, ids that do not exist, a missing
+  folder in *Manual Import* and in the file browser, an unknown task or log
+  file. Most were a 200 or a plain 404 where the original answers 400, 404
+  or 500 with a message of its own.
+- What is saved or created is named in `Location`, as a whole URL (Radarr:
+  a path).
+- Deprecated actions say so in `Deprecation`.
+- Radarr's `GET /credit` without a movie gives the proxied `url` of every
+  portrait.
+- History and blocklist sorted by anything but the date keep rows with the
+  same value in the originals' order. Lidarr's history can be sorted by
+  quality.
+- A release name of up to 512 characters is parsed whatever its script. The
+  limit counted bytes, so a Chinese name of 200 characters was not.
+
+**Fixed**
+
+- Radarr: *Clean Library* keeps the movies of a disabled import list. With
+  *Remove*, disabling a list took its movies out of the library, and their
+  files too when so set.
+- Radarr: the calendar link's *Release Types* filter works, and a release is
+  on its own day west of UTC, not on the day before.
+- Radarr: *System > Health* reports an import list whose root folder is gone.
+- Radarr: a released movie is refreshed until 30 days after its physical
+  release, or 120 days after the cinemas; the digital release does not count.
+- Radarr: the codec of an `xvid` file in lower case is `XviD`, not blank.
+- Custom formats and release profiles with a look-behind that holds a word
+  boundary, such as `(?<!\bweb[ ._-]?(dl|rip)?\b.*)-(EVO)\b`, matched when
+  they should not, or did not when they should: the release got the wrong
+  score. They match as in the originals.
+- The languages and flags an indexer names are read as each application reads
+  them. In Radarr, Arabic became Hindi and Brazilian Portuguese became
+  Persian, *Internal* became *PTP Golden* and *Scene* became *PTP Approved*,
+  so custom formats and profiles judged a release by the wrong ones.
+- `GET /release` gives no `indexerFlags` for a usenet release, as the
+  originals.
+- Sonarr and Radarr rank releases by size in the originals' steps of 200 MB.
+  Unarr rounded to the nearest step, so it could take another of two similar
+  releases.
+- Sonarr rejects a release that does not fit on the disk of a series whose
+  folder is not made yet. Before, the check was skipped.
+- The reasons for which a release is rejected come in the originals' order.
+- Custom formats, release profiles and Prowlarr's definitions read a pattern
+  as .NET does. A `[` within brackets was refused, so formats such as TRaSH's
+  *Anime Dual Audio*, *Dual Audio Asian* and *Dubs Only* could not be saved;
+  `[a-z-[aeiou]]`, `[a&&b]`, `\<` and `x{,3}` matched something else.
+- Files and folders are handled as the originals handle them on Linux:
+  - a folder that is a link counts as a folder. A season or a movie behind a
+    link is no longer taken for deleted by a rescan, and a manual import, the
+    folder list and the clean-up of empty folders see it too. A link that
+    leads back to a folder above it is left alone;
+  - the import of a file that is a link makes the link again in the library
+    instead of copying the whole file;
+  - paths that differ only in upper and lower case are two paths. Renaming a
+    folder or a file from `Show` to `show` now does so; before, the database
+    said `show`, the folder stayed `Show` and the files were lost from the
+    library;
+  - moving a series, a movie or an artist to a folder that has content adds
+    to it instead of failing. When both paths lead to the same folder nothing
+    is moved, where the originals delete its files;
+  - a copied file keeps its date, a folder keeps its set-group-id bit when
+    permissions are set with three digits, and an import leaves the date of
+    the folder to the file system;
+  - Sonarr's and Radarr's list of unmapped folders goes as deep as the folder
+    format does (`{Series TitleFirstCharacter}/{Series Title}`), and
+    Sonarr's has the hidden folders.
+- A backup made by hand is kept. Unarr deleted the ones older than the
+  retention whenever another was made by hand; the originals clean up only the
+  scheduled ones.
+- Sonarr does not delete a tag that a release profile still uses.
+- Sonarr checks the folder permissions and the custom colon replacement before
+  it saves them. In all three, empty folder permissions mean 755 again.
+- Sonarr and Radarr refuse a root folder they cannot write to.
+- A calendar or its feed asked for a tag that does not exist is an error. It
+  was the calendar of everything.
+- Prowlarr's statistics can be asked for a tag by its name.
+- The list of tags names the auto tagging rules that look at a tag.
+- Prowlarr sends a release of its own search to the download client as the
+  original does. The file is fetched the way of the indexer, so a site that
+  needs a login, or whose link is to a page, works. The client gets the
+  indexer's seed ratio and seed time, and the category mapped to the release.
+- In Prowlarr, a release that is gone, a page without its download link or
+  capabilities that a typed search cannot get no longer switch the indexer off
+  for a while, and a site that says how long to wait is left alone that long.
+- Prowlarr accepts a qBittorrent without a category, or one that removes
+  torrents at their share limit, and a SABnzbd category without job folders:
+  it imports nothing, so they do not matter. *Test* checks the mapped
+  categories, and makes them in qBittorrent.
+- Sonarr, Radarr, Lidarr and Prowlarr read the date of a release in every
+  way the originals do: without a time zone, with the month first, with
+  AM or PM, and so on. Such a release was left out. A time zone in letters,
+  such as `EST`, counts as UTC, as in the originals. A feed that names a
+  `DOCTYPE` is read too.
+  *Differs* from Sonarr 4, whose .NET is older: a year of two digits from 30
+  to 49 is 20xx, and a comma may stand before the fraction of a second, as
+  in Radarr.
+- When the import of a file fails, a lesser file of the same episode or movie
+  in the same download is no longer imported in its place (Sonarr, Radarr).
+- Sonarr's custom formats on an *Indexer Flag* count when a download is
+  imported, by itself or by hand, and not only when it is grabbed.
+- Sonarr's *Season Pass*, the monitoring of a new series and *Clean Library*
+  apply the auto tagging rules, as every other edit of a series does.
+- *Clean Library* no longer passes over a series without an IMDb id because
+  some list item has none either.
+- A new root folder in the series editor, without moving the files, keeps
+  only the series' own folder when one root folder lies within another.
+- Media info that is too old for `{MediaInfo VideoDynamicRangeType}` or
+  `{MediaInfo VideoDynamicRange}` is read again before Sonarr previews or
+  does a rename. The name had no dynamic range before.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**

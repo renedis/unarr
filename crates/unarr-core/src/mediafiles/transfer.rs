@@ -73,6 +73,7 @@ fn move_no_replace(source: &Path, target: &Path) -> Result<(), TransferError> {
 /// `TransferFile(source, target, mode)`: the target's folder exists when
 /// this is called. A move across filesystems copies then deletes; a
 /// hardlink that fails falls back to a copy; the result says what happened.
+/// A symbolic link stays one: it is made anew at the target.
 pub fn transfer_file(
     source: &Path,
     target: &Path,
@@ -81,16 +82,50 @@ pub fn transfer_file(
     if !source.is_file() {
         return Err(TransferError::SourceMissing(source.display().to_string()));
     }
+    if only_case_differs(source, target) {
+        if mode != TransferMode::Move {
+            return Err(TransferError::SameFile(source.display().to_string()));
+        }
+        // Out of the way first: on a file system that ignores case the
+        // target is the source itself.
+        let aside = aside(source);
+        fs::rename(source, &aside)?;
+        let moved = if target.exists() {
+            Err(TransferError::DestinationExists(target.display().to_string()))
+        } else {
+            fs::rename(&aside, target).map_err(TransferError::from)
+        };
+        return match moved {
+            Ok(()) => Ok(TransferMode::Move),
+            Err(e) => {
+                fs::rename(&aside, source)?;
+                Err(e)
+            }
+        };
+    }
     if same_path(source, target) {
         return Err(TransferError::SameFile(source.display().to_string()));
     }
     if target.exists() {
         return Err(TransferError::DestinationExists(target.display().to_string()));
     }
+    let is_link = source.is_symlink();
     match mode {
         TransferMode::Move => {
-            move_no_replace(source, target)?;
+            if is_link {
+                relink(source, target)?;
+                if let Err(e) = fs::remove_file(source) {
+                    let _ = fs::remove_file(target);
+                    return Err(e.into());
+                }
+            } else {
+                move_no_replace(source, target)?;
+            }
             Ok(TransferMode::Move)
+        }
+        TransferMode::Copy | TransferMode::HardLinkOrCopy if is_link => {
+            relink(source, target)?;
+            Ok(TransferMode::Copy)
         }
         TransferMode::Copy => {
             copy_verified(source, target)?;
@@ -105,6 +140,36 @@ pub fn transfer_file(
             }
         },
     }
+}
+
+/// Whether two paths are one but for the case of their letters.
+fn only_case_differs(a: &Path, b: &Path) -> bool {
+    a != b && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+/// The name a file or a folder has while only its case changes.
+fn aside(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".backup~");
+    name.into()
+}
+
+/// The link at `source` made again at `target`: as it is in the same
+/// folder, else with the folder it is in before a relative one.
+fn relink(source: &Path, target: &Path) -> io::Result<()> {
+    let points_to = fs::read_link(source)?;
+    let points_to = match source.parent() {
+        Some(folder) if target.parent() != Some(folder) => folder.join(points_to),
+        _ => points_to,
+    };
+    #[cfg(unix)]
+    return std::os::unix::fs::symlink(points_to, target);
+    #[cfg(not(unix))]
+    return Err(io::Error::other(format!(
+        "{} is a link to {}",
+        source.display(),
+        points_to.display()
+    )));
 }
 
 fn copy_verified(source: &Path, target: &Path) -> Result<(), TransferError> {
@@ -123,6 +188,17 @@ fn copy_verified(source: &Path, target: &Path) -> Result<(), TransferError> {
         ))
         .into());
     }
+    // .NET's copy keeps the dates of the file, and does not fail over them.
+    if let Ok(dates) = fs::metadata(source) {
+        let mut times = fs::FileTimes::new();
+        if let Ok(at) = dates.accessed() {
+            times = times.set_accessed(at);
+        }
+        if let Ok(at) = dates.modified() {
+            times = times.set_modified(at);
+        }
+        let _ = fs::File::open(target).and_then(|f| f.set_times(times));
+    }
     Ok(())
 }
 
@@ -132,6 +208,19 @@ fn same_path(a: &Path, b: &Path) -> bool {
             (Ok(x), Ok(y)) => x == y,
             _ => false,
         }
+}
+
+/// Whether two paths lead to one file or folder, through a link or a second
+/// mount.
+fn same_file(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let id = |path: &Path| fs::metadata(path).ok().map(|m| (m.dev(), m.ino()));
+        id(a).is_some_and(|a| id(b) == Some(a))
+    }
+    #[cfg(not(unix))]
+    same_path(a, b)
 }
 
 /// `RecycleBinProvider.DeleteFile(path, subfolder)`: to the recycling bin
@@ -209,14 +298,7 @@ pub fn recycle_folder(config: &MediaManagementConfig, path: &Path) -> Result<(),
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let destination = Path::new(bin).join(name);
-    fs::create_dir_all(bin)?;
-    match fs::rename(path, &destination) {
-        Ok(()) => {}
-        Err(_) => {
-            copy_tree(path, &destination)?;
-            fs::remove_dir_all(path)?;
-        }
-    }
+    move_folder(path, &destination)?;
     set_last_write_time(&destination, Utc::now());
     for file in files_under(&destination) {
         set_last_write_time(&file, Utc::now());
@@ -261,32 +343,25 @@ pub fn clean_up_recycle_bin(config: &MediaManagementConfig, now: DateTime<Utc>) 
     removed
 }
 
-fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_tree(&entry.path(), &target)?;
-        } else {
-            fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
-}
-
-/// Every file under `root`, recursively, sorted.
+/// Every file under `root`, recursively, sorted. A link to a folder is a
+/// folder, as .NET lists them.
 pub fn files_under(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
+    // Each folder with those the walk left through a link to reach it.
+    let mut stack = vec![(root.to_path_buf(), Vec::new())];
+    while let Some((dir, left)) = stack.pop() {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
             let path = entry.path();
             match entry.file_type() {
-                Ok(t) if t.is_dir() => stack.push(path),
+                Ok(t) if t.is_dir() => stack.push((path, left.clone())),
+                Ok(t) if t.is_symlink() && path.is_dir() => {
+                    if let Some(left) = follow(&dir, &path, &left) {
+                        stack.push((path, left));
+                    }
+                }
                 Ok(t) if t.is_file() || t.is_symlink() => out.push(path),
                 _ => {}
             }
@@ -296,12 +371,26 @@ pub fn files_under(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Every directory directly under `root`, sorted.
+/// The folders the walk left through a link on its way to `link`, `dir`, the
+/// one `link` is in, the last; `None` when it leads back to one above them.
+fn follow(dir: &Path, link: &Path, left: &[PathBuf]) -> Option<Vec<PathBuf>> {
+    let mut left = left.to_vec();
+    left.push(fs::canonicalize(dir).ok()?);
+    let leads_to = fs::canonicalize(link).ok()?;
+    let leads_back = left.iter().any(|folder| folder.starts_with(&leads_to));
+    (!leads_back).then_some(left)
+}
+
+/// Every directory directly under `root`, links to one too, sorted.
 pub fn directories_under(root: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(root)
         .map(|rd| {
             rd.flatten()
-                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+                .filter(|e| match e.file_type() {
+                    Ok(t) if t.is_symlink() => e.path().is_dir(),
+                    Ok(t) => t.is_dir(),
+                    Err(_) => false,
+                })
                 .map(|e| e.path())
                 .collect()
         })
@@ -320,17 +409,28 @@ pub fn folder_empty(path: &Path) -> bool {
 /// `RemoveEmptySubfolders`: every empty folder below `path`, deepest first.
 pub fn remove_empty_subfolders(path: &Path) {
     let mut dirs: Vec<PathBuf> = Vec::new();
-    let mut stack = vec![path.to_path_buf()];
-    while let Some(dir) = stack.pop() {
+    let mut stack = vec![(path.to_path_buf(), Vec::new())];
+    while let Some((dir, left)) = stack.pop() {
         for sub in directories_under(&dir) {
-            dirs.push(sub.clone());
-            stack.push(sub);
+            let left = if sub.is_symlink() {
+                follow(&dir, &sub, &left)
+            } else {
+                Some(left.clone())
+            };
+            if let Some(left) = left {
+                dirs.push(sub.clone());
+                stack.push((sub, left));
+            }
         }
     }
     dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
     for d in dirs {
         if folder_empty(&d) {
-            let _ = fs::remove_dir(&d);
+            let _ = if d.is_symlink() {
+                fs::remove_file(&d)
+            } else {
+                fs::remove_dir(&d)
+            };
         }
     }
 }
@@ -355,8 +455,14 @@ pub fn set_permissions(config: &MediaManagementConfig, path: &Path) {
         };
         let is_dir = path.is_dir();
         // The originals derive the file mode from the folder mode by
-        // dropping the execute bits.
-        let mode = if is_dir { folder_mode } else { folder_mode & !0o111 };
+        // dropping the execute bits, and keep the set-group-id and sticky
+        // bits the path has unless the setting has four digits.
+        let mut mode = if is_dir { folder_mode } else { folder_mode & !0o111 };
+        if config.chmod_folder.trim().len() < 4 {
+            if let Ok(now) = fs::metadata(path) {
+                mode |= now.permissions().mode() & 0o7000;
+            }
+        }
         if let Err(e) = fs::set_permissions(path, fs::Permissions::from_mode(mode)) {
             tracing::warn!(error = %e, "Unable to apply permissions to: {}", path.display());
         }
@@ -413,6 +519,14 @@ pub fn try_set_last_write_time(path: &Path, at: DateTime<Utc>) -> io::Result<()>
     fs::File::open(path)?.set_modified(std::time::SystemTime::from(at))
 }
 
+/// `SetFolderLastWriteTime`: the folder an import or a rename changed takes
+/// the file's date, on Windows alone.
+pub fn set_folder_last_write_time(path: &Path, at: DateTime<Utc>) {
+    if cfg!(windows) {
+        set_last_write_time(path, at);
+    }
+}
+
 /// `FileGetLastWrite`.
 pub fn last_write_time(path: &Path) -> Option<DateTime<Utc>> {
     fs::metadata(path)
@@ -444,20 +558,92 @@ pub fn create_folder(config: &MediaManagementConfig, path: &Path) -> io::Result<
 }
 
 /// `DiskTransferService.TransferFolder(source, destination, Move)`: a
-/// rename when both are on one file system, else a copy of every file
-/// then the source removed.
+/// rename when both are on one file system and the destination is not
+/// there yet, else every file moved, into what the destination holds, then
+/// the source removed.
+///
+/// Two paths to one folder (a link, a second mount) have nothing to move.
+/// The original does not look, and deletes every file as the one in its way.
 pub fn move_folder(source: &Path, destination: &Path) -> io::Result<()> {
+    if source != destination && !only_case_differs(source, destination) && same_file(source, destination) {
+        return Ok(());
+    }
+    move_into(source, destination)
+}
+
+fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
+    if source == destination || (!only_case_differs(source, destination) && same_file(source, destination)) {
+        return Err(io::Error::other(format!(
+            "Source and destination can't be the same {}",
+            source.display()
+        )));
+    }
     if let Some(parent) = destination.parent() {
-        std::fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent)?;
     }
-    match std::fs::rename(source, destination) {
-        Ok(()) => Ok(()),
-        Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
-            copy_tree(source, destination)?;
-            std::fs::remove_dir_all(source)
+    if only_case_differs(source, destination) && destination.is_dir() {
+        // On a file system that ignores case the destination is the source.
+        let aside = aside(source);
+        fs::rename(source, &aside)?;
+        if !destination.is_dir() {
+            return fs::rename(&aside, destination);
         }
-        Err(e) => Err(e),
+        fs::rename(&aside, source)?;
     }
+    if !destination.is_dir() {
+        match fs::rename(source, destination) {
+            Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {}
+            done => return done,
+        }
+        fs::create_dir(destination)?;
+        if let Ok(like) = fs::metadata(source) {
+            let _ = fs::set_permissions(destination, like.permissions());
+        }
+    }
+    let name = |path: &Path| {
+        path.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    for folder in directories_under(source) {
+        if !name(&folder).starts_with(".nfs") {
+            move_into(&folder, &destination.join(name(&folder)))?;
+        }
+    }
+    let files = || -> io::Result<Vec<PathBuf>> {
+        let entries = fs::read_dir(source)?.collect::<io::Result<Vec<_>>>()?;
+        Ok(entries.iter().map(|e| e.path()).filter(|p| !p.is_dir()).collect())
+    };
+    for file in files()? {
+        let name = name(&file);
+        if name.starts_with(".nfs") || name == "debug.log" || name.ends_with(".socket") {
+            continue;
+        }
+        let target = destination.join(&name);
+        if file.is_symlink() && same_file(&file, &target) {
+            return Err(io::Error::other(format!(
+                "{} is a link to {}, which it would replace",
+                file.display(),
+                target.display()
+            )));
+        }
+        if target.is_symlink() || target.exists() {
+            fs::remove_file(&target)?;
+        }
+        transfer_file(&file, &target, TransferMode::Move).map_err(io::Error::other)?;
+    }
+    let left: u64 = files()?
+        .iter()
+        .filter_map(|f| fs::metadata(f).ok())
+        .map(|m| m.len())
+        .sum();
+    if left > 100 * 1024 * 1024 {
+        return Err(io::Error::other(format!(
+            "Large files still exist in {} after folder move, not deleting source folder",
+            source.display()
+        )));
+    }
+    fs::remove_dir_all(source)
 }
 
 #[cfg(test)]
@@ -526,6 +712,204 @@ mod tests {
             transfer_file(&src, &dir.join("e.mkv"), TransferMode::Move),
             Err(TransferError::SourceMissing(_))
         ));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_stay_links() {
+        use std::os::unix::fs::symlink;
+        let dir = temp();
+        fs::write(dir.join("real.mkv"), b"video").unwrap();
+        for folder in ["downloads", "library"] {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        let link = dir.join("downloads/a.mkv");
+        symlink("../real.mkv", &link).unwrap();
+        let elsewhere = dir.join("downloads").join("../real.mkv");
+        for (name, mode, done) in [
+            ("b.mkv", TransferMode::Copy, TransferMode::Copy),
+            ("c.mkv", TransferMode::HardLinkOrCopy, TransferMode::Copy),
+            ("d.mkv", TransferMode::Move, TransferMode::Move),
+        ] {
+            let target = dir.join("library").join(name);
+            assert_eq!(transfer_file(&link, &target, mode).unwrap(), done);
+            assert_eq!(fs::read_link(&target).unwrap(), elsewhere);
+            assert_eq!(fs::read(&target).unwrap(), b"video");
+        }
+        assert!(!link.is_symlink(), "moved");
+        // In the same folder it points where it did.
+        let near = dir.join("near.mkv");
+        symlink("real.mkv", &near).unwrap();
+        transfer_file(&near, &dir.join("renamed.mkv"), TransferMode::Move).unwrap();
+        assert_eq!(
+            fs::read_link(dir.join("renamed.mkv")).unwrap(),
+            Path::new("real.mkv")
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_folders_are_listed_and_left_when_they_lead_back() {
+        use std::os::unix::fs::symlink;
+        let dir = temp();
+        fs::create_dir_all(dir.join("other/Season 02")).unwrap();
+        fs::write(dir.join("other/Season 02/b.mkv"), b"v").unwrap();
+        fs::create_dir_all(dir.join("show/Season 01")).unwrap();
+        fs::write(dir.join("show/Season 01/a.mkv"), b"v").unwrap();
+        symlink(dir.join("other/Season 02"), dir.join("show/Season 02")).unwrap();
+        symlink(dir.join("show"), dir.join("show/Season 01/up")).unwrap();
+        symlink(dir.join("show"), dir.join("other/Season 02/back")).unwrap();
+        symlink(dir.join("nowhere"), dir.join("show/broken")).unwrap();
+        let show = dir.join("show");
+        assert_eq!(
+            files_under(&show),
+            [
+                show.join("Season 01/a.mkv"),
+                show.join("Season 02/b.mkv"),
+                show.join("broken")
+            ]
+        );
+        assert_eq!(
+            directories_under(&show),
+            [show.join("Season 01"), show.join("Season 02")]
+        );
+        remove_empty_subfolders(&show);
+        assert!(show.join("Season 02/b.mkv").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn copies_keep_their_date() {
+        let dir = temp();
+        let source = dir.join("a.mkv");
+        fs::write(&source, b"video").unwrap();
+        let at: DateTime<Utc> = "2020-01-02T03:04:05Z".parse().unwrap();
+        set_last_write_time(&source, at);
+        let target = dir.join("b.mkv");
+        transfer_file(&source, &target, TransferMode::Copy).unwrap();
+        assert_eq!(last_write_time(&target), Some(at));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Whether the file system tells the two apart (Linux) or not (macOS).
+    #[test]
+    fn only_the_case_of_a_name_changes() {
+        let names = |dir: &Path| -> Vec<String> {
+            let mut names: Vec<String> = fs::read_dir(dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            names
+        };
+        let dir = temp();
+        fs::create_dir_all(dir.join("Show")).unwrap();
+        fs::write(dir.join("Show/A File.mkv"), b"video").unwrap();
+        move_folder(&dir.join("Show"), &dir.join("show")).unwrap();
+        assert_eq!(names(&dir), ["show"]);
+        let show = dir.join("show");
+        transfer_file(
+            &show.join("A File.mkv"),
+            &show.join("a file.mkv"),
+            TransferMode::Move,
+        )
+        .unwrap();
+        assert_eq!(names(&show), ["a file.mkv"]);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// None of these may cost a file: the one in the way is the one to move.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_moved_onto_itself_keeps_its_files() {
+        use std::os::unix::fs::symlink;
+        let dir = temp();
+        let file = |path: &str| {
+            fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+            fs::write(dir.join(path), "video").unwrap();
+        };
+        // The library's folder by another path.
+        file("tv/Show/a.mkv");
+        symlink(dir.join("tv"), dir.join("media")).unwrap();
+        move_folder(&dir.join("tv/Show"), &dir.join("media/Show")).unwrap();
+        assert!(dir.join("tv/Show/a.mkv").is_file());
+        // A season of the destination that is a link to the source's.
+        file("from/Season 01/b.mkv");
+        fs::create_dir(dir.join("to")).unwrap();
+        symlink(dir.join("from/Season 01"), dir.join("to/Season 01")).unwrap();
+        assert!(move_folder(&dir.join("from"), &dir.join("to")).is_err());
+        assert!(dir.join("from/Season 01/b.mkv").is_file());
+        // A file that is a link to the one it would replace.
+        file("new/c.mkv");
+        fs::create_dir(dir.join("old")).unwrap();
+        symlink(dir.join("new/c.mkv"), dir.join("old/c.mkv")).unwrap();
+        assert!(move_folder(&dir.join("old"), &dir.join("new")).is_err());
+        assert!(dir.join("new/c.mkv").is_file());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_moves_into_one_with_content() {
+        let dir = temp();
+        for (path, content) in [
+            ("from/Season 01/a.mkv", "new"),
+            ("from/Season 02/b.mkv", "new"),
+            ("from/note.txt", "new"),
+            ("to/Season 01/a.mkv", "old"),
+            ("to/Season 01/keep.mkv", "old"),
+            ("to/keep.txt", "old"),
+        ] {
+            fs::create_dir_all(dir.join(path).parent().unwrap()).unwrap();
+            fs::write(dir.join(path), content).unwrap();
+        }
+        let to = dir.join("to");
+        move_folder(&dir.join("from"), &to).unwrap();
+        assert!(!dir.join("from").exists());
+        let found: Vec<(String, String)> = files_under(&to)
+            .iter()
+            .map(|f| {
+                let name = f.strip_prefix(&to).unwrap().to_string_lossy().into_owned();
+                (name, fs::read_to_string(f).unwrap())
+            })
+            .collect();
+        let expected = [
+            ("Season 01/a.mkv", "new"),
+            ("Season 01/keep.mkv", "old"),
+            ("Season 02/b.mkv", "new"),
+            ("keep.txt", "old"),
+            ("note.txt", "new"),
+        ];
+        assert_eq!(
+            found,
+            expected.map(|(name, content)| (name.to_string(), content.to_string()))
+        );
+        assert!(move_folder(&to, &to).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A shared folder keeps its set-group-id bit under a mode of three
+    /// digits; one of four says it all.
+    #[cfg(unix)]
+    #[test]
+    fn permissions_keep_the_group_bit() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o7777;
+        let folder = dir.join("show");
+        fs::create_dir(&folder).unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o2700)).unwrap();
+        let mut config = MediaManagementConfig {
+            set_permissions_linux: true,
+            chmod_folder: "775".into(),
+            ..MediaManagementConfig::default()
+        };
+        set_permissions(&config, &folder);
+        assert_eq!(mode(&folder), 0o2775);
+        config.chmod_folder = "0755".into();
+        set_permissions(&config, &folder);
+        assert_eq!(mode(&folder), 0o755);
         fs::remove_dir_all(&dir).unwrap();
     }
 

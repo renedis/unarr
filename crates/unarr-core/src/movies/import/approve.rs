@@ -227,7 +227,7 @@ fn transfer_into_library(
     file.relative_path = relative_path(&movie.path, destination).to_string();
     transfer::transfer_file(Path::new(source), Path::new(destination), mode)?;
     super::filedate::change_file_date(&env.config, destination, movie);
-    transfer::set_last_write_time(Path::new(&movie.path), file.date_added);
+    transfer::set_folder_last_write_time(Path::new(&movie.path), file.date_added);
     transfer::set_permissions(&env.config, Path::new(destination));
     Ok(())
 }
@@ -526,14 +526,17 @@ pub fn import(
         let (la, lb) = (a.local_movie.as_ref().unwrap(), b.local_movie.as_ref().unwrap());
         lb.size.cmp(&la.size)
     });
-    let mut imported_movies: Vec<i64> = Vec::new();
+    // The movie of every file so far, a failed one included: Radarr looks at
+    // all its results, so a lesser file never takes the place of a better
+    // one whose import failed.
+    let mut seen_movies: Vec<i64> = Vec::new();
     for mut decision in qualified {
         let mut local = decision
             .local_movie
             .take()
             .expect("approved decisions carry a file");
         let movie_id = local.movie_ref().id;
-        if imported_movies.contains(&movie_id) {
+        if seen_movies.contains(&movie_id) {
             decision.local_movie = Some(local);
             imported.results.push(MovieImportResult::new(
                 decision,
@@ -541,6 +544,7 @@ pub fn import(
             ));
             continue;
         }
+        seen_movies.push(movie_id);
         match import_one(
             db,
             env,
@@ -553,7 +557,6 @@ pub fn import(
             &mut imported.events,
         ) {
             Ok((file, old_files)) => {
-                imported_movies.push(movie_id);
                 let ev = MovieImported {
                     local: local.clone(),
                     file,
@@ -859,6 +862,28 @@ mod tests {
             deleted.recycle_bin_path.as_deref(),
             Some(recycled.to_string_lossy().as_ref())
         );
+    }
+
+    /// The better file is gone by the time it is its turn: the lesser one
+    /// does not take its place.
+    #[test]
+    fn a_lesser_file_does_not_follow_a_better_one_that_failed() {
+        let lib = library("failed");
+        let (_, lesser) = lib.download("The.Movie.2018.WEB-DL-GRP", WEBDL1080P);
+        let (source, better) = lib.download(BETTER, BLURAY1080P);
+        std::fs::remove_file(&source).unwrap();
+        let imported = import(
+            &lib.db,
+            &lib.env,
+            vec![lesser, better],
+            true,
+            Some(&lib.item(BETTER, true)),
+            ImportMode::Auto,
+            Utc::now(),
+        );
+        assert_eq!(imported.results[0].errors[0], "Failed to import movie");
+        assert_eq!(imported.results[1].errors, ["Movie has already been imported"]);
+        assert!(lib.files().is_empty());
     }
 
     #[test]

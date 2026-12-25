@@ -842,16 +842,11 @@ impl MovieImportLists {
         Ok(added.iter().map(|a| a.movie.id).collect())
     }
 
-    /// `CleanLibrary`: the movies no enabled list names are logged,
-    /// unmonitored or removed, as the setting says.
+    /// `CleanLibrary`: the movies no list names are logged, unmonitored or
+    /// removed, as the setting says. What a list named at its last sync
+    /// counts while the list is disabled too: to disable one must not cost
+    /// the movies it brought.
     pub async fn clean_library(&self) -> anyhow::Result<Outcome> {
-        let enabled: Vec<i64> = self
-            .definitions()
-            .await?
-            .iter()
-            .filter(|l| l.enabled)
-            .map(|l| l.id)
-            .collect();
         self.db
             .call(move |conn| {
                 let level =
@@ -859,7 +854,7 @@ impl MovieImportLists {
                 if level == SyncLevel::Disabled {
                     return Ok(Outcome::default());
                 }
-                let listed = movies::list_movies_for(conn, &enabled)?;
+                let listed = movies::all_list_movies(conn)?;
                 let mut outcome = Outcome::default();
                 let mut to_remove = Vec::new();
                 for mut movie in movies::list_movies(conn)? {
@@ -1074,6 +1069,47 @@ mod tests {
             .await
             .unwrap();
         assert!(statuses.is_empty(), "{statuses:?}");
+    }
+
+    /// `CleanLibrary` reads what every list named, the disabled ones too:
+    /// a movie only a disabled list brought is not cleaned away.
+    #[tokio::test]
+    async fn a_disabled_list_still_keeps_its_movies() {
+        let db = Db::open_in_memory_for(crate::Personality::Radarr).unwrap();
+        db.call(|conn| {
+            for (id, enabled) in [(1, true), (2, false)] {
+                store::providers::insert_provider(
+                    conn,
+                    &Provider {
+                        kind: KIND,
+                        id,
+                        name: format!("List {id}"),
+                        implementation: IMPLEMENTATION.into(),
+                        config_contract: "IMDbListSettings".into(),
+                        settings: json!({"listId": "popular"}),
+                        tags: Vec::new(),
+                        attributes: json!({"enabled": enabled, "enableAuto": true}),
+                    },
+                )?;
+            }
+            for id in 1..=3 {
+                let movie = crate::movies::decision::testing::movie(id, &format!("Movie {id}"), 2020);
+                movies::insert_metadata(conn, &movie.metadata)?;
+                movies::insert_movie(conn, &movie)?;
+            }
+            movies::sync_movies_for_list(conn, 1, &[1])?;
+            movies::sync_movies_for_list(conn, 2, &[2])?;
+            store::config::set_config(conn, "listsynclevel", "keepAndUnmonitor")
+        })
+        .await
+        .unwrap();
+        let lists = MovieImportLists::new(
+            db.clone(),
+            crate::http::shared().clone(),
+            Upstreams::mock("http://unarr.invalid"),
+        );
+        let outcome = lists.clean_library().await.unwrap();
+        assert_eq!(outcome.updated, [3]);
     }
 
     #[test]

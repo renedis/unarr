@@ -1078,6 +1078,16 @@ pub fn sync_movies_for_list(
 /// their last sync, each movie's metadata row, in the order they were
 /// stored.
 pub fn list_movies_for(conn: &Connection, import_list_ids: &[i64]) -> anyhow::Result<Vec<ListMovie>> {
+    list_movies_where(conn, |list_id| import_list_ids.contains(&list_id))
+}
+
+/// `ImportListMovieService.GetAllListMovies`: the same of every list, the
+/// disabled ones too.
+pub fn all_list_movies(conn: &Connection) -> anyhow::Result<Vec<ListMovie>> {
+    list_movies_where(conn, |_| true)
+}
+
+fn list_movies_where(conn: &Connection, wanted: impl Fn(i64) -> bool) -> anyhow::Result<Vec<ListMovie>> {
     let mut stmt =
         conn.prepare("SELECT id, import_list_id, movie_metadata_id FROM import_list_movies ORDER BY id")?;
     let rows = stmt.query_map([], |r| {
@@ -1086,7 +1096,7 @@ pub fn list_movies_for(conn: &Connection, import_list_ids: &[i64]) -> anyhow::Re
     let mut out = Vec::new();
     for row in rows {
         let (id, list_id, metadata_id) = row?;
-        if !import_list_ids.contains(&list_id) {
+        if !wanted(list_id) {
             continue;
         }
         let Some(metadata) = get_metadata(conn, metadata_id)? else {
@@ -1243,7 +1253,8 @@ fn history_order(paging: &Paging) -> String {
     // apart by the fraction this schema does not keep.
     match paging.sort_key.as_str() {
         "movieMetadata.sortTitle" | "movies.sortTitle" => format!("md.sort_title {dir}, h.id ASC"),
-        "quality" => format!("h.quality_id {dir}, h.id ASC"),
+        // The original sorts the column's JSON, so the number as text.
+        "quality" => format!("CAST(h.quality_id AS TEXT) {dir}, h.id ASC"),
         "languages" => format!("h.languages {dir}, h.id ASC"),
         "eventType" => format!("h.event_type {dir}, h.id ASC"),
         "sourceTitle" => format!("h.source_title {dir}, h.id ASC"),
@@ -1411,7 +1422,7 @@ pub fn blocklist_page(
     let order = match paging.sort_key.as_str() {
         "movieMetadata.sortTitle" | "movies.sortTitle" => format!("md.sort_title {dir}, b.id ASC"),
         "sourceTitle" => format!("b.source_title {dir}, b.id ASC"),
-        "quality" => format!("b.quality_id {dir}, b.id ASC"),
+        "quality" => format!("CAST(b.quality_id AS TEXT) {dir}, b.id ASC"),
         "languages" => format!("b.languages {dir}, b.id ASC"),
         "indexer" => format!("b.indexer {dir}, b.id ASC"),
         "id" => format!("b.id {dir}"),

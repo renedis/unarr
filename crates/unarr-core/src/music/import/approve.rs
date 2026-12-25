@@ -662,7 +662,7 @@ fn upgrade_track_file(
     // `TrackFileMovingService.TransferFile`: the file's date, then the
     // artist folder's.
     super::filedate::change_file_date(db, config, &file.path, file.album_id);
-    transfer::set_last_write_time(Path::new(&plan.artist.path), now);
+    transfer::set_folder_last_write_time(Path::new(&plan.artist.path), now);
     transfer::set_permissions(config, Path::new(&plan.destination));
     Ok(())
 }

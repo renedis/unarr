@@ -602,7 +602,7 @@ pub fn release_resource(decision: &Decision, release_weight: i64, now: DateTime<
         }),
     );
     put("protocol", json!(release.protocol.as_str()));
-    put("indexerFlags", json!(release.indexer_flags));
+    put("indexerFlags", json!(release.torrent_flags()));
     put("isDaily", json!(parsed.is_daily()));
     put("isAbsoluteNumbering", json!(parsed.is_absolute_numbering()));
     put(

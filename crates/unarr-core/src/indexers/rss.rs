@@ -6,6 +6,8 @@ use roxmltree::{Document, Node};
 
 use crate::indexers::{IndexerError, IndexerKind};
 use crate::model::Protocol;
+use crate::net_date;
+use crate::Personality;
 
 pub const NEWZNAB_NS: &str = "http://www.newznab.com/DTD/2010/feeds/attributes/";
 pub const TORZNAB_NS: &str = "http://torznab.com/schemas/2015/feed";
@@ -43,6 +45,25 @@ pub mod flags {
                 _ => 0,
             })
             .fold(0, |acc, f| acc | f)
+    }
+
+    /// The same flags with Radarr's bits
+    /// ([`crate::movies::quality::RADARR_INDEXER_FLAGS`]), which part from
+    /// Sonarr's after the third.
+    pub fn to_radarr(flags: i64) -> i64 {
+        [
+            (FREELEECH, 1),
+            (HALFLEECH, 2),
+            (DOUBLE_UPLOAD, 4),
+            (INTERNAL, 32),
+            (SCENE, 128),
+            (FREELEECH75, 256),
+            (FREELEECH25, 512),
+            (NUKED, 2048),
+        ]
+        .iter()
+        .filter(|(bit, _)| flags & bit != 0)
+        .fold(0, |acc, (_, radarr)| acc | radarr)
     }
 }
 
@@ -117,6 +138,16 @@ impl ReleaseInfo {
     pub fn age_days(&self, now: DateTime<Utc>) -> i64 {
         (now - self.publish_date).num_days()
     }
+
+    /// The flags as the release resource shows them. It reads them off
+    /// `TorrentInfo`, so a usenet release shows none; the custom formats see
+    /// the ones it has.
+    pub fn torrent_flags(&self) -> i64 {
+        match self.protocol {
+            Protocol::Torrent => self.indexer_flags,
+            _ => 0,
+        }
+    }
 }
 
 /// `<error code=.. description=..>` anywhere in the document.
@@ -190,35 +221,24 @@ fn preferred_enclosure<'a>(item: Node<'a, 'a>, preferred: &[&str]) -> Option<Enc
     None
 }
 
-/// `XElementExtensions.ParseDate`: RFC 2822 as feeds write it, else ISO
-/// 8601, else the date with its time zone name stripped. Years outside
-/// 1..=9999 are refused, as .NET's `DateTime` has none: a date arithmetic
-/// further on could not take them.
-pub fn parse_date(text: &str) -> Option<DateTime<Utc>> {
-    use chrono::Datelike;
-    parse_date_raw(text).filter(|d| (1..=9999).contains(&d.year()))
+/// An XML document as the originals read one: a `DOCTYPE` is no error.
+pub(crate) fn read_xml(text: &str) -> Result<Document<'_>, roxmltree::Error> {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    Document::parse_with_options(text, options)
 }
 
-fn parse_date_raw(text: &str) -> Option<DateTime<Utc>> {
-    let text = text.trim();
-    if let Ok(d) = DateTime::parse_from_rfc2822(text) {
-        return Some(d.with_timezone(&Utc));
-    }
-    if let Ok(d) = DateTime::parse_from_rfc3339(text) {
-        return Some(d.with_timezone(&Utc));
-    }
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    // "Fri, 10 Jan 2025 03:12:00 GMT" style with a zone name.
-    let stripped = text.rsplit_once(' ').map(|(d, _)| d).unwrap_or(text);
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(stripped, "%a, %d %b %Y %H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    None
+/// `XElementExtensions.ParseDate`: what .NET reads as a date, else that
+/// without the letters of a time zone at its end. A zone it does not know
+/// ("EST") counts as UTC, as in the originals.
+pub fn parse_date(text: &str) -> Option<DateTime<Utc>> {
+    net_date::parse_utc(text).or_else(|| {
+        let (rest, zone) = text.trim_end_matches('\n').rsplit_once(char::is_whitespace)?;
+        let zoned = (2..=4).contains(&zone.len()) && zone.bytes().all(|b| b.is_ascii_uppercase());
+        zoned.then(|| net_date::parse_utc(rest)).flatten()
+    })
 }
 
 /// `RssParser.ParseUrl`: resolve against the request URL, as `HttpUri +` does.
@@ -276,9 +296,17 @@ pub fn parse_size(text: &str, binary_prefix_default: bool) -> i64 {
 /// Parse a result feed. Items that fail individually are skipped, as the
 /// originals log and skip them; an `<error>` or a feed of the other
 /// protocol is an error for the whole page.
-pub fn parse_feed(xml: &str, kind: IndexerKind, request_url: &str) -> Result<Vec<ReleaseInfo>, IndexerError> {
+///
+/// The languages and the flags an indexer names come out as the personality
+/// numbers them: Sonarr and Radarr number both differently.
+pub fn parse_feed(
+    xml: &str,
+    kind: IndexerKind,
+    request_url: &str,
+    personality: Personality,
+) -> Result<Vec<ReleaseInfo>, IndexerError> {
     let cleaned = clean_xml(xml);
-    let doc = Document::parse(&cleaned).map_err(|e| IndexerError::Xml(e.to_string()))?;
+    let doc = read_xml(&cleaned).map_err(|e| IndexerError::Xml(e.to_string()))?;
     check_error(&doc, request_url)?;
     let root = doc.root_element();
     let Some(channel) = root.children().find(|n| n.has_tag_name("channel")) else {
@@ -320,7 +348,7 @@ pub fn parse_feed(xml: &str, kind: IndexerKind, request_url: &str) -> Result<Vec
 
     let mut releases = Vec::new();
     for item in items {
-        match parse_item(item, kind, ns, preferred, request_url) {
+        match parse_item(item, kind, ns, preferred, request_url, personality) {
             Ok(r) => releases.push(r),
             Err(IndexerError::UnsupportedFeed(m)) => return Err(IndexerError::UnsupportedFeed(m)),
             Err(e) => tracing::warn!(url = request_url, error = %e, "skipping feed item"),
@@ -670,6 +698,7 @@ fn parse_item(
     ns: &str,
     preferred: &[&str],
     request_url: &str,
+    personality: Personality,
 ) -> Result<ReleaseInfo, IndexerError> {
     let guid = child_text(item, "guid")
         .map(str::to_string)
@@ -707,7 +736,7 @@ fn parse_item(
     let size = attr(item, ns, "size")
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or_else(|| enclosure.as_ref().map(|e| e.length).unwrap_or(0));
-    let languages = parse_languages(item, ns);
+    let languages = parse_languages(item, kind, ns, personality);
     let tvdb_id = attr(item, ns, "tvdbid").and_then(|v| v.parse().ok()).unwrap_or(0);
     let tv_rage_id = attr(item, ns, "rageid").and_then(|v| v.parse().ok()).unwrap_or(0);
     let imdb_id = attr(item, ns, "imdb")
@@ -811,12 +840,21 @@ fn parse_item(
             }
         }
     }
+    release.indexer_flags = match (personality, kind) {
+        (Personality::Radarr, _) => flags::to_radarr(release.indexer_flags),
+        // Lidarr's Newznab parser reads no flags.
+        (Personality::Lidarr, IndexerKind::Newznab) => 0,
+        _ => release.indexer_flags,
+    };
     Ok(release)
 }
 
 /// `GetLanguages`: `attr name="language"` values or `<language>` elements,
-/// comma separated, mapped by English name.
-fn parse_languages(item: Node<'_, '_>, ns: &str) -> Vec<i64> {
+/// mapped by English name. A name that is not in the application's table
+/// (`Unknown`, a code) says nothing, and leaves the languages of the title.
+/// Newznab's parser takes several in one value, separated by commas;
+/// Torznab's reads each value as one name.
+fn parse_languages(item: Node<'_, '_>, kind: IndexerKind, ns: &str, personality: Personality) -> Vec<i64> {
     let mut values: Vec<String> = attrs(item, ns, "language")
         .into_iter()
         .map(str::to_string)
@@ -829,18 +867,18 @@ fn parse_languages(item: Node<'_, '_>, ns: &str) -> Vec<i64> {
             .map(str::to_string)
             .collect();
     }
-    let mut out = Vec::new();
-    for v in values {
-        for name in v.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-            if let Some(l) = crate::quality::LANGUAGES
-                .iter()
-                .find(|l| l.name.eq_ignore_ascii_case(name))
-            {
-                out.push(l.id);
-            }
-        }
+    let by_name = match personality {
+        Personality::Radarr => crate::movies::naming::language_by_name,
+        _ => crate::quality::language_by_name,
+    };
+    match kind {
+        IndexerKind::Newznab => values
+            .iter()
+            .flat_map(|v| v.split(','))
+            .filter_map(|name| by_name(name.trim()))
+            .collect(),
+        IndexerKind::Torznab => values.iter().filter_map(|name| by_name(name)).collect(),
     }
-    out
 }
 
 fn rand_guid() -> u128 {
@@ -870,7 +908,13 @@ mod tests {
     #[test]
     fn parses_the_newznab_and_torznab_fixtures() {
         let url = "http://127.0.0.1:18989/newznab/api?t=tvsearch&apikey=k";
-        let releases = parse_feed(&fixture("newznab", "rss.xml"), IndexerKind::Newznab, url).unwrap();
+        let releases = parse_feed(
+            &fixture("newznab", "rss.xml"),
+            IndexerKind::Newznab,
+            url,
+            Personality::Sonarr,
+        )
+        .unwrap();
         assert_eq!(releases.len(), 9);
         let first = &releases[0];
         assert_eq!(first.title, "The.Pitt.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264-FLUX");
@@ -888,7 +932,13 @@ mod tests {
         );
 
         let url = "http://127.0.0.1:18989/torznab/api?t=tvsearch&apikey=k";
-        let torrents = parse_feed(&fixture("torznab", "rss.xml"), IndexerKind::Torznab, url).unwrap();
+        let torrents = parse_feed(
+            &fixture("torznab", "rss.xml"),
+            IndexerKind::Torznab,
+            url,
+            Personality::Sonarr,
+        )
+        .unwrap();
         assert_eq!(torrents.len(), 9);
         assert_eq!(torrents[0].seeders, Some(48));
         assert_eq!(torrents[0].peers, Some(52));
@@ -896,13 +946,20 @@ mod tests {
         assert_eq!(torrents[0].info_hash.as_deref().map(str::len), Some(40));
 
         // A torrent feed read as Newznab yields nothing, with a warning.
-        let crossed = parse_feed(&fixture("torznab", "rss.xml"), IndexerKind::Newznab, url).unwrap();
+        let crossed = parse_feed(
+            &fixture("torznab", "rss.xml"),
+            IndexerKind::Newznab,
+            url,
+            Personality::Sonarr,
+        )
+        .unwrap();
         assert!(crossed.is_empty());
         assert!(matches!(
             parse_feed(
                 "<error code=\"100\" description=\"bad\"/>",
                 IndexerKind::Newznab,
-                url
+                url,
+                Personality::Sonarr
             ),
             Err(IndexerError::ApiKey(_))
         ));
@@ -910,10 +967,180 @@ mod tests {
             parse_feed(
                 "<error code=\"500\" description=\"Request limit reached\"/>",
                 IndexerKind::Newznab,
-                url
+                url,
+                Personality::Sonarr
             ),
             Err(IndexerError::RequestLimit(_))
         ));
+    }
+
+    /// What Sonarr 4.0.20 and Radarr 7.1.2 read in the language an indexer
+    /// names: each with its own table, and nothing in a name it lacks.
+    #[test]
+    fn the_languages_an_indexer_names_are_the_applications() {
+        let read = |kind: IndexerKind, personality: Personality, value: &str| -> String {
+            let (prefix, ns, mime) = match kind {
+                IndexerKind::Newznab => ("newznab", NEWZNAB_NS, NZB_MIME),
+                IndexerKind::Torznab => ("torznab", TORZNAB_NS, TORRENT_MIME),
+            };
+            let xml = format!(
+                r#"<rss xmlns:{prefix}="{ns}"><channel><item><title>A.Title.2010.1080p.WEB-DL-GRP</title>
+                <guid>1</guid><pubDate>Fri, 10 Jan 2025 03:12:00 +0000</pubDate>
+                <enclosure url="http://indexer.example/get/1" length="1000" type="{mime}"/>
+                <{prefix}:attr name="language" value="{value}"/></item></channel></rss>"#
+            );
+            let releases = parse_feed(&xml, kind, "http://indexer.example/api", personality).unwrap();
+            assert_eq!(releases.len(), 1);
+            releases[0]
+                .languages
+                .iter()
+                .map(|id| match personality {
+                    Personality::Radarr => crate::movies::quality::MovieLanguage::name_of(*id),
+                    _ => crate::quality::Language::by_id(*id).name,
+                })
+                .collect::<Vec<_>>()
+                .join("+")
+        };
+        for (value, sonarr, radarr) in [
+            ("English", "English", "English"),
+            ("GERMAN", "German", "German"),
+            ("Ukrainian", "Ukrainian", "Ukrainian"),
+            ("Arabic", "Arabic", "Arabic"),
+            ("Hindi", "Hindi", "Hindi"),
+            ("Thai", "Thai", "Thai"),
+            ("Romanian", "Romanian", "Romanian"),
+            (
+                "Portuguese (Brazil)",
+                "Portuguese (Brazil)",
+                "Portuguese (Brazil)",
+            ),
+            ("Spanish (Latino)", "Spanish (Latino)", "Spanish (Latino)"),
+            ("Slovenian", "Slovenian", "Slovenian"),
+            ("Bengali", "", "Bengali"),
+            ("Urdu", "", "Urdu"),
+            ("Irish", "", "Irish"),
+            ("Flemish", "Flemish", ""),
+            ("Norwegian Nynorsk", "", "Norwegian"),
+            ("Azerbaijani", "", ""),
+            ("Original", "", ""),
+            ("Any", "", ""),
+            ("Unknown", "", ""),
+            ("ger", "", ""),
+        ] {
+            for kind in [IndexerKind::Newznab, IndexerKind::Torznab] {
+                assert_eq!(read(kind, Personality::Sonarr, value), sonarr, "{kind:?} {value}");
+                assert_eq!(read(kind, Personality::Radarr, value), radarr, "{kind:?} {value}");
+            }
+        }
+        // Several in one value, and spaces around a name.
+        for (kind, personality, several, spaced) in [
+            (
+                IndexerKind::Newznab,
+                Personality::Sonarr,
+                "English+German",
+                "German",
+            ),
+            (
+                IndexerKind::Newznab,
+                Personality::Radarr,
+                "English+German",
+                "German",
+            ),
+            (IndexerKind::Torznab, Personality::Sonarr, "", ""),
+            (IndexerKind::Torznab, Personality::Radarr, "", "German"),
+        ] {
+            assert_eq!(read(kind, personality, "English, German"), several);
+            assert_eq!(read(kind, personality, " German "), spaced);
+        }
+    }
+
+    /// Each application's own bits, by the names it gives them.
+    #[test]
+    fn the_flags_an_indexer_names_are_the_applications() {
+        let read = |kind: IndexerKind, personality: Personality, attributes: &str| -> i64 {
+            let (prefix, ns, mime) = match kind {
+                IndexerKind::Newznab => ("newznab", NEWZNAB_NS, NZB_MIME),
+                IndexerKind::Torznab => ("torznab", TORZNAB_NS, TORRENT_MIME),
+            };
+            let attributes: String = attributes
+                .split_whitespace()
+                .filter_map(|a| a.split_once('='))
+                .map(|(name, value)| format!(r#"<{prefix}:attr name="{name}" value="{value}"/>"#))
+                .collect();
+            let xml = format!(
+                r#"<rss xmlns:{prefix}="{ns}"><channel><item><title>A.Title.2010.1080p.WEB-DL-GRP</title>
+                <guid>1</guid><pubDate>Fri, 10 Jan 2025 03:12:00 +0000</pubDate>
+                <enclosure url="http://indexer.example/get/1" length="1000" type="{mime}"/>
+                {attributes}</item></channel></rss>"#
+            );
+            parse_feed(&xml, kind, "http://indexer.example/api", personality).unwrap()[0].indexer_flags
+        };
+        let radarr = |attributes: &str, kind: IndexerKind| {
+            crate::movies::quality::indexer_flags_text(read(kind, Personality::Radarr, attributes))
+        };
+        for (attributes, bits, names) in [
+            ("downloadvolumefactor=0", 1, "G_Freeleech"),
+            ("downloadvolumefactor=0.5", 2, "G_Halfleech"),
+            ("uploadvolumefactor=2", 4, "G_DoubleUpload"),
+            ("tag=internal", 8, "G_Internal"),
+            ("tag=scene", 16, "G_Scene"),
+            ("downloadvolumefactor=0.25", 32, "G_Freeleech75"),
+            ("downloadvolumefactor=0.75", 64, "G_Freeleech25"),
+            (
+                "downloadvolumefactor=0 tag=Internal tag=Scene",
+                25,
+                "G_Freeleech, G_Internal, G_Scene",
+            ),
+            ("downloadvolumefactor=1", 0, "0"),
+        ] {
+            assert_eq!(
+                read(IndexerKind::Torznab, Personality::Sonarr, attributes),
+                bits,
+                "{attributes}"
+            );
+            assert_eq!(
+                read(IndexerKind::Torznab, Personality::Lidarr, attributes),
+                bits,
+                "{attributes}"
+            );
+            assert_eq!(radarr(attributes, IndexerKind::Torznab), names, "{attributes}");
+        }
+        for (attributes, bits, names) in [
+            ("prematch=1", 16, "G_Scene"),
+            ("haspretime=1", 16, "G_Scene"),
+            ("nuked=1", 128, "Nuked"),
+            ("prematch=0", 0, "0"),
+        ] {
+            assert_eq!(
+                read(IndexerKind::Newznab, Personality::Sonarr, attributes),
+                bits,
+                "{attributes}"
+            );
+            assert_eq!(
+                read(IndexerKind::Newznab, Personality::Lidarr, attributes),
+                0,
+                "{attributes}"
+            );
+            assert_eq!(radarr(attributes, IndexerKind::Newznab), names, "{attributes}");
+        }
+    }
+
+    /// Old feeds and capabilities name a DTD, which nobody fetches.
+    #[test]
+    fn a_doctype_is_no_error() {
+        let feed = r#"<?xml version="1.0"?>
+<!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+<rss version="0.91"><channel><title>x</title></channel></rss>"#;
+        let read = parse_feed(
+            feed,
+            IndexerKind::Newznab,
+            "http://a.example/api",
+            Personality::Sonarr,
+        );
+        assert!(read.is_ok_and(|releases| releases.is_empty()));
+        let caps = r#"<!DOCTYPE caps SYSTEM "caps.dtd"><caps><limits max="60" default="25"/></caps>"#;
+        let read = crate::indexers::caps::parse_caps(caps, "http://a.example/api").expect("the capabilities");
+        assert_eq!(read.max_page_size, 60);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 use axum::extract::{Path, State};
 use axum::http::{header, StatusCode, Uri};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
@@ -12,7 +12,7 @@ use unarr_core::store;
 use unarr_core::time;
 
 use crate::compat;
-use crate::error::{found, ApiResult};
+use crate::error::ApiResult;
 use crate::json;
 use crate::query::Params;
 use crate::resources::PagingResource;
@@ -268,12 +268,18 @@ pub async fn tasks(State(state): State<AppState>) -> ApiResult<Json<Vec<Value>>>
     Ok(Json(out))
 }
 
-pub async fn task(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+/// `GET /system/task/{id}`: a task that does not exist is no content, which
+/// Radarr's typed route answers 200 and Sonarr's MVC 204.
+pub async fn task(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Response> {
     let all = state
         .db()
         .call(|c| store::providers::list_scheduled_tasks(c))
         .await?;
-    Ok(Json(found(all.iter().find(|t| t.id == id).map(task_resource))?))
+    Ok(match all.iter().find(|t| t.id == id).map(task_resource) {
+        Some(task) => Json(task).into_response(),
+        None if state.personality() == unarr_core::Personality::Radarr => StatusCode::OK.into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    })
 }
 
 // --- logs

@@ -16,8 +16,8 @@ use unarr_core::validation::ValidationFailure;
 use super::config;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::settings_writes::{
-    accepted, at_least, check, host_overrides, int, object, recycle_bin_failures, rule, save_config,
-    save_host_overrides, text, Kind,
+    accepted, at_least, check, chmod_failure, host_overrides, int, object, recycle_bin_failures, rule,
+    save_config, save_host_overrides, text, Kind,
 };
 use crate::state::AppState;
 
@@ -79,14 +79,6 @@ pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiRe
     Ok(accepted(out))
 }
 
-/// `IsValidFolderPermissionMask`: an octal of access permissions only,
-/// with everything for the owner at least.
-fn valid_folder_mask(mask: &str) -> bool {
-    !mask.is_empty()
-        && mask.chars().all(|c| ('0'..='7').contains(&c))
-        && u32::from_str_radix(mask, 8).is_ok_and(|bits| bits & !0o777 == 0 && bits & 0o700 == 0o700)
-}
-
 /// `PUT /config/mediamanagement/{id}`.
 pub async fn media_management(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
@@ -137,15 +129,7 @@ pub async fn media_management(State(state): State<AppState>, Json(body): Json<Va
         int(&body, "recycleBinCleanupDays"),
         0,
     ));
-    let chmod = text(&body, "chmodFolder");
-    if !chmod.is_empty() && !valid_folder_mask(&chmod) {
-        failures.push(rule(
-            "ChmodFolder",
-            "FolderChmodValidator",
-            "Must contain a valid Unix permissions octal",
-            json!(chmod),
-        ));
-    }
+    failures.extend(chmod_failure(&body));
     if body["useScriptImport"].as_bool().unwrap_or(false) {
         let script = text(&body, "scriptImportPath");
         if !script.starts_with('/') {

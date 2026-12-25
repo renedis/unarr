@@ -150,7 +150,7 @@ pub fn release_resource(decision: &MusicDecision, release_weight: i64, now: Date
         );
     }
     set("protocol", json!(protocol_name(release.protocol)));
-    set("indexerFlags", json!(release.indexer_flags));
+    set("indexerFlags", json!(release.torrent_flags()));
     Value::Object(m)
 }
 

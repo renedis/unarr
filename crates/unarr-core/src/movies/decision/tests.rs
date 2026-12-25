@@ -439,6 +439,42 @@ fn the_best_release_of_a_movie_comes_first() {
     assert_eq!(compare(&catalog, &large, &small), std::cmp::Ordering::Greater);
 }
 
+/// Sizes rank in steps of 200 MB that `long.Round` counts towards zero:
+/// 590 MB and 610 MB are as good when 600 MB is preferred.
+#[test]
+fn sizes_rank_in_steps_counted_towards_zero() {
+    let mut catalog = catalog();
+    let ranked = |catalog: &MovieCatalog, sizes: &[i64]| -> Vec<i64> {
+        let decisions = sizes
+            .iter()
+            .map(|megabytes| {
+                decision("a", BLURAY1080P, |r| {
+                    r.release.size = megabytes * 1024 * 1024;
+                    let movie = std::sync::Arc::make_mut(r.movie.as_mut().unwrap());
+                    movie.metadata.runtime = 60;
+                })
+            })
+            .collect();
+        prioritize(catalog, decisions)
+            .iter()
+            .map(|d| d.remote.release.size / 1024 / 1024)
+            .collect()
+    };
+    let definition = |preferred_size| crate::model::QualityDefinition {
+        preferred_size,
+        ..catalog.definition(BLURAY1080P)
+    };
+    let (unlimited, preferred) = (definition(None), definition(Some(10.0)));
+    catalog.base.definitions = vec![unlimited];
+    assert_eq!(ranked(&catalog, &[90, 110]), [90, 110]);
+    assert_eq!(ranked(&catalog, &[190, 210]), [210, 190]);
+    catalog.base.definitions = vec![preferred];
+    assert_eq!(
+        ranked(&catalog, &[390, 590, 610, 790, 810]),
+        [590, 610, 790, 390, 810]
+    );
+}
+
 #[test]
 fn decisions_stay_grouped_by_movie_in_the_order_they_came() {
     let catalog = catalog();

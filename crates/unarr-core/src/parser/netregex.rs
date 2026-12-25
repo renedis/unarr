@@ -15,6 +15,9 @@
 //!   [`NetCaptures::all`] lists them in order. Up to [`MAX_ITERATIONS`]
 //!   iterations are kept, which covers any release name seen in the wild.
 //!
+//! What .NET reads otherwise than the engine is written out before either
+//! ([`from_dotnet`]): a `[` within a class is a character, for one.
+//!
 //! `\uXXXX` escapes are converted and numbered groups follow the .NET rule
 //! (unnamed groups first, then named), so `$1` in a replacement means what
 //! it meant.
@@ -595,6 +598,188 @@ fn render(nodes: &[Node], out: &mut String) {
     }
 }
 
+/// The .NET named blocks (`\p{IsCyrillic}`), which fancy-regex does not
+/// know, as ranges.
+const BLOCKS: &[(&str, &str)] = &[
+    ("IsBasicLatin", "\\x{0000}-\\x{007F}"),
+    ("IsLatin-1Supplement", "\\x{0080}-\\x{00FF}"),
+    ("IsLatinExtended-A", "\\x{0100}-\\x{017F}"),
+    ("IsLatinExtended-B", "\\x{0180}-\\x{024F}"),
+    ("IsGreek", "\\x{0370}-\\x{03FF}"),
+    ("IsGreekandCoptic", "\\x{0370}-\\x{03FF}"),
+    ("IsCyrillic", "\\x{0400}-\\x{04FF}"),
+    ("IsCyrillicSupplement", "\\x{0500}-\\x{052F}"),
+    ("IsArmenian", "\\x{0530}-\\x{058F}"),
+    ("IsHebrew", "\\x{0590}-\\x{05FF}"),
+    ("IsArabic", "\\x{0600}-\\x{06FF}"),
+    ("IsThai", "\\x{0E00}-\\x{0E7F}"),
+    ("IsHangulJamo", "\\x{1100}-\\x{11FF}"),
+    ("IsHiragana", "\\x{3040}-\\x{309F}"),
+    ("IsKatakana", "\\x{30A0}-\\x{30FF}"),
+    ("IsCJKSymbolsandPunctuation", "\\x{3000}-\\x{303F}"),
+    ("IsCJKUnifiedIdeographsExtensionA", "\\x{3400}-\\x{4DBF}"),
+    ("IsCJKUnifiedIdeographs", "\\x{4E00}-\\x{9FFF}"),
+    ("IsHangulSyllables", "\\x{AC00}-\\x{D7AF}"),
+    ("IsCJKCompatibilityIdeographs", "\\x{F900}-\\x{FAFF}"),
+    ("IsHalfwidthandFullwidthForms", "\\x{FF00}-\\x{FFEF}"),
+];
+
+/// The class of a named block whose `\p` or `\P` is before `i`, and where its
+/// name ends; `None` for any other category.
+fn block(chars: &[char], i: usize) -> Option<(String, usize)> {
+    let name = chars[i..].strip_prefix(&['{'])?;
+    let end = name.iter().position(|&c| c == '}')?;
+    let name: String = name[..end].iter().collect();
+    let (_, range) = BLOCKS.iter().find(|(block, _)| *block == name)?;
+    let negate = if chars[i - 1] == 'P' { "^" } else { "" };
+    Some((format!("[{negate}{range}]"), i + end + 2))
+}
+
+/// `pattern` with what .NET reads otherwise than the engine spelled so that
+/// both read the same: the character classes (see [`class_from_dotnet`]),
+/// the named blocks, `\<` and `\>`, which are the characters and not the
+/// edges of a word, and `{,3}`, which is text and not a quantifier.
+///
+/// Every pattern a user writes for the originals needs this: a custom
+/// format's `[([]dual[])]` is refused by the engine as it stands.
+pub fn from_dotnet(pattern: &str) -> String {
+    let chars: Vec<char> = pattern.chars().collect();
+    let mut out = String::with_capacity(pattern.len() + 8);
+    let mut i = 0;
+    while let Some(&c) = chars.get(i) {
+        match (c, chars.get(i + 1)) {
+            ('\\', Some(edge @ ('<' | '>'))) => {
+                out.push(*edge);
+                i += 2;
+            }
+            ('\\', Some(escaped)) => {
+                let named = matches!(escaped, 'p' | 'P').then(|| block(&chars, i + 2));
+                if let Some((class, end)) = named.flatten() {
+                    out.push_str(&class);
+                    i = end;
+                    continue;
+                }
+                out.push(c);
+                out.push(*escaped);
+                i += 2;
+            }
+            ('{', Some(',')) => {
+                out.push_str("\\{");
+                i += 1;
+            }
+            ('[', _) => match class_from_dotnet(&chars, i) {
+                Some((class, end)) => {
+                    out.push_str(&class);
+                    i = end;
+                }
+                // Without its closing bracket: both refuse the pattern.
+                None => {
+                    out.extend(&chars[i..]);
+                    break;
+                }
+            },
+            _ => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+/// The class that opens at `start`, for the engine, and where it ends, as
+/// .NET scans one (`RegexParser.ScanCharClass`): `[`, `&&`, `~~` and a `-`
+/// that makes no range are characters, where the engine sees a nested class
+/// or a set operation, and `[a-z-[aeiou]]` takes the inner class away.
+/// `None` when the class does not close.
+fn class_from_dotnet(chars: &[char], start: usize) -> Option<(String, usize)> {
+    let mut i = start + 1;
+    let mut class = String::from("[");
+    if chars.get(i) == Some(&'^') {
+        class.push('^');
+        i += 1;
+    }
+    let mut taken_away = None;
+    let mut first = true;
+    loop {
+        match (*chars.get(i)?, chars.get(i + 1)) {
+            (']', _) if !first => {
+                class.push(']');
+                let class = match taken_away {
+                    Some(inner) => format!("[{class}--{inner}]"),
+                    None => class,
+                };
+                return Some((class, i + 1));
+            }
+            ('-', Some('[')) if !first => {
+                let (inner, end) = class_from_dotnet(chars, i + 1)?;
+                taken_away = Some(inner);
+                i = end;
+            }
+            _ => {
+                let starts_a_range = class_item(chars, &mut i, &mut class)?;
+                let range = chars.get(i) == Some(&'-') && !matches!(chars.get(i + 1), Some(']' | '['));
+                if starts_a_range && range {
+                    class.push('-');
+                    i += 1;
+                    class_item(chars, &mut i, &mut class)?;
+                }
+            }
+        }
+        first = false;
+    }
+}
+
+/// One character or escape of a class, from `i` on, for the engine; whether
+/// a range can start with it, which `\w` and, in .NET, `\-` cannot.
+fn class_item(chars: &[char], i: &mut usize, class: &mut String) -> Option<bool> {
+    let c = *chars.get(*i)?;
+    *i += 1;
+    if c != '\\' {
+        if matches!(c, '[' | ']' | '&' | '~' | '-') {
+            class.push('\\');
+        }
+        class.push(c);
+        return Some(true);
+    }
+    let escaped = *chars.get(*i)?;
+    *i += 1;
+    if matches!(escaped, 'p' | 'P') {
+        if let Some((block, end)) = block(chars, *i) {
+            class.push_str(&block);
+            *i = end;
+            return Some(false);
+        }
+    }
+    if !matches!(escaped, '<' | '>') {
+        class.push('\\');
+    }
+    class.push(escaped);
+    if matches!(escaped, 'p' | 'P') {
+        while let Some(&c) = chars.get(*i) {
+            class.push(c);
+            *i += 1;
+            if c == '}' {
+                break;
+            }
+        }
+    }
+    // The digits of `\x41` and `\u0041` belong to the character.
+    let digits = match escaped {
+        'x' => 2,
+        'u' => 4,
+        _ => 0,
+    };
+    for _ in 0..digits {
+        class.push(*chars.get(*i)?);
+        *i += 1;
+    }
+    Some(!matches!(
+        escaped,
+        'w' | 'W' | 'd' | 'D' | 's' | 'S' | 'p' | 'P' | '-'
+    ))
+}
+
 /// `\uXXXX` to `\x{XXXX}`.
 fn convert_unicode_escapes(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len());
@@ -771,7 +956,7 @@ impl NetRegex {
     /// on a group `(?(o)...)`): no duplicate names and no repeated
     /// captures, groups still numbered the .NET way.
     pub fn verbatim(pattern: &str) -> Result<NetRegex, String> {
-        let full = convert_unicode_escapes(pattern);
+        let full = convert_unicode_escapes(&from_dotnet(pattern));
         let re = compile(&full)?;
         let mut names: HashMap<String, Vec<usize>> = HashMap::new();
         let mut unnamed = Vec::new();
@@ -806,7 +991,7 @@ impl NetRegex {
         pattern: &str,
         ignore_case: bool,
     ) -> Result<(String, HashMap<String, Vec<usize>>, Vec<usize>), String> {
-        let converted = convert_unicode_escapes(pattern);
+        let converted = convert_unicode_escapes(&from_dotnet(pattern));
         let mut scanner = Scanner {
             chars: converted.chars().collect(),
             pos: 0,
@@ -1125,6 +1310,60 @@ mod tests {
         }
     }
 
+    /// What Sonarr 4.0.20 answers for a custom format of each pattern: the
+    /// texts it matches, those it does not, and the patterns it refuses.
+    #[test]
+    fn classes_are_read_as_dotnet_reads_them() {
+        for (pattern, matching, other) in [
+            (r"[([]dual[])]", "(dual) [dual] (dual]", "dual {dual}"),
+            (r"[\w-.]+", "a-b.c é", "~ ,"),
+            (r"[\d-_]+", "1-2_ -", "a"),
+            (r"[\p{Lu}-x]+", "A-x -", "1"),
+            (r"[a&&b]+", "a&b & aa", "c"),
+            (r"[a~~b]+", "~ ab", "c"),
+            (r"[a-z-[aeiou]]+", "xyz b", "a - 1"),
+            (r"[^a-z-[0-9]]+", "- . É", "a 7"),
+            (r"[a[b]c]+", "ac] [c]] bc]", "abc a"),
+            (r"[a-[b]]+", "a aa", "b [ a]"),
+            (r"[-[a]]+", "-] a]]", "- a"),
+            (r"[--/]+", "-./ .", "0 ,"),
+            (r"[ --]+", ", + -", ". a"),
+            (r"[]a]+", "]a a", "b"),
+            (r"[^]]+", "a[", "]"),
+            (r"[][]+", "[]", "a"),
+            (r"[a\-z]+", "a-z -", "b"),
+            (r"[\--a]+", "a-a", "b ."),
+            (r"[a-z--]+", "a-", "+ ."),
+            (r"[\x41-\x43]+", "ABC", "D"),
+            (r"[\u0041-C]+", "ABC", "D"),
+            (r"[[:alpha:]]", "a] :]", "a b]"),
+            (r"[\p{IsCyrillic}x]+", "Да xД", "a"),
+            (r"\P{IsCyrillic}+", "ab", "Да"),
+            (r"\<b\>", "<b>", "b"),
+            (r"x{,3}", "x{,3}", "x xxx"),
+            (r"x{2,}", "xx xxx", "x"),
+        ] {
+            let re = NetRegex::new(&format!("^(?:{pattern})$"), false)
+                .unwrap_or_else(|e| panic!("{pattern}: {e}"));
+            for text in matching.split(' ') {
+                assert!(re.is_match(text), "{pattern} matches {text:?}");
+            }
+            for text in other.split(' ') {
+                assert!(!re.is_match(text), "{pattern} does not match {text:?}");
+            }
+        }
+        for pattern in ["[a", "[a-", "[^", "[]", "[a-z-[b]", r"[a\", "[a-\\d]", "[z-a]"] {
+            assert!(NetRegex::new(pattern, false).is_err(), "{pattern}");
+        }
+        // Nothing else of a pattern changes.
+        for pattern in [
+            r"^(?<title>.+?)[-_. ]S(\d{2,4})\p{L}{1,3}\\",
+            r"(?i:a|b)[^\W_]+[a-z0-9]{2}",
+        ] {
+            assert_eq!(from_dotnet(pattern).replace(r"\-", "-"), pattern);
+        }
+    }
+
     #[test]
     fn duplicate_names_and_repeated_groups_behave_like_dotnet() {
         let re = NetRegex::new(r"^(?<title>.+?) \((?<title>.+?)\)$", true).unwrap();
@@ -1181,5 +1420,43 @@ mod tests {
         assert!(re.is_match("第1话"));
         let re = NetRegex::new(r"(?<x>[)(])+", false).unwrap();
         assert_eq!(re.captures("))((").unwrap().all("x").len(), 4);
+    }
+
+    /// What Sonarr 4.0.20 itself says of custom formats with these patterns,
+    /// asked on `/api/v3/parse`. The first two are in wide use ("LQ (Release
+    /// Title)": a group refused unless the release is a WEB-DL, or a remux).
+    /// fancy-regex 0.20.0 had a look-behind of variable length start from the
+    /// places an earlier try had left, and got five of the eleven names wrong.
+    #[test]
+    fn look_behinds_of_any_length_match_like_dotnet() {
+        let patterns = [
+            r"(?<!\bweb[ ._-]?(dl|rip)?\b.*)-(EVO)\b",
+            r"(?<!\b(remux).*?)\b(unkn0wn)\b",
+            r"(?<=\bweb[ ._-]?(dl|rip)?\b.*)-(NTb)\b",
+            r"(?<=\b(WEB|HDTV)\b.*)\bx26[45]\b",
+            r"(?<!\b(DV|DoVi)\b.*\bHDR(10)?\b.*)\bHDR\b",
+            r"^(?!.*\bMA\b.*\bWEB-?DL\b).*\b(HHWEB)\b",
+            r"(?<!^.*\b(\d{4})\b.*)\b1080p\b",
+        ]
+        .map(|pattern| NetRegex::new(pattern, true).unwrap());
+        for (title, expected) in [
+            ("Show.S01E01.2160p.AMZN.WEB-DL.DDP5.1.H.265-EVO", "......."),
+            ("Show.S01E01.1080p.BluRay.x264-EVO", "1.....1"),
+            ("Show.S01E01.1080p.WEB.H264-NTb", "..1...1"),
+            ("Show.S01E01.1080p.BluRay.x265-NTb", "......1"),
+            ("Show.S01E01.BluRay.REMUX.1080p.UnKn0wn", "......1"),
+            ("Show.S01E01.BluRay.1080p.UnKn0wn", ".1....1"),
+            ("Show.S01E01.DV.HDR10.HDR.2160p.WEB.x265-GRP", "...1..."),
+            ("Show.S01E01.HDR.2160p.HDTV.x265-GRP", "...11.."),
+            ("Show.S01E01.MA.WEB-DL.1080p-HHWEB", "......1"),
+            ("Show.S01E01.WEB-DL.1080p-HHWEB", ".....11"),
+            ("Show.2019.S01E01.1080p.WEB.x264-Show", "...1..."),
+        ] {
+            let matched: String = patterns
+                .iter()
+                .map(|re| if re.is_match(title) { '1' } else { '.' })
+                .collect();
+            assert_eq!(matched, expected, "{title}");
+        }
     }
 }

@@ -199,6 +199,14 @@ pub async fn list(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Val
     let folder = p.get("folder").map(str::to_string);
     let download_id = p.get("downloadId").map(str::to_string);
     let filter_existing = p.bool("filterExistingFiles", true);
+    // `GetMediaFiles(path, …)` insists on a folder when nothing else says
+    // where to look.
+    if movie_id.is_none()
+        && folder.as_deref().is_none_or(|v| v.trim().is_empty())
+        && download_id.as_deref().is_none_or(|v| v.trim().is_empty())
+    {
+        return Err(ApiError::blank_path());
+    }
     let (db, downloads, env2) = (state.db().clone(), state.movie_downloads().clone(), env.clone());
     let items = blocking::run(move || match movie_id {
         Some(id) if download_id.as_deref().is_none_or(|d| d.trim().is_empty()) => {
@@ -441,7 +449,13 @@ pub async fn parse(State(state): State<AppState>, uri: Uri) -> ApiResult<Respons
     if let Some(movie) = &remote.movie {
         // The movie a title found: without its alternative titles.
         let shown = Shown::load(&state, vec![(**movie).clone()], None).await?;
-        m.insert("movie".into(), shown.movie(movie, false));
+        let mut movie = shown.movie(movie, false);
+        // `ParseController` maps the movie without the specification that
+        // compares its file with the profile's cutoff.
+        if let Some(file) = movie.get_mut("movieFile").and_then(Value::as_object_mut) {
+            file.insert("qualityCutoffNotMet".into(), json!(false));
+        }
+        m.insert("movie".into(), movie);
     }
     m.insert("languages".into(), json!(languages_resource(&remote.languages)));
     m.insert("customFormats".into(), json!(formats_resource(&formats)));

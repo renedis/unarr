@@ -198,7 +198,9 @@ struct Since {
 /// streamed as one JSON array.
 pub async fn history_since(State(state): State<AppState>, uri: Uri) -> ApiResult<Response> {
     let p = Params::from_uri(&uri);
-    let date = p.time("date").unwrap_or(DateTime::<Utc>::MIN_UTC);
+    let mut b = Binder::new(&p, state.personality());
+    let date = b.time_or_min("date");
+    b.finish()?;
     let event = event_types(&p).into_iter().next();
     let include_movie = p.bool("includeMovie", false);
     // The rows' ids first, in the answer's order: the pages are cut from
@@ -377,13 +379,13 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Json
         .and_hms_opt(0, 0, 0)
         .map(|t| t.and_utc())
         .unwrap_or_else(|| state.now());
-    let start = p.time("start").unwrap_or(today);
-    let end = p.time("end").unwrap_or(today + Duration::days(2));
+    let mut b = Binder::new(&p, state.personality());
+    let (start, end) = (b.time("start"), b.time("end"));
+    b.finish()?;
+    let start = start.unwrap_or(today);
+    let end = end.unwrap_or(today + Duration::days(2));
     let unmonitored = p.bool("unmonitored", false);
-    let tags: Vec<i64> = p
-        .get("tags")
-        .map(|t| t.split(',').filter_map(|s| s.trim().parse().ok()).collect())
-        .unwrap_or_default();
+    let tags = crate::routes::catalog::tags_asked(&state, &p).await?;
     // Only the movies released in the range, monitored unless asked
     // otherwise, are read, with their files and alternative titles: the
     // query applies the original's conditions, at the seconds the dates

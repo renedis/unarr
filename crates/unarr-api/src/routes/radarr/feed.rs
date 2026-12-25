@@ -4,7 +4,8 @@
 //! key, in the query or in the header.
 //!
 //! A movie with a cinema, digital or physical release in the range gets an
-//! all-day event for each of the three dates it has, in the range or not.
+//! all-day event for each of the three dates it has, in the range or not,
+//! less the kinds of release `releaseTypes` leaves out.
 //! The text is written as Radarr 7's library (Ical.Net 5) writes it: lines
 //! folded at 75 octets, the release day as both start and end, and the
 //! application's own product id. The series feed (`routes::feed`) keeps
@@ -13,13 +14,13 @@
 use axum::extract::State;
 use axum::http::{header, Uri};
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Duration, Local, Utc};
+use chrono::{DateTime, Duration, Utc};
 use unarr_core::movies::model::{Movie, MovieStatus};
 use unarr_core::movies::store as movies;
-use unarr_core::store;
+use unarr_core::Personality;
 
 use crate::error::ApiResult;
-use crate::query::Params;
+use crate::query::{Binder, Params};
 use crate::routes::feed::{escape, local_midnight, stamp};
 
 /// `ProductId` of the calendar, which Ical.Net 5 writes as set.
@@ -64,8 +65,8 @@ fn event(
         return;
     };
     let md = &movie.metadata;
-    // The day where the server is, as a date: start and end alike.
-    let day = date.with_timezone(&Local).date_naive();
+    // The day as TMDB gives it, wherever the server is: start and end alike.
+    let day = date.date_naive();
     line(out, "BEGIN:VEVENT");
     if let Some(studio) = md.studio.as_deref() {
         line(out, &format!("CATEGORIES:{}", escape(studio)));
@@ -93,8 +94,13 @@ fn event(
     line(out, "END:VEVENT");
 }
 
-/// The feed for the movies given, in the order given.
-pub fn render(found: &[Movie], now: DateTime<Utc>) -> String {
+/// `CalendarReleaseType`.
+const RELEASE_TYPES: [&str; 3] = ["cinemaRelease", "digitalRelease", "physicalRelease"];
+
+/// The feed for the movies given, in the order given, with the
+/// [`RELEASE_TYPES`] asked for: every one when none is.
+pub fn render(found: &[Movie], release_types: &[i64], now: DateTime<Utc>) -> String {
+    let wanted = |kind: i64| release_types.is_empty() || release_types.contains(&kind);
     let mut out = String::new();
     line(&mut out, "BEGIN:VCALENDAR");
     line(&mut out, &format!("NAME:{CALENDAR_NAME}"));
@@ -106,7 +112,7 @@ pub fn render(found: &[Movie], now: DateTime<Utc>) -> String {
         event(
             &mut out,
             movie,
-            md.in_cinemas,
+            md.in_cinemas.filter(|_| wanted(0)),
             "cinemas",
             "(Theatrical Release)",
             now,
@@ -114,7 +120,7 @@ pub fn render(found: &[Movie], now: DateTime<Utc>) -> String {
         event(
             &mut out,
             movie,
-            md.digital_release,
+            md.digital_release.filter(|_| wanted(1)),
             "digital",
             "(Digital Release)",
             now,
@@ -122,7 +128,7 @@ pub fn render(found: &[Movie], now: DateTime<Utc>) -> String {
         event(
             &mut out,
             movie,
-            md.physical_release,
+            md.physical_release.filter(|_| wanted(2)),
             "physical",
             "(Physical Release)",
             now,
@@ -147,28 +153,13 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
         ));
     };
     let unmonitored = p.bool("unmonitored", false);
-    let tags: Vec<String> = p
-        .get("tags")
-        .unwrap_or("")
-        .split(',')
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-        .collect();
+    // A value that is none of them is passed over, as the original's binder
+    // does for this controller.
+    let release_types = Binder::new(&p, Personality::Radarr).enums("releaseTypes", &RELEASE_TYPES);
+    let tag_ids = crate::routes::catalog::tags_asked(&state, &p).await?;
     let found = state
         .db()
         .call(move |conn| {
-            let all_tags = store::catalog::list_tags(conn)?;
-            let tag_ids: Vec<i64> = tags
-                .iter()
-                .filter_map(|t| {
-                    t.parse::<i64>().ok().or_else(|| {
-                        all_tags
-                            .iter()
-                            .find(|x| x.label.eq_ignore_ascii_case(t))
-                            .map(|x| x.id)
-                    })
-                })
-                .collect();
             // The range and the monitored flag are the query's.
             let mut found: Vec<Movie> = movies::movies_released_between(conn, start, end, unmonitored)?
                 .into_iter()
@@ -179,12 +170,75 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
             Ok(found)
         })
         .await?;
-    Ok(([(header::CONTENT_TYPE, "text/calendar")], render(&found, now)).into_response())
+    let calendar = render(&found, &release_types, now);
+    Ok(([(header::CONTENT_TYPE, "text/calendar")], calendar).into_response())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::line;
+    use super::{line, render};
+    use unarr_core::movies::model::{Movie, MovieMetadata, MovieStatus};
+
+    /// `releaseTypes` leaves out the other releases, none asked for leaves
+    /// all three; the day is the one TMDB gives, in any time zone.
+    #[test]
+    fn only_the_releases_asked_for_are_events() {
+        let date = |s: &str| Some(s.parse().unwrap());
+        let movie = Movie {
+            id: 1,
+            metadata: MovieMetadata {
+                id: 7,
+                tmdb_id: 1,
+                imdb_id: None,
+                title: "A Movie".into(),
+                sort_title: None,
+                clean_title: None,
+                original_title: None,
+                clean_original_title: None,
+                original_language_id: 1,
+                status: MovieStatus::Released,
+                overview: None,
+                images: Vec::new(),
+                genres: Vec::new(),
+                keywords: Vec::new(),
+                ratings: serde_json::Value::Null,
+                recommendations: Vec::new(),
+                runtime: 0,
+                in_cinemas: date("2026-10-01T00:00:00Z"),
+                physical_release: date("2026-12-01T00:00:00Z"),
+                digital_release: date("2026-11-01T23:30:00Z"),
+                year: 2026,
+                secondary_year: None,
+                certification: None,
+                youtube_trailer_id: None,
+                studio: None,
+                website: None,
+                popularity: 0.0,
+                collection_tmdb_id: 0,
+                collection_title: None,
+                last_info_sync: None,
+            },
+            path: String::new(),
+            monitored: true,
+            quality_profile_id: 1,
+            minimum_availability: MovieStatus::Released,
+            movie_file_id: 0,
+            tags: Vec::new(),
+            added: None,
+            add_options: None,
+            last_search_time: None,
+        };
+        let days = |types: &[i64]| -> Vec<String> {
+            render(std::slice::from_ref(&movie), types, chrono::Utc::now())
+                .lines()
+                .filter_map(|l| l.strip_prefix("DTSTART;VALUE=DATE:"))
+                .map(str::to_string)
+                .collect()
+        };
+        assert_eq!(days(&[]), ["20261001", "20261101", "20261201"]);
+        assert_eq!(days(&[1]), ["20261101"]);
+        assert_eq!(days(&[0, 2]), ["20261001", "20261201"]);
+    }
 
     /// Ical.Net 5 folds at 75 octets, the continuation's space included,
     /// as the recorded feed shows; a character is never split.

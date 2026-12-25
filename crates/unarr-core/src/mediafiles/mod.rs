@@ -148,7 +148,7 @@ fn os_path(path: &str) -> String {
 }
 
 /// `PathExtensions.IsParentPath` as the validators use it: `OsPath`'s
-/// directories of `child` walked up, compared case-insensitively.
+/// directories of `child` walked up.
 fn is_parent_os_path(parent: &str, child: &str) -> bool {
     let (parent, child) = (os_path(parent), os_path(child));
     let (parent, child) = (parent.as_bytes(), child.as_bytes());
@@ -158,11 +158,16 @@ fn is_parent_os_path(parent: &str, child: &str) -> bool {
     if parent == b"/" {
         return true;
     }
-    child[..parent.len()].eq_ignore_ascii_case(parent) && child[parent.len()] == b'/'
+    same_bytes(&child[..parent.len()], parent) && child[parent.len()] == b'/'
 }
 
-/// `IsParentPath`: whether `child` is inside `parent` (not equal to it),
-/// comparing paths as the originals do, case-insensitively.
+/// `DiskProviderBase.PathStringComparison`: the case of a path counts,
+/// except on Windows.
+fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+    a == b || (cfg!(windows) && a.eq_ignore_ascii_case(b))
+}
+
+/// `IsParentPath`: whether `child` is inside `parent` (not equal to it).
 pub fn is_parent_path(parent: &str, child: &str) -> bool {
     // The originals compare `DirectoryInfo.FullName`s, which have no `.`
     // or `..` left in them: `/movies/A/../B/x.mkv` is not inside `A`.
@@ -176,7 +181,7 @@ pub fn is_parent_path(parent: &str, child: &str) -> bool {
     if parent.len() >= child.len() {
         return false;
     }
-    child[..parent.len()].eq_ignore_ascii_case(parent) && child[parent.len()] == b'/'
+    same_bytes(&child[..parent.len()], parent) && child[parent.len()] == b'/'
 }
 
 /// The root folder a series path belongs to: the longest root folder that is
@@ -200,8 +205,10 @@ pub fn best_root_folder_path(series_path: &str, root_folders: &[String]) -> Stri
 
 /// `PathEquals`.
 pub fn path_equals(a: &str, b: &str) -> bool {
-    a.trim_end_matches('/')
-        .eq_ignore_ascii_case(b.trim_end_matches('/'))
+    same_bytes(
+        a.trim_end_matches('/').as_bytes(),
+        b.trim_end_matches('/').as_bytes(),
+    )
 }
 
 /// `Path.GetDirectoryName`.
@@ -441,7 +448,7 @@ mod tests {
     fn parent_paths_are_compared_at_any_byte() {
         assert!(is_parent_path(
             "/movies/Amelie (2001)",
-            "/movies/amelie (2001)/Amelie.mkv"
+            "/movies/Amelie (2001)/Amelie.mkv"
         ));
         assert!(!is_parent_path("/movies/Amelie (2001)", "/movies/Amelie (2001)"));
         assert!(!is_parent_path(
@@ -488,7 +495,10 @@ mod tests {
         );
         assert_eq!(relative_path("/tv/Show", "/other/ep.mkv"), "/other/ep.mkv");
         assert!(is_parent_path("/tv/Show", "/tv/Show/Season 01/ep.mkv"));
-        assert!(is_parent_path("/tv/show", "/tv/Show/ep.mkv"));
+        // Two folders, on Linux.
+        assert_eq!(is_parent_path("/tv/show", "/tv/Show/ep.mkv"), cfg!(windows));
+        assert_eq!(path_equals("/tv/show", "/tv/Show/"), cfg!(windows));
+        assert!(path_equals("/tv/Show", "/tv/Show/"));
         assert!(!is_parent_path("/tv/Show", "/tv/Show"));
         assert!(!is_parent_path("/tv/Show", "/tv/Showtime/ep.mkv"));
         assert_eq!(parent_path("/tv/Show/ep.mkv"), Some("/tv/Show"));

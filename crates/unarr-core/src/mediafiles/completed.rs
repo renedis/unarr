@@ -248,6 +248,9 @@ pub fn import(db: &Db, env: &Environment, t: &mut TrackedDownload, now: DateTime
     t.state = TrackedDownloadState::Importing;
     let import_item = t.import_item.clone().expect("set above");
     let output_path = import_item.output_path.clone().unwrap_or_default();
+    // The flags of the release the download is tracked with, as the
+    // decision maker reads them from the tracked download.
+    let tracked_flags = t.remote.as_ref().map(|r| r.release.indexer_flags);
     let imported = downloaded::process_path(
         db,
         env,
@@ -255,6 +258,7 @@ pub fn import(db: &Db, env: &Environment, t: &mut TrackedDownload, now: DateTime
         ImportMode::Auto,
         Some(&series),
         Some(&import_item),
+        tracked_flags,
         now,
     );
     events.extend(imported.events);

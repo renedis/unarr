@@ -625,10 +625,10 @@ mod tests {
             "/C/Test/Movie/The Movie (2018) - extra.mkv".to_string(),
         ];
         assert_eq!(filter_existing(&files, &[], &movie), files);
-        assert_eq!(
-            filter_existing(&files, &[held], &movie),
-            vec!["/C/Test/Movie/The Movie (2018) - extra.mkv".to_string()]
-        );
+        // `filter_should_return_none_existing_files_not_ignoring_case`: in
+        // another case it is another file, except on Windows.
+        let left = if cfg!(windows) { &files[2..] } else { &files[1..] };
+        assert_eq!(filter_existing(&files, &[held], &movie), left);
     }
 
     /// Without a scene name, the release title is still the file's own

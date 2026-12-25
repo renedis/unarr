@@ -61,7 +61,9 @@ fn is_api(path: &str) -> bool {
 ///   only `GET` is declared (`/ping` declares both).
 /// - `Allow` goes with a 405 only, and lists what was declared: the `PUT`
 ///   without an id too, which the router does not know at that path
-///   (`put_resource_id` sends it to the one with the id).
+///   (`put_resource_id` sends it to the one with the id), and `GET` on
+///   every API path, as the catch-all route takes it. So a `GET` of a path
+///   that only writes is that route's empty 404, not a 405.
 pub async fn methods(State(state): State<AppState>, mut request: Request, next: Next) -> Response {
     let path = app_path(&state, &request, request.uri().path());
     let put_too = crate::takes_put_without_id(state.personality(), &path);
@@ -70,9 +72,13 @@ pub async fn methods(State(state): State<AppState>, mut request: Request, next: 
             *request.method_mut() = asked;
         }
     }
+    let (reads, api) = (request.method() == Method::GET, is_api(&path));
     let mut response = next.run(request).await;
-    if response.status() == StatusCode::METHOD_NOT_ALLOWED {
-        allow_as_the_originals(response.headers_mut(), put_too);
+    if response.status() == StatusCode::METHOD_NOT_ALLOWED && reads && api {
+        *response.status_mut() = StatusCode::NOT_FOUND;
+        response.headers_mut().remove(header::ALLOW);
+    } else if response.status() == StatusCode::METHOD_NOT_ALLOWED {
+        allow_as_the_originals(response.headers_mut(), put_too, api);
     } else {
         response.headers_mut().remove(header::ALLOW);
     }
@@ -102,7 +108,7 @@ pub fn json_charset(headers: &mut HeaderMap) {
 /// `Allow` as ASP.NET writes it: no `HEAD` that nobody declared, the
 /// methods in alphabetical order, a comma and a space between them.
 /// `put_too` adds the `PUT` the router does not know of.
-fn allow_as_the_originals(headers: &mut HeaderMap, put_too: bool) {
+fn allow_as_the_originals(headers: &mut HeaderMap, put_too: bool, api: bool) {
     let Some(allow) = headers.get(header::ALLOW).and_then(|v| v.to_str().ok()) else {
         return;
     };
@@ -111,6 +117,7 @@ fn allow_as_the_originals(headers: &mut HeaderMap, put_too: bool) {
         .map(str::trim)
         .filter(|m| !m.is_empty() && *m != "HEAD")
         .chain(put_too.then_some("PUT"))
+        .chain(api.then_some("GET"))
         .collect();
     methods.sort_unstable();
     methods.dedup();
@@ -188,6 +195,19 @@ pub async fn finish(State(state): State<AppState>, request: Request, next: Next)
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .map(str::to_owned);
+    // MVC's URL of what was created or saved is a whole one, as the client
+    // names this server; Radarr's typed results give the path.
+    let server = match state.personality() {
+        Personality::Radarr => None,
+        _ if method == Method::POST || method == Method::PUT => {
+            let remote = request
+                .extensions()
+                .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                .map(|peer| peer.0.ip());
+            crate::ui::origin(&state, remote, request.headers())
+        }
+        _ => None,
+    };
     let response = next.run(request).await;
     // The path as asked: a slash after it is the same action.
     let to_command = without_trailing_slash(&path).ends_with("/command");
@@ -203,7 +223,18 @@ pub async fn finish(State(state): State<AppState>, request: Request, next: Next)
         .extensions()
         .get::<crate::error::NotFoundProblem>()
         .is_some();
+    let saved = matches!(response.status(), StatusCode::CREATED | StatusCode::ACCEPTED);
     let headers = response.headers_mut();
+    if let (true, Some(server)) = (saved, server) {
+        let whole = headers
+            .get(header::LOCATION)
+            .and_then(|path| path.to_str().ok())
+            .filter(|path| path.starts_with('/'))
+            .and_then(|path| HeaderValue::try_from(format!("{server}{path}")).ok());
+        if let Some(whole) = whole {
+            headers.insert(header::LOCATION, whole);
+        }
+    }
     // The exception handler serializes its answer itself: no charset.
     if !thrown {
         json_charset(headers);
@@ -1279,11 +1310,15 @@ mod tests {
     fn allow_lists_what_was_declared() {
         let mut headers = HeaderMap::new();
         headers.insert(header::ALLOW, HeaderValue::from_static("GET,HEAD,PUT,POST"));
-        allow_as_the_originals(&mut headers, false);
+        allow_as_the_originals(&mut headers, false, false);
         assert_eq!(headers[header::ALLOW], "GET, POST, PUT");
         headers.insert(header::ALLOW, HeaderValue::from_static("GET,HEAD,POST"));
-        allow_as_the_originals(&mut headers, true);
+        allow_as_the_originals(&mut headers, true, false);
         assert_eq!(headers[header::ALLOW], "GET, POST, PUT");
+        // An API path that only writes: `GET` is refused there by name too.
+        headers.insert(header::ALLOW, HeaderValue::from_static("POST"));
+        allow_as_the_originals(&mut headers, false, true);
+        assert_eq!(headers[header::ALLOW], "GET, POST");
     }
 
     #[test]

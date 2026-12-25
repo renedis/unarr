@@ -263,6 +263,15 @@ pub fn current_user() -> String {
         .unwrap_or_default()
 }
 
+/// `DiskProviderBase.FolderWritable`: a file written there and removed.
+pub(crate) fn writable(personality: unarr_core::Personality, folder: &std::path::Path) -> bool {
+    let app = personality.app_name().to_ascii_lowercase();
+    let probe = folder.join(format!("{app}_write_test.txt"));
+    let written = std::fs::write(&probe, "").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    written
+}
+
 /// The rules of the recycling bin's folder (`MediaManagementConfigController`):
 /// what the daily clean-up empties must be a folder of its own. It exists
 /// and can be written to; it is not a root folder nor a folder above one,
@@ -286,13 +295,7 @@ pub(crate) fn recycle_bin_failures(
     };
     let mut failures = Vec::new();
     let folder = std::path::Path::new(bin);
-    let writable = folder.is_dir() && {
-        let probe = folder.join("sonarr_write_test.txt");
-        let written = std::fs::write(&probe, "").is_ok();
-        let _ = std::fs::remove_file(&probe);
-        written
-    };
-    if !writable {
+    if !writable(personality, folder) {
         let user = current_user();
         failures.push(failure(
             "FolderWritableValidator",
@@ -352,6 +355,22 @@ pub(crate) fn recycle_bin_failures(
     failures
 }
 
+/// `FolderChmodValidator`: an octal of access permissions only, with
+/// everything for the owner at least.
+pub(crate) fn chmod_failure(body: &Value) -> Option<ValidationFailure> {
+    let mask = text(body, "chmodFolder");
+    let octal = mask.bytes().all(|b| (b'0'..=b'7').contains(&b));
+    let valid = octal && u32::from_str_radix(&mask, 8).is_ok_and(|m| m & !0o777 == 0 && m & 0o700 == 0o700);
+    (!mask.is_empty() && !valid).then(|| {
+        rule(
+            "ChmodFolder",
+            "FolderChmodValidator",
+            "Must contain a valid Unix permissions octal",
+            json!(mask),
+        )
+    })
+}
+
 /// `PUT /config/mediamanagement/{id}`.
 pub async fn media_management(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
@@ -361,6 +380,7 @@ pub async fn media_management(State(state): State<AppState>, Json(body): Json<Va
         int(&body, "recycleBinCleanupDays"),
         0,
     ));
+    failures.extend(chmod_failure(&body));
     // The originals' path validator throws on a relative recycling bin
     // before it can report it.
     let bin = text(&body, "recycleBin");
@@ -649,7 +669,30 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
             failures.push(rule(property, code, message, json!(value)));
         }
     }
+    failures.extend(colon_failure(body));
     failures
+}
+
+/// `IllegalColonCharactersValidator`, asked when the colon is replaced by a
+/// text of the user's.
+fn colon_failure(body: &Value) -> Option<ValidationFailure> {
+    const CUSTOM: i64 = 5;
+    let value = text(body, "customColonReplacementFormat");
+    let illegal: String = ["\\", "/", "<", ">", "?", "*", "|", "\"", ":"]
+        .into_iter()
+        .filter(|c| value.contains(c))
+        .collect();
+    if int(body, "colonReplacementFormat") != CUSTOM || value.trim().is_empty() || illegal.is_empty() {
+        return None;
+    }
+    let mut failure = rule(
+        "CustomColonReplacementFormat",
+        "IllegalColonCharactersValidator",
+        &format!("Contains illegal characters: {illegal}"),
+        json!(value),
+    );
+    failure.placeholders = vec![("invalidCharacters".into(), json!(illegal))];
+    Some(failure)
 }
 
 /// `PUT /config/naming/{id}`.
@@ -1583,7 +1626,6 @@ pub async fn tag_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    let id = body.get("id").and_then(Value::as_i64).unwrap_or(id);
     let label = text(&body, "label");
     if tag_rules(&state) {
         check(radarr_label_failures(&label))?;
@@ -1608,80 +1650,18 @@ pub async fn tag_update(
     Ok(accepted(out))
 }
 
-/// `DELETE /tag/{id}`: refused while something uses it.
+/// `TagService.Delete`: the details first, so a tag that is not there is a
+/// 404, then the conflict while something uses it.
 pub async fn tag_delete(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Response> {
-    if tag_rules(&state) {
-        return radarr_tag_delete(&state, id).await;
-    }
-    if lidarr(&state) {
-        return lidarr_tag_delete(&state, id).await;
-    }
-    let details = crate::routes::catalog::tag_detail(State(state.clone()), Path(id)).await;
-    if let Ok(Json(d)) = &details {
-        let in_use = [
-            "delayProfileIds",
-            "importListIds",
-            "notificationIds",
-            "releaseProfileIds",
-            "indexerIds",
-            "downloadClientIds",
-            "autoTagIds",
-            "seriesIds",
-        ]
-        .iter()
-        .any(|k| d[*k].as_array().is_some_and(|a| !a.is_empty()));
-        if in_use {
-            return Err(ApiError::ClientMessage(
-                axum::http::StatusCode::CONFLICT,
-                format!(
-                    "'{}' cannot be deleted since it's still in use",
-                    d["label"].as_str().unwrap_or("")
-                ),
-            ));
-        }
-    }
-    if delete_from(&state, "tags", id).await? {
-        tags_updated(&state);
-    }
-    Ok(ok_empty())
-}
-
-/// Radarr's `TagService.Delete`: the details first, so a tag that is not
-/// there is a 404, then the conflict the movies are part of.
-async fn radarr_tag_delete(state: &AppState, id: i64) -> ApiResult<Response> {
-    let Ok(Json(d)) = crate::routes::radarr::catalog::tag_detail(State(state.clone()), Path(id)).await else {
-        return Err(ApiError::ModelNotFound(format!(
-            "Tag with ID {id} does not exist"
-        )));
+    use crate::routes::{catalog, lidarr, radarr};
+    use unarr_core::Personality;
+    let (tag, at) = (State(state.clone()), Path(id));
+    let details = match state.personality() {
+        Personality::Sonarr => catalog::tag_detail(tag, at).await,
+        Personality::Radarr | Personality::Prowlarr => radarr::catalog::tag_detail(tag, at).await,
+        Personality::Lidarr => lidarr::catalog::tag_detail(tag, at).await,
     };
-    let in_use = [
-        "movieIds",
-        "notificationIds",
-        "releaseProfileIds",
-        "delayProfileIds",
-        "importListIds",
-        "indexerIds",
-        "autoTagIds",
-        "downloadClientIds",
-    ]
-    .iter()
-    .any(|k| d[*k].as_array().is_some_and(|a| !a.is_empty()));
-    if in_use {
-        return Err(ApiError::ModelConflict(format!(
-            "Tag with ID {id} '{}' cannot be deleted since it's still in use",
-            d["label"].as_str().unwrap_or("")
-        )));
-    }
-    if delete_from(state, "tags", id).await? {
-        tags_updated(state);
-    }
-    Ok(ok_empty())
-}
-
-/// Lidarr's `TagService.Delete`: the details first, so a tag that is not
-/// there is a 404, then the conflict.
-async fn lidarr_tag_delete(state: &AppState, id: i64) -> ApiResult<Response> {
-    let Ok(Json(d)) = crate::routes::lidarr::catalog::tag_detail(State(state.clone()), Path(id)).await else {
+    let Ok(Json(d)) = details else {
         return Err(ApiError::ModelNotFound(format!(
             "Tag with ID {id} does not exist"
         )));
@@ -1697,8 +1677,8 @@ async fn lidarr_tag_delete(state: &AppState, id: i64) -> ApiResult<Response> {
             d["label"].as_str().unwrap_or("")
         )));
     }
-    if delete_from(state, "tags", id).await? {
-        tags_updated(state);
+    if delete_from(&state, "tags", id).await? {
+        tags_updated(&state);
     }
     Ok(ok_empty())
 }
@@ -1763,6 +1743,15 @@ async fn root_folder_failure(state: &AppState, path: &str) -> ApiResult<Option<V
         );
         f.placeholders.push(("systemFolder".into(), json!(system)));
         f.placeholders.push(("relationship".into(), json!(relationship)));
+        return Ok(Some(f));
+    }
+    if !writable(state.personality(), std::path::Path::new(path)) {
+        let user = current_user();
+        let mut f = with(
+            "FolderWritableValidator",
+            format!("Folder '{path}' is not writable by user '{user}'"),
+        );
+        f.placeholders.push(("user".into(), json!(user)));
         return Ok(Some(f));
     }
     Ok(None)
@@ -2575,7 +2564,10 @@ async fn auto_tagging_json(state: &AppState, id: i64) -> ApiResult<Value> {
 }
 
 pub async fn auto_tagging_one(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    Ok(Json(auto_tagging_json(&state, id).await?))
+    match auto_tagging_json(&state, id).await {
+        Err(ApiError::NotFound) => Err(ApiError::key_not_found(id)),
+        read => Ok(Json(read?)),
+    }
 }
 
 pub async fn auto_tagging_create(
@@ -2642,7 +2634,7 @@ fn bad_regex(specs: &Value) -> Option<String> {
             .and_then(|f| f.iter().find(|f| f["name"] == "value"))
             .and_then(|f| f["value"].as_str())
             .unwrap_or("");
-        if let Err(e) = fancy_regex::Regex::new(value) {
+        if let Err(e) = unarr_core::customformat::compile(value) {
             return Some(format!("Invalid pattern '{value}': {e}"));
         }
     }
@@ -2881,7 +2873,6 @@ pub async fn quality_definition_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    let id = body.get("id").and_then(Value::as_i64).unwrap_or(id);
     if !replace(
         &state,
         "quality_definitions",
@@ -3331,6 +3322,35 @@ mod tests {
         assert!(!valid_host("*"));
         assert!(!valid_host("http://x"));
         assert!(!valid_host("host:8989"));
+    }
+
+    #[test]
+    fn folder_permissions_leave_the_owner_everything() {
+        for (mask, valid) in [
+            ("755", true),
+            ("0775", true),
+            ("700", true),
+            ("", true),
+            ("555", false),
+            ("77", false),
+            ("2775", false),
+            ("999", false),
+            ("+755", false),
+            ("abc", false),
+        ] {
+            let failure = chmod_failure(&json!({"chmodFolder": mask}));
+            assert_eq!(failure.is_none(), valid, "{mask}");
+        }
+    }
+
+    #[test]
+    fn a_colon_is_not_replaced_by_what_a_name_cannot_hold() {
+        let failure = |style: i64, text: &str| {
+            colon_failure(&json!({"colonReplacementFormat": style, "customColonReplacementFormat": text}))
+        };
+        assert!(failure(5, " -").is_none() && failure(5, "").is_none());
+        assert!(failure(4, "a:b").is_none(), "not in use");
+        assert_eq!(failure(5, "?a</").unwrap().placeholders[0].1, "/<?");
     }
 
     #[test]

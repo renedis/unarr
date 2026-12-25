@@ -22,7 +22,7 @@ pub mod resources;
 pub mod system;
 
 use axum::handler::Handler;
-use axum::middleware::map_response;
+use axum::middleware::{from_fn, map_response};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::Router;
@@ -30,7 +30,7 @@ use axum::Router;
 use crate::http::through_mvc;
 use crate::routes::{
     backup, by_id, catalog as shared_catalog, config as shared_config, downloadclient_writes, indexer_writes,
-    providers as shared_providers, radarr, system as shared_system,
+    int_id, providers as shared_providers, radarr, system as shared_system,
 };
 use crate::state::AppState;
 
@@ -121,31 +121,44 @@ pub fn api_router() -> Router<AppState> {
         )
         .route(
             "/config/host/{id}",
-            get(shared_config::host).put(
-                crate::routes::settings_writes::host.layer(map_response(crate::http::formatter_chooses)),
-            ),
+            get(shared_config::host)
+                .put(crate::routes::settings_writes::host.layer(map_response(crate::http::formatter_chooses)))
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/ui", get(config::ui))
-        .route("/config/ui/{id}", get(config::ui).put(config_writes::ui))
+        .route(
+            "/config/ui/{id}",
+            get(config::ui)
+                .put(config_writes::ui)
+                .route_layer(from_fn(int_id)),
+        )
         .route("/config/downloadclient", get(shared_config::download_client))
         .route(
             "/config/downloadclient/{id}",
-            get(shared_config::download_client).put(crate::routes::settings_writes::download_client),
+            get(shared_config::download_client)
+                .put(crate::routes::settings_writes::download_client)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/indexer", get(config::indexer))
         .route(
             "/config/indexer/{id}",
-            get(config::indexer).put(config_writes::indexer),
+            get(config::indexer)
+                .put(config_writes::indexer)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/mediamanagement", get(config::media_management))
         .route(
             "/config/mediamanagement/{id}",
-            get(config::media_management).put(config_writes::media_management),
+            get(config::media_management)
+                .put(config_writes::media_management)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/metadataprovider", get(config::metadata_provider))
         .route(
             "/config/metadataprovider/{id}",
-            get(config::metadata_provider).put(config_writes::metadata_provider),
+            get(config::metadata_provider)
+                .put(config_writes::metadata_provider)
+                .route_layer(from_fn(int_id)),
         )
         .route(
             "/config/naming",
@@ -158,7 +171,8 @@ pub fn api_router() -> Router<AppState> {
         .route(
             "/config/naming/{id}",
             get(config::naming)
-                .put(config_writes::naming.layer(map_response(crate::http::formatter_chooses))),
+                .put(config_writes::naming.layer(map_response(crate::http::formatter_chooses)))
+                .route_layer(from_fn(int_id)),
         )
         .route(
             "/tag",
@@ -356,6 +370,10 @@ pub fn api_router() -> Router<AppState> {
         .route("/wanted/missing", get(library::missing))
         .route("/wanted/cutoff", get(library::cutoff))
         .route("/calendar", get(library::calendar))
+        // The controllers over albums inherit the album by its id.
+        .route("/calendar/{id}", get(library::album))
+        .route("/wanted/missing/{id}", get(library::album))
+        .route("/wanted/cutoff/{id}", get(library::album))
         .route("/history", get(activity::history))
         .route("/history/since", get(activity::history_since))
         .route("/history/artist", get(activity::history_artist))

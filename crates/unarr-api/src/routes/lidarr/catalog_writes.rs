@@ -141,7 +141,7 @@ async fn root_folder_failures(
         f.placeholders.push(("systemFolder".into(), json!(system)));
         f.placeholders.push(("relationship".into(), json!(relationship)));
         failures.push(f);
-    } else if !writable(folder) {
+    } else if !crate::routes::settings_writes::writable(unarr_core::Personality::Lidarr, folder) {
         let user = crate::routes::settings_writes::current_user();
         let mut f = with(
             "FolderWritableValidator",
@@ -187,13 +187,6 @@ async fn root_folder_failures(
         ));
     }
     Ok(failures)
-}
-
-fn writable(folder: &std::path::Path) -> bool {
-    let probe = folder.join("lidarr_write_test.txt");
-    let written = std::fs::write(&probe, "").is_ok();
-    let _ = std::fs::remove_file(&probe);
-    written
 }
 
 fn root_folder_values(body: &Value) -> (String, i64, i64, i64, i64, String) {

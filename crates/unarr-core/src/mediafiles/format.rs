@@ -226,14 +226,15 @@ fn scene_name_match(scene_name: Option<&str>, tokens: &[&str]) -> String {
 }
 
 /// `FormatVideoCodec` of `personality`'s original: Radarr's knows VVC
-/// (H.266) from 7.1 on; Sonarr's, at its pin, gives VVC's format as it is.
+/// (H.266) from 7.1 on and `xvid` in any case; Sonarr's, at its pin, gives
+/// VVC's format as it is and knows `XVID` alone.
 pub fn video_codec(
     personality: crate::Personality,
     format: Option<&str>,
     codec_id: &str,
     scene_name: Option<&str>,
 ) -> Option<String> {
-    let vvc = personality == crate::Personality::Radarr;
+    let radarr = personality == crate::Personality::Radarr;
     let format = format?;
     let result = format.trim();
     if result.is_empty() {
@@ -244,12 +245,13 @@ pub fn video_codec(
         "h264" => scene_name_match(scene_name, &["AVC", "x264", "h264"]),
         _ if codec_id == "x265" => "x265".to_string(),
         "hevc" => scene_name_match(scene_name, &["HEVC", "x265", "h265"]),
-        _ if vvc && codec_id == "x266" => "x266".to_string(),
-        "vvc" if vvc => scene_name_match(scene_name, &["VVC", "x266", "h266"]),
+        _ if radarr && codec_id == "x266" => "x266".to_string(),
+        "vvc" if radarr => scene_name_match(scene_name, &["VVC", "x266", "h266"]),
         "mpeg2video" => "MPEG2".to_string(),
         "mpeg1video" => "MPEG".to_string(),
         f if f == "mpeg4" || f.contains("msmpeg4") => match codec_id {
             "XVID" => "XviD".to_string(),
+            c if radarr && c.eq_ignore_ascii_case("xvid") => "XviD".to_string(),
             "DIV3" | "DX50" => "DivX".to_string(),
             c if c.eq_ignore_ascii_case("divx") => "DivX".to_string(),
             _ => String::new(),
@@ -416,6 +418,18 @@ mod tests {
             .as_deref(),
             Some("x265")
         );
+        // Radarr takes the FourCC in any case, Sonarr as it is written.
+        let xvid = |personality, codec_id| video_codec(personality, Some("mpeg4"), codec_id, None);
+        for (codec_id, sonarr) in [("XVID", "XviD"), ("xvid", ""), ("XviD", "")] {
+            assert_eq!(
+                xvid(crate::Personality::Sonarr, codec_id).as_deref(),
+                Some(sonarr)
+            );
+            assert_eq!(
+                xvid(crate::Personality::Radarr, codec_id).as_deref(),
+                Some("XviD")
+            );
+        }
         let raw = serde_json::json!({"audioChannelPositions": "5.1", "audioChannels": 6});
         assert_eq!(audio_channels(&raw), 5.1);
         // As `decimal.ToString()` writes them: the layout's scale, or none.

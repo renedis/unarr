@@ -979,7 +979,7 @@ impl Service {
         let mut request = self
             .cardigann_download_request(&engine, indexer, link, now)
             .await
-            .map_err(DownloadError::Failed)?;
+            .map_err(DownloadError::Unprepared)?;
         self.download_request(indexer, &mut request, Self::rate_of(&engine), now)
             .await
     }
@@ -1049,12 +1049,7 @@ impl Service {
             return Err((DownloadError::Failed("Download failed".into()), None));
         }
         if crate::torrent::info_hash(&response.data).is_none() {
-            return Err((
-                DownloadError::Failed(
-                    "Invalid torrent file contents. Reason: the file is not a torrent".into(),
-                ),
-                None,
-            ));
+            return Err((DownloadError::Invalid(super::NOT_A_TORRENT.into()), None));
         }
         Ok((response.data.clone(), response.elapsed_ms))
     }

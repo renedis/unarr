@@ -26,10 +26,15 @@ pub fn disk_space(path: &Path) -> Option<(i64, i64)> {
     }
 }
 
-/// Free bytes of the filesystem holding `path`, `None` when the path is not
-/// there.
+/// Free bytes of the filesystem holding `path`. A folder that is not there
+/// yet, as the one of a new series, has the space of the folder it will be
+/// made in: the originals look for the mount above the path
+/// (`DiskProvider.GetMount`), whether the path exists or not.
 pub fn free_space(path: &Path) -> Option<i64> {
-    disk_space(path).map(|(free, _)| free)
+    path.ancestors()
+        .find(|p| !matches!(p.try_exists(), Ok(false)))
+        .and_then(disk_space)
+        .map(|(free, _)| free)
 }
 
 /// Keep large buffers out of the allocator's arenas. glibc serves a request
@@ -77,5 +82,18 @@ pub fn release_memory() {
         unsafe {
             libc::malloc_trim(0);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_not_made_yet_has_the_space_of_the_one_above_it() {
+        let root = std::env::temp_dir();
+        assert!(free_space(&root).is_some());
+        assert!(free_space(&root.join("unarr-not-made-yet").join("Season 01")).is_some());
+        assert_eq!(free_space(Path::new("")), None);
     }
 }

@@ -13,7 +13,8 @@ impl Paging {
     /// Resolve a request's paging parameters the way the originals do: an
     /// unknown sort key falls back to `default_key`, and a missing direction
     /// is descending whatever the endpoint's nominal default (the originals
-    /// fill the direction in before applying that default).
+    /// fill the direction in before applying that default). The page and its
+    /// size are kept as asked, below one included: the originals echo them.
     pub fn resolve(
         page: Option<i64>,
         page_size: Option<i64>,
@@ -27,15 +28,18 @@ impl Paging {
             .map(|a| a.to_string())
             .unwrap_or_else(|| default_key.to_string());
         Paging {
-            page: page.unwrap_or(1).max(1),
-            page_size: page_size.unwrap_or(10).max(1),
+            page: page.unwrap_or(1),
+            page_size: page_size.unwrap_or(10),
             sort_key,
             descending: descending.unwrap_or(true),
         }
     }
 
+    /// `PagingOffset`: a page below one is the first. In a query a negative
+    /// size is no limit, so `pageSize=-1` lists everything, and a negative
+    /// offset is none (SQLite's rules, and so the originals').
     pub fn offset(&self) -> i64 {
-        (self.page - 1) * self.page_size
+        (self.page - 1).max(0).saturating_mul(self.page_size)
     }
 
     pub fn direction_sql(&self) -> &'static str {
@@ -46,15 +50,26 @@ impl Paging {
         }
     }
 
-    /// Slice an in-memory list to this page. No `as usize`: on a 32-bit
-    /// build a page size past 2^32 would wrap, and the end before the start.
+    /// Slice an in-memory list to this page as `LIMIT` and `OFFSET` would,
+    /// for a list the originals read a page of from the database: a
+    /// negative size is no limit. No `as usize`: on a 32-bit build a page
+    /// size past 2^32 would wrap, and the end before the start.
     pub fn slice<T: Clone>(&self, items: &[T]) -> Vec<T> {
-        let start = usize::try_from(self.offset())
+        self.cut(items, usize::try_from(self.page_size).unwrap_or(usize::MAX))
+    }
+
+    /// The same for a list the originals hold in memory too (the queue):
+    /// `Skip` and `Take`, to which a negative number is none.
+    pub fn slice_taken<T: Clone>(&self, items: &[T]) -> Vec<T> {
+        let size = self.page_size.max(0);
+        self.cut(items, usize::try_from(size).unwrap_or(usize::MAX))
+    }
+
+    fn cut<T: Clone>(&self, items: &[T], size: usize) -> Vec<T> {
+        let start = usize::try_from(self.offset().max(0))
             .unwrap_or(usize::MAX)
             .min(items.len());
-        let size = usize::try_from(self.page_size).unwrap_or(usize::MAX);
-        let end = start.saturating_add(size).min(items.len());
-        items[start..end].to_vec()
+        items[start..start.saturating_add(size).min(items.len())].to_vec()
     }
 }
 
@@ -78,6 +93,23 @@ mod tests {
         assert_eq!(page(2, 2).slice(&items), vec![3]);
         assert!(page(2, u32::MAX as i64).slice(&items).is_empty());
         assert!(page(2, (1 << 32) + 1).slice(&items).is_empty());
+    }
+
+    /// Below one: the values are echoed and the first page is read. A
+    /// negative size lists everything, but nothing of the queue.
+    #[test]
+    fn keeps_a_page_and_a_size_below_one() {
+        let p = Paging::resolve(Some(0), Some(-1), None, None, &["date"], "date");
+        assert_eq!((p.page, p.page_size, p.offset()), (0, -1, 0));
+        assert_eq!(p.slice(&[1, 2, 3]), vec![1, 2, 3]);
+        assert!(p.slice_taken(&[1, 2, 3]).is_empty());
+        let p = Paging::resolve(None, Some(0), None, None, &["date"], "date");
+        assert!(p.slice(&[1, 2, 3]).is_empty());
+        let p = Paging::resolve(Some(-3), Some(2), None, None, &["date"], "date");
+        assert_eq!((p.page, p.offset()), (-3, 0));
+        assert_eq!(p.slice(&[1, 2, 3]), vec![1, 2]);
+        let p = Paging::resolve(Some(2), Some(-1), None, None, &["date"], "date");
+        assert_eq!(p.offset(), -1);
     }
 
     #[test]

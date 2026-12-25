@@ -334,10 +334,10 @@ fn transfer_into_library(
     file.relative_path = super::relative_path(&series.path, destination).to_string();
     transfer::transfer_file(Path::new(source), Path::new(destination), mode)?;
     change_file_date(&env.config, destination, series, episodes);
-    transfer::set_last_write_time(Path::new(&series.path), file.date_added);
+    transfer::set_folder_last_write_time(Path::new(&series.path), file.date_added);
     if series.season_folder {
         if let Some(season_folder) = super::parent_path(destination) {
-            transfer::set_last_write_time(Path::new(season_folder), file.date_added);
+            transfer::set_folder_last_write_time(Path::new(season_folder), file.date_added);
         }
     }
     transfer::set_permissions(&env.config, Path::new(destination));
@@ -746,17 +746,18 @@ pub fn import(
         min_a.cmp(&min_b).then(lb.size.cmp(&la.size))
     });
 
-    let mut imported_episode_ids: Vec<i64> = Vec::new();
+    // The episodes of every file so far, those that failed included: Sonarr
+    // looks at all its results, so a lesser file never takes the place of a
+    // better one whose import failed.
+    let mut seen_episode_ids: Vec<i64> = Vec::new();
     for decision in qualified {
         let mut local = decision
             .local_episode
             .clone()
             .expect("approved decisions carry a file");
-        if local
-            .episodes
-            .iter()
-            .any(|e| imported_episode_ids.contains(&e.id))
-        {
+        let seen = local.episodes.iter().any(|e| seen_episode_ids.contains(&e.id));
+        seen_episode_ids.extend(local.episodes.iter().map(|e| e.id));
+        if seen {
             imported.results.push(ImportResult::failed(
                 decision,
                 vec!["Episode has already been imported".to_string()],
@@ -775,7 +776,6 @@ pub fn import(
             &mut imported.events,
         ) {
             Ok((file, old_files)) => {
-                imported_episode_ids.extend(local.episodes.iter().map(|e| e.id));
                 let ev = EpisodeImported {
                     local: local.clone(),
                     file: file.clone(),
@@ -829,4 +829,167 @@ pub fn import(
         imported.results.push(ImportResult::failed(d, errors));
     }
     imported
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::decision::testing;
+    use crate::downloadclients::{ClientKind, ItemClientInfo};
+    use crate::mediafiles::downloaded;
+    use crate::model::{Protocol, QualityModel};
+
+    /// A series with one episode, its root folder and a downloads folder,
+    /// in a temporary directory, and a custom format that wants an
+    /// indexer's freeleech.
+    struct Library {
+        root: PathBuf,
+        db: Db,
+        env: Environment,
+        series: Series,
+    }
+
+    impl Drop for Library {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn library(test: &str) -> Library {
+        let root = std::env::temp_dir().join(format!("unarr-approve-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let tv = root.join("tv");
+        std::fs::create_dir_all(&tv).unwrap();
+        std::fs::create_dir_all(root.join("downloads")).unwrap();
+        let mut series = testing::series(1, "The Show", 1);
+        series.path = tv.join("The Show").to_string_lossy().into_owned();
+        let db = Db::open_in_memory().unwrap();
+        let (series2, tv) = (series.clone(), tv.to_string_lossy().into_owned());
+        let env = db
+            .call_blocking(move |conn| {
+                store::catalog::insert_custom_format(
+                    conn,
+                    &CustomFormat {
+                        id: 1,
+                        name: "Freeleech".into(),
+                        include_when_renaming: false,
+                        specifications: std::sync::Arc::new(
+                            serde_json::json!([{"type": "IndexerFlagSpecification", "body": {"value": 1}}]),
+                        ),
+                    },
+                )?;
+                store::catalog::insert_quality_profile(conn, &testing::default_profile(&[], 7, true))?;
+                store::catalog::insert_root_folder(conn, &RootFolder { id: 1, path: tv })?;
+                store::series::insert(conn, &series2)?;
+                store::episodes::insert_episode(conn, &testing::episode(1, 1, 1, 1))?;
+                // The disk of whoever runs the test has no say.
+                store::config::set_config(conn, "SkipFreeSpaceCheckWhenImporting", "True")?;
+                Environment::load(conn, Utc::now())
+            })
+            .unwrap();
+        Library {
+            root,
+            db,
+            env,
+            series,
+        }
+    }
+
+    impl Library {
+        /// A finished file: a `.flv` is never a sample, so its length is not
+        /// asked of ffprobe, which the machine may not have.
+        fn download(&self, name: &str) -> String {
+            let path = self.root.join("downloads").join(format!("{name}.flv"));
+            std::fs::write(&path, name).unwrap();
+            path.to_string_lossy().into_owned()
+        }
+
+        fn decision(&self, name: &str, quality_id: i64) -> ImportDecision {
+            let local = LocalEpisode {
+                path: self.download(name),
+                size: name.len() as i64,
+                series: Some(self.series.clone()),
+                episodes: vec![testing::episode(1, 1, 1, 1)],
+                quality: QualityModel {
+                    quality_id,
+                    version: 1,
+                    real: 0,
+                    is_repack: false,
+                },
+                languages: vec![1],
+                ..Default::default()
+            };
+            ImportDecision::new(local, Vec::new())
+        }
+
+        fn files(&self) -> Vec<EpisodeFile> {
+            self.db
+                .call_blocking(|conn| store::episodes::list_files(conn, 1))
+                .unwrap()
+        }
+    }
+
+    #[test]
+    fn a_lesser_file_does_not_follow_a_better_one_that_failed() {
+        let lib = library("failed");
+        let better = lib.decision("The.Show.S01E01.1080p.BluRay.x264-GRP", 7);
+        let lesser = lib.decision("The.Show.S01E01.HDTV.x264-GRP", 1);
+        // The better one is gone by the time it is its turn.
+        std::fs::remove_file(&better.local_episode.as_ref().unwrap().path).unwrap();
+        let imported = import(
+            &lib.db,
+            &lib.env,
+            vec![lesser, better],
+            true,
+            None,
+            ImportMode::Auto,
+            Utc::now(),
+        );
+        let errors: Vec<&[String]> = imported.results.iter().map(|r| r.errors.as_slice()).collect();
+        assert_eq!(
+            errors,
+            [
+                ["Failed to import episode".to_string()],
+                ["Episode has already been imported".to_string()]
+            ]
+        );
+        assert!(lib.files().is_empty());
+    }
+
+    #[test]
+    fn the_flags_of_the_grabbed_release_count_for_its_custom_formats() {
+        let lib = library("flags");
+        let name = "The.Show.S01E01.1080p.WEB-DL.H264-GRP";
+        let path = lib.download(name);
+        let mut item = DownloadClientItem::new(
+            ItemClientInfo {
+                protocol: Protocol::Torrent,
+                kind: ClientKind::QBittorrent,
+                id: 1,
+                name: "qBittorrent".into(),
+                remove_completed_downloads: true,
+                has_post_import_category: false,
+            },
+            "HASH1",
+            name,
+        );
+        item.output_path = Some(path.clone());
+        let imported = downloaded::process_path(
+            &lib.db,
+            &lib.env,
+            &path,
+            ImportMode::Auto,
+            Some(&lib.series),
+            Some(&item),
+            Some(1),
+            Utc::now(),
+        );
+        assert_eq!(imported.results[0].errors, Vec::<String>::new());
+        let local = imported.results[0].decision.local_episode.as_ref().unwrap();
+        let formats: Vec<&str> = local.custom_formats.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(formats, ["Freeleech"]);
+        assert_eq!(lib.files().len(), 1);
+    }
 }
