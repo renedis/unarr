@@ -54,8 +54,9 @@ impl ImportSources for StoreImportSources<'_> {
         };
         let mut files: Vec<String> = entries
             .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-            .map(|e| e.path().to_string_lossy().into_owned())
+            .map(|e| e.path())
+            .filter(|p| p.is_file())
+            .map(|p| p.to_string_lossy().into_owned())
             .collect();
         files.sort();
         files

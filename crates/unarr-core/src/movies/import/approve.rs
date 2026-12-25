@@ -227,7 +227,7 @@ fn transfer_into_library(
     file.relative_path = relative_path(&movie.path, destination).to_string();
     transfer::transfer_file(Path::new(source), Path::new(destination), mode)?;
     super::filedate::change_file_date(&env.config, destination, movie);
-    transfer::set_last_write_time(Path::new(&movie.path), file.date_added);
+    transfer::set_folder_last_write_time(Path::new(&movie.path), file.date_added);
     transfer::set_permissions(&env.config, Path::new(destination));
     Ok(())
 }

@@ -84,17 +84,8 @@ pub fn process_root_folder(
     now: DateTime<Utc>,
 ) -> ImportedMovies {
     let mut out = ImportedMovies::default();
-    let mut folders: Vec<String> = std::fs::read_dir(path)
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .map(|e| e.path().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    folders.sort();
-    for folder in folders {
+    for folder in crate::mediafiles::transfer::directories_under(Path::new(path)) {
+        let folder = folder.to_string_lossy();
         let done = process_folder(db, env, &folder, ImportMode::Auto, None, None, None, now);
         out.results.extend(done.results);
         out.events.extend(done.events);

@@ -11,6 +11,28 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Files and folders are handled as the originals handle them on Linux:
+  - a folder that is a link counts as a folder. A season or a movie behind a
+    link is no longer taken for deleted by a rescan, and a manual import, the
+    folder list and the clean-up of empty folders see it too. A link that
+    leads back to a folder above it is left alone;
+  - the import of a file that is a link makes the link again in the library
+    instead of copying the whole file;
+  - paths that differ only in upper and lower case are two paths. Renaming a
+    folder or a file from `Show` to `show` now does so; before, the database
+    said `show`, the folder stayed `Show` and the files were lost from the
+    library;
+  - moving a series, a movie or an artist to a folder that has content adds
+    to it instead of failing;
+  - a copied file keeps its date, a folder keeps its set-group-id bit when
+    permissions are set with three digits, and an import leaves the date of
+    the folder to the file system;
+  - Sonarr's and Radarr's list of unmapped folders goes as deep as the folder
+    format does (`{Series TitleFirstCharacter}/{Series Title}`), and
+    Sonarr's has the hidden folders.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**

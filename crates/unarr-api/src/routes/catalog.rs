@@ -6,6 +6,8 @@ use std::path::Path as FsPath;
 use axum::extract::{Path, State};
 use axum::Json;
 use serde_json::{json, Value};
+use unarr_core::mediafiles::transfer::directories_under;
+use unarr_core::mediafiles::{file_name, path_equals, relative_path};
 use unarr_core::model::{CustomFormat, ProfileItem, ProviderKind, QualityProfile, RootFolder};
 use unarr_core::quality::{Quality, LANGUAGES, LAST_RELEASED_LANGUAGE_ID};
 use unarr_core::store;
@@ -104,14 +106,17 @@ const SPECIAL_FOLDERS: [&str; 9] = [
 
 /// Radarr's resource has no `totalSpace`. The unmapped folders are
 /// `GetUnmappedFolders`'s: the library's own folders, hidden ones (a name
-/// starting with a dot, as .NET reads it on Linux), the recycling bin and
-/// the special folders left out, sorted by name in any case.
+/// starting with a dot, as .NET reads it on Linux) and the recycling bin for
+/// Radarr alone, and the special folders left out, sorted by name in any
+/// case, as deep as the naming puts the folder of a series or a movie.
 fn root_folder_resource(
     r: &RootFolder,
     series_paths: &[String],
-    total_space: bool,
+    personality: Personality,
     recycle_bin: &str,
+    depth: usize,
 ) -> Value {
+    let radarr = personality == Personality::Radarr;
     let path = FsPath::new(&r.path);
     let mut out =
         json!({"id": r.id, "path": r.path.trim_end_matches('/'), "accessible": false, "unmappedFolders": []});
@@ -119,35 +124,29 @@ fn root_folder_resource(
         out["accessible"] = json!(true);
         if let Some((free, total)) = fs::disk_space(path) {
             out["freeSpace"] = json!(free);
-            if total_space {
+            if !radarr {
                 out["totalSpace"] = json!(total);
             }
         }
+        let mut dirs = directories_under(path);
+        for _ in 0..depth {
+            dirs = dirs.iter().flat_map(|d| directories_under(d)).collect();
+        }
+        dirs.sort_by_key(|d| file_name(&d.to_string_lossy()).to_lowercase());
         let mut unmapped = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(path) {
-            let mut dirs: Vec<_> = entries
-                .flatten()
-                .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-                .collect();
-            dirs.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
-            for e in dirs {
-                let full = e.path().display().to_string();
-                let name = e.file_name().to_string_lossy().to_lowercase();
-                let excluded = name.starts_with('.')
-                    || SPECIAL_FOLDERS.contains(&name.as_str())
-                    || (!recycle_bin.trim().is_empty()
-                        && unarr_core::mediafiles::path_equals(&full, recycle_bin));
-                if !excluded
-                    && !series_paths
-                        .iter()
-                        .any(|p| unarr_core::mediafiles::path_equals(p, &full))
-                {
-                    unmapped.push(json!({
-                        "name": e.file_name().to_string_lossy(),
-                        "path": full,
-                        "relativePath": e.file_name().to_string_lossy(),
-                    }));
-                }
+        for dir in dirs {
+            let full = dir.to_string_lossy();
+            let name = file_name(&full);
+            let excluded = SPECIAL_FOLDERS.contains(&name.to_lowercase().as_str())
+                || (radarr
+                    && (name.starts_with('.')
+                        || (!recycle_bin.trim().is_empty() && path_equals(&full, recycle_bin))));
+            if !excluded && !series_paths.iter().any(|p| path_equals(p, &full)) {
+                unmapped.push(json!({
+                    "name": name,
+                    "path": full,
+                    "relativePath": relative_path(&r.path, &full),
+                }));
             }
         }
         out["unmappedFolders"] = Value::Array(unmapped);
@@ -174,22 +173,26 @@ fn library_paths(conn: &rusqlite::Connection, personality: Personality) -> anyho
 
 async fn root_folders_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
     let personality = state.personality();
-    let (roots, paths, bin) = state
+    let (roots, paths, bin, depth) = state
         .db()
         .call(move |conn| {
             let roots = store::catalog::list_root_folders(conn)?;
             let paths = library_paths(conn, personality)?;
             let bin = store::config::config(conn, "recyclebin")?.unwrap_or_default();
-            Ok((roots, paths, bin))
+            let format = match personality {
+                Personality::Radarr => unarr_core::movies::store::naming(conn)?.movie_folder_format,
+                Personality::Sonarr => store::config::naming(conn)?.series_folder_format,
+                Personality::Lidarr | Personality::Prowlarr => String::new(),
+            };
+            Ok((roots, paths, bin, format.matches('/').count()))
         })
         .await?;
     // Free space and directory listings touch the disks: a hung network
     // mount must not park an async worker.
-    let total_space = personality != Personality::Radarr;
     crate::blocking::run(move || {
         roots
             .iter()
-            .map(|r| root_folder_resource(r, &paths, total_space, &bin))
+            .map(|r| root_folder_resource(r, &paths, personality, &bin, depth))
             .collect()
     })
     .await
