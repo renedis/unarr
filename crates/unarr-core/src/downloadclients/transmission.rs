@@ -608,7 +608,7 @@ impl<'a> Transmission<'a> {
         Ok(())
     }
 
-    async fn test_connection(&self) -> Option<ValidationFailure> {
+    pub(super) async fn test_connection(&self) -> Option<ValidationFailure> {
         let app = self.settings.app.name;
         match self.client_version(true).await {
             Ok(raw) => {
@@ -651,7 +651,7 @@ impl<'a> Transmission<'a> {
         }
     }
 
-    async fn test_get_torrents(&self) -> Option<ValidationFailure> {
+    pub(super) async fn test_get_torrents(&self) -> Option<ValidationFailure> {
         match self.torrents(None).await {
             Ok(_) => None,
             Err(e) => {

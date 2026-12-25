@@ -110,6 +110,8 @@ pub struct ClientState {
     pub qbittorrent_categories: BTreeMap<String, String>,
     /// qBittorrent with DHT off, which takes no magnet without a tracker.
     pub qbittorrent_without_dht: bool,
+    /// qBittorrent set to remove a torrent at its share limit.
+    pub qbittorrent_removes_at_the_limit: bool,
     pub transmission: Vec<Item>,
     /// What the notification targets received, oldest first.
     pub notifications: Vec<Value>,
@@ -145,6 +147,7 @@ impl Default for ClientState {
             qbittorrent: Vec::new(),
             qbittorrent_categories: BTreeMap::new(),
             qbittorrent_without_dht: false,
+            qbittorrent_removes_at_the_limit: false,
             transmission: Vec::new(),
             notifications: Vec::new(),
             downloads: "/downloads".into(),
@@ -1303,7 +1306,7 @@ fn qbittorrent(
         "app/webapiVersion" => text("2.11.4", "webapiVersion"),
         "app/version" => text("v5.1.2", "version"),
         "app/preferences" => json_ok(
-            json!({"save_path": format!("{downloads}/"), "max_ratio_enabled": false, "max_ratio": -1, "max_seeding_time_enabled": false, "max_seeding_time": -1, "max_inactive_seeding_time_enabled": false, "max_inactive_seeding_time": -1, "max_ratio_act": 0, "queueing_enabled": true, "dht": !state.qbittorrent_without_dht}),
+            json!({"save_path": format!("{downloads}/"), "max_ratio_enabled": state.qbittorrent_removes_at_the_limit, "max_ratio": -1, "max_seeding_time_enabled": false, "max_seeding_time": -1, "max_inactive_seeding_time_enabled": false, "max_inactive_seeding_time": -1, "max_ratio_act": i64::from(state.qbittorrent_removes_at_the_limit), "queueing_enabled": true, "dht": !state.qbittorrent_without_dht}),
             "preferences",
         ),
         "torrents/categories" => {

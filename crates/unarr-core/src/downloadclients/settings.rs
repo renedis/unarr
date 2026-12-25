@@ -46,6 +46,16 @@ impl ClientSettings {
         }
     }
 
+    /// The application the settings are of.
+    pub fn app(&self) -> App {
+        match self {
+            ClientSettings::Sabnzbd(s) => s.app,
+            ClientSettings::Nzbget(s) => s.app,
+            ClientSettings::QBittorrent(s) => s.app,
+            ClientSettings::Transmission(s) => s.app,
+        }
+    }
+
     /// The category a release is added with.
     pub fn set_category(&mut self, category: String) {
         match self {

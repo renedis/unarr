@@ -1,6 +1,7 @@
 //! Prowlarr sending a release of its own search to a download client: the
 //! file fetched the way of the indexer, the client's mapped category, the
-//! indexer's seed limits, and what each failure leaves behind.
+//! indexer's seed limits, and what each failure leaves behind. And the
+//! tests of those clients.
 
 use std::sync::Arc;
 
@@ -10,7 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use chrono::{DateTime, TimeZone, Utc};
 use serde_json::{json, Value};
-use unarr_core::downloadclients::{ClientContext, ClientKind, DownloadClientDefinition, PROWLARR};
+use unarr_core::downloadclients::{Client, ClientContext, ClientKind, DownloadClientDefinition, PROWLARR};
 use unarr_core::model::{Provider, ProviderKind};
 use unarr_core::prowlarr::categories;
 use unarr_core::prowlarr::definitions::Definitions;
@@ -18,7 +19,7 @@ use unarr_core::prowlarr::release::{Protocol, Release};
 use unarr_core::prowlarr::service::{DownloadError, GrabError, NabIndexer, Service};
 use unarr_core::{store, Db, Personality};
 use unarr_mock::clients::{MOCK_PASSWORD, MOCK_USER};
-use unarr_mock::{fixtures_dir, Mock};
+use unarr_mock::{fixtures_dir, Mock, API_KEY};
 
 const TORRENT: &[u8] = include_bytes!(
     "../../../tests/fixtures/indexers/torznab/torrent/d2e4f6a8b0c2d4e6f8a0b2c4d6e8f0a2.torrent"
@@ -129,7 +130,8 @@ impl Setup {
             config_contract: format!("{}Settings", kind.implementation()),
             settings: json!({
                 "host": "127.0.0.1", "port": self.mock.port(), "urlBase": base,
-                "username": MOCK_USER, "password": MOCK_PASSWORD, "category": "prowlarr",
+                "username": MOCK_USER, "password": MOCK_PASSWORD, "apiKey": API_KEY,
+                "category": "prowlarr",
             }),
             tags: Vec::new(),
             attributes: json!({"enable": true, "priority": 1, "categories": categories}),
@@ -344,4 +346,57 @@ async fn a_magnet_is_checked_before_the_client_gets_it() {
         "{failure:?}"
     );
     assert_eq!(s.left().await.0, 1);
+}
+
+/// Property, message and detail of each failure of a client's test.
+async fn tested(client: &DownloadClientDefinition) -> Vec<(String, String, String)> {
+    let context = ClientContext::new(unarr_core::http::build(std::time::Duration::from_secs(10)), now());
+    let failures = Client::new(client, &context).test().await;
+    failures
+        .into_iter()
+        .map(|f| {
+            (
+                f.property_name,
+                f.error_message,
+                f.detailed_description.unwrap_or_default(),
+            )
+        })
+        .collect()
+}
+
+/// `Test` of the four clients, with the category `prowlarr` that the
+/// stand-ins of SABnzbd and NZBGet do not have, and a mapped one.
+#[tokio::test]
+async fn a_client_is_tested_as_prowlarr_does() {
+    let s = Setup::new("tested").await;
+    let mapped = json!([{"clientCategory": "series", "categories": [5000]}]);
+    for (kind, name) in [(ClientKind::Sabnzbd, "Sabnzbd"), (ClientKind::Nzbget, "NZBGet")] {
+        for (categories, property, which) in [
+            (json!([]), "Category", "The category"),
+            (mapped.clone(), "", "A mapped category"),
+        ] {
+            let detail = format!("{which} you entered doesn't exist in {name}. Go to {name} to create it.");
+            assert_eq!(
+                tested(&s.client(kind, categories)).await,
+                [(property.into(), "Category does not exist".into(), detail)],
+                "{name}"
+            );
+        }
+    }
+    // qBittorrent gets the ones it does not have; one that removes a torrent
+    // at its limit is no concern of Prowlarr's.
+    s.mock.clients().qbittorrent_removes_at_the_limit = true;
+    assert_eq!(tested(&s.client(ClientKind::QBittorrent, mapped)).await, []);
+    let known: Vec<String> = s.mock.clients().qbittorrent_categories.keys().cloned().collect();
+    assert!(
+        known.contains(&"series".into()) && known.contains(&"prowlarr".into()),
+        "{known:?}"
+    );
+
+    let blank = json!([{"clientCategory": "", "categories": [5000]}]);
+    let failed = tested(&s.client(ClientKind::Transmission, blank)).await;
+    assert_eq!(
+        failed,
+        [("".into(), "Category can not be empty".into(), "".into())]
+    );
 }

@@ -10,6 +10,7 @@
 
 pub mod download;
 pub mod nzbget;
+mod prowlarr;
 pub mod qbittorrent;
 pub mod remote_path;
 pub mod sabnzbd;
@@ -668,6 +669,7 @@ impl<'a> Client<'a> {
     pub async fn test(&self) -> Vec<ValidationFailure> {
         let mut failures = Vec::new();
         let result = match &self.definition.settings {
+            s if s.app() == PROWLARR => prowlarr::test(self, &mut failures).await,
             ClientSettings::Sabnzbd(s) => sabnzbd::Sabnzbd::new(self, s).test(&mut failures).await,
             ClientSettings::Nzbget(s) => nzbget::Nzbget::new(self, s).test(&mut failures).await,
             ClientSettings::QBittorrent(s) => {

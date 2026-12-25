@@ -20,6 +20,10 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - In Prowlarr, a release that is gone, a page without its download link or
   capabilities that a typed search cannot get no longer switch the indexer off
   for a while, and a site that says how long to wait is left alone that long.
+- Prowlarr accepts a qBittorrent without a category, or one that removes
+  torrents at their share limit, and a SABnzbd category without job folders:
+  it imports nothing, so they do not matter. *Test* checks the mapped
+  categories, and makes them in qBittorrent.
 
 ## 0.3.0 — 2026-12-24
 
