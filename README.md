@@ -7,13 +7,13 @@
 [![Latest release](https://img.shields.io/github/v/release/unarr-hq/unarr?label=release&color=6f42c1)](https://github.com/unarr-hq/unarr/releases/latest)
 [![Sonarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fsonarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Sonarr&color=007d9e)](https://github.com/Sonarr/Sonarr/releases)
 [![Radarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fradarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Radarr&color=9a6c00)](https://github.com/Radarr/Radarr/releases)
-[![Prowlarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fprowlarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Prowlarr&color=c95500)](https://github.com/Prowlarr/Prowlarr/releases)
-[![Lidarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Flidarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Lidarr&color=00804a)](https://github.com/Lidarr/Lidarr/releases)<br>
+[![Lidarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Flidarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Lidarr&color=00804a)](https://github.com/Lidarr/Lidarr/releases)
+[![Prowlarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fprowlarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Prowlarr&color=c95500)](https://github.com/Prowlarr/Prowlarr/releases)<br>
 [![CI](https://github.com/unarr-hq/unarr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/unarr-hq/unarr/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-Unarr is one small binary that replaces Sonarr, Radarr, Prowlarr and
-Lidarr: the same APIs and the official web UIs, with your existing
+Unarr is one small binary that replaces Sonarr, Radarr, Lidarr and
+Prowlarr: the same APIs and the official web UIs, with your existing
 databases imported at first start, so the tools around them keep working
 unchanged. Each application it replaces runs inside it as a
 *personality*, with its own port, database, settings and API key. The
@@ -57,7 +57,7 @@ the standard image needs you to add yourself. It is larger: about 240 MB to
 download, instead of 26.
 
 Each personality listens on the port of the application it replaces, read
-from its `config.xml`: Sonarr 8989, Radarr 7878, Prowlarr 9696, Lidarr 8686
+from its `config.xml`: Sonarr 8989, Radarr 7878, Lidarr 8686, Prowlarr 9696
 by default. `/config` holds Unarr's own data, one folder per personality.
 The container runs as user 65532: when `/config` is a host folder, set
 `user:` to its owner.
@@ -77,12 +77,12 @@ services:
     image: ghcr.io/unarr-hq/unarr:latest
     user: "1000:1000"            # owner of ./unarr
     environment:
-      UNARR_PERSONALITIES: sonarr,radarr,prowlarr,lidarr
+      UNARR_PERSONALITIES: sonarr,radarr,lidarr,prowlarr
     ports:
       - "8989:8989"              # Sonarr
       - "7878:7878"              # Radarr
-      - "9696:9696"              # Prowlarr
       - "8686:8686"              # Lidarr
+      - "9696:9696"              # Prowlarr
     volumes:
       - ./unarr:/config
       - /data:/data              # your media and downloads
@@ -92,10 +92,10 @@ services:
 If you don't want one of them, remove it from `UNARR_PERSONALITIES`, and
 its port from `ports`.
 
-### Moving from Sonarr, Radarr, Prowlarr and Lidarr
+### Moving from Sonarr, Radarr, Lidarr and Prowlarr
 
 Unarr imports each original at its first start: the database
-(`sonarr.db`, `radarr.db`, `prowlarr.db`, `lidarr.db`) and `config.xml`, with the port,
+(`sonarr.db`, `radarr.db`, `lidarr.db`, `prowlarr.db`) and `config.xml`, with the port,
 URL base, API key, login and authentication settings. It copies the
 posters in `MediaCover`, and Prowlarr's `Definitions/` and
 `Definitions/Custom/`, into its own folder. It opens the original's
@@ -114,24 +114,24 @@ database read-only and changes none of its data.
        image: ghcr.io/unarr-hq/unarr:latest
        user: "1000:1000"
        environment:
-         UNARR_PERSONALITIES: sonarr,radarr,prowlarr,lidarr
-         UNARR_IMPORT_FROM: /import/sonarr,/import/radarr,/import/prowlarr,/import/lidarr
+         UNARR_PERSONALITIES: sonarr,radarr,lidarr,prowlarr
+         UNARR_IMPORT_FROM: /import/sonarr,/import/radarr,/import/lidarr,/import/prowlarr
        ports:
          - "8989:8989"
          - "7878:7878"
-         - "9696:9696"
          - "8686:8686"
+         - "9696:9696"
        volumes:
          - ./unarr:/config
          - ./sonarr:/import/sonarr:ro
          - ./radarr:/import/radarr:ro
-         - ./prowlarr:/import/prowlarr:ro
          - ./lidarr:/import/lidarr:ro
+         - ./prowlarr:/import/prowlarr:ro
          - ./fpcalc:/usr/local/bin/fpcalc:ro   # not needed with latest-full
          - /data:/data
        networks:
          media:
-           aliases: [sonarr, radarr, prowlarr, lidarr]
+           aliases: [sonarr, radarr, lidarr, prowlarr]
        restart: unless-stopped
    networks:
      media:
@@ -156,7 +156,7 @@ database read-only and changes none of its data.
 
 What keeps working unchanged: every client that has an original's API key
 and address, such as Prowlarr, Bazarr, Recyclarr, Unpackerr and Cleanuparr.
-The aliases keep the host names (`sonarr`, `radarr`, `prowlarr`, `lidarr`)
+The aliases keep the host names (`sonarr`, `radarr`, `lidarr`, `prowlarr`)
 your other containers already use, on the network they share.
 
 Clients that reach the originals by address rather than by name:
@@ -230,14 +230,14 @@ database or `config.xml`: they hold credentials.
 
 ## Support
 
-Unarr is free and built on the work of the Sonarr, Radarr, Prowlarr and
-Lidarr teams. If it is useful to you, please donate to them:
+Unarr is free and built on the work of the Sonarr, Radarr, Lidarr and
+Prowlarr teams. If it is useful to you, please donate to them:
 
 <p>
   <a href="https://sonarr.tv/donate"><img src="docs/support/donate-sonarr.png" alt="Donate to Sonarr" height="40"></a>
   <a href="https://radarr.video/donate"><img src="docs/support/donate-radarr.png" alt="Donate to Radarr" height="40"></a>
-  <a href="https://prowlarr.com/donate"><img src="docs/support/donate-prowlarr.png" alt="Donate to Prowlarr" height="40"></a>
   <a href="https://lidarr.audio/donate"><img src="docs/support/donate-lidarr.png" alt="Donate to Lidarr" height="40"></a>
+  <a href="https://prowlarr.com/donate"><img src="docs/support/donate-prowlarr.png" alt="Donate to Prowlarr" height="40"></a>
 </p>
 
 ## Development
@@ -250,8 +250,8 @@ formatting, clippy and the tests, as CI does. See
 ## License
 
 [GPL-3.0-or-later](LICENSE). Unarr reuses code from the GPL-licensed
-Sonarr, Radarr, Prowlarr and Lidarr projects where it makes sense.
+Sonarr, Radarr, Lidarr and Prowlarr projects where it makes sense.
 
-Unarr is not affiliated with Sonarr, Radarr, Prowlarr, Lidarr or the
+Unarr is not affiliated with Sonarr, Radarr, Lidarr, Prowlarr or the
 Servarr team. The embedded web UIs are their builds and carry their names
 and logos.
