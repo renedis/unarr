@@ -1,8 +1,6 @@
 //! Newznab `t=caps`: what an indexer says it supports.
 
-use roxmltree::Document;
-
-use crate::indexers::rss::check_error;
+use crate::indexers::rss::{check_error, read_xml};
 use crate::indexers::IndexerError;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,7 +117,7 @@ impl Capabilities {
 /// [`IndexerError`]; anything unexpected keeps the defaults, as the
 /// originals do ("using the defaults instead").
 pub fn parse_caps(xml: &str, request_url: &str) -> Result<Capabilities, IndexerError> {
-    let doc = Document::parse(xml).map_err(|e| IndexerError::Xml(e.to_string()))?;
+    let doc = read_xml(xml).map_err(|e| IndexerError::Xml(e.to_string()))?;
     check_error(&doc, request_url)?;
     let root = doc.root_element();
     if root.tag_name().name() != "caps" {

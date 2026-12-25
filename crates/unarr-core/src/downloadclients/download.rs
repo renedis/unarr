@@ -164,11 +164,7 @@ pub fn validate_nzb(filename: &str, data: &[u8]) -> Result<(), DownloadError> {
             "Invalid NZB: entity declarations are not allowed [{filename}]"
         )));
     }
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..Default::default()
-    };
-    let doc = roxmltree::Document::parse_with_options(&text, options)
+    let doc = crate::indexers::rss::read_xml(&text)
         .map_err(|e| DownloadError::InvalidNzb(format!("Invalid NZB: {e} [{filename}]")))?;
     let root = doc.root_element();
     let name = root.tag_name().name();

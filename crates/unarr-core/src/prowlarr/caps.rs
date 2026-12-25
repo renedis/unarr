@@ -4,7 +4,6 @@
 //! `t=caps` answer (`NewznabCapabilitiesProvider`), and written as the
 //! served `t=caps` answer.
 
-use roxmltree::Document;
 use serde_json::{json, Value};
 
 use super::categories::{self, CapabilitiesCategories, IndexerCategory};
@@ -237,7 +236,7 @@ impl Capabilities {
     /// An `<error>` is returned as its code and description; a document
     /// that is not `caps` as `Err` with no code.
     pub fn parse_xml(xml: &str) -> Result<Capabilities, (Option<i64>, String)> {
-        let doc = Document::parse(xml).map_err(|e| (None, e.to_string()))?;
+        let doc = crate::indexers::rss::read_xml(xml).map_err(|e| (None, e.to_string()))?;
         if let Some(error) = doc.descendants().find(|n| n.has_tag_name("error")) {
             let code = error.attribute("code").and_then(|c| c.trim().parse().ok());
             return Err((code, error.attribute("description").unwrap_or("").to_string()));
