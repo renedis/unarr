@@ -306,15 +306,12 @@ pub async fn refresh_movie_info(
     })
 }
 
-/// `MovieMetadata.PhysicalReleaseDate()`: the earlier of the physical and
-/// the digital release, else ninety days after the cinemas.
+/// `MovieMetadata.PhysicalReleaseDate()`: the physical release, else ninety
+/// days after the cinemas. `None` stands for the original's last day there
+/// is: a movie with neither date is still to come out.
 fn physical_release_date(m: &MovieMetadata) -> Option<DateTime<Utc>> {
-    match (m.physical_release, m.digital_release) {
-        (Some(p), Some(d)) => Some(p.min(d)),
-        (Some(p), None) => Some(p),
-        (None, Some(d)) => Some(d),
-        (None, None) => m.in_cinemas.map(|c| c + Duration::days(90)),
-    }
+    m.physical_release
+        .or_else(|| m.in_cinemas.map(|c| c + Duration::days(90)))
 }
 
 /// `CheckIfMovieShouldBeRefreshed.ShouldRefresh`.
@@ -330,7 +327,7 @@ pub fn should_refresh(m: &MovieMetadata, now: DateTime<Utc>) -> bool {
         return true;
     }
     m.status == MovieStatus::Released
-        && physical_release_date(m).is_some_and(|at| at >= now - Duration::days(30))
+        && physical_release_date(m).is_none_or(|at| at >= now - Duration::days(30))
 }
 
 /// `RefreshCollectionService.ShouldRefresh`.
@@ -391,11 +388,20 @@ mod tests {
         assert!(!should_refresh(&old, now));
         old.last_info_sync = Some(now - Duration::days(181));
         assert!(should_refresh(&old, now));
-        // Out within the month.
+        // Out within the month: the physical release tells, else ninety days
+        // after the cinemas, never the digital one.
         let mut recent = metadata(MovieStatus::Released, 13, now);
-        recent.digital_release = Some(now - Duration::days(10));
+        recent.digital_release = Some(now - Duration::days(400));
         recent.physical_release = Some(now + Duration::days(40));
         assert!(should_refresh(&recent, now));
+        recent.physical_release = None;
+        recent.in_cinemas = Some(now - Duration::days(100));
+        assert!(should_refresh(&recent, now));
+        recent.in_cinemas = Some(now - Duration::days(121));
+        recent.digital_release = Some(now - Duration::days(10));
+        assert!(!should_refresh(&recent, now));
+        // Without a date it is still to come out, whatever its status.
+        assert!(should_refresh(&metadata(MovieStatus::Released, 13, now), now));
         // Never synced.
         let mut never = metadata(MovieStatus::Released, 0, now);
         never.last_info_sync = None;

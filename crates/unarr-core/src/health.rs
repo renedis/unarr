@@ -525,8 +525,7 @@ fn runs_for(personality: crate::Personality, source: &str) -> bool {
         _ if source == "FpcalcCheck" => personality == crate::Personality::Lidarr,
         // The definitions are Prowlarr's alone.
         _ if matches!(source, "IndexerNoDefinitionCheck" | "OutdatedDefinitionCheck") => false,
-        // Import lists are Radarr's with a later milestone.
-        crate::Personality::Radarr => source != "ImportListRootFolderCheck",
+        crate::Personality::Radarr => true,
         // Collections, movies TMDB dropped and the movie folder format
         // are Radarr's alone.
         _ => !matches!(
@@ -2560,7 +2559,7 @@ mod tests {
         assert!(!runs_for(Lidarr, "NamingConfigCheck"));
     }
 
-    /// The four checks of a silent failure are both originals': every
+    /// These checks of a silent failure are both originals': every
     /// run, of either personality, has them; a run after a status change
     /// has the two of the statuses, one after a provider change neither.
     #[test]
@@ -2575,6 +2574,7 @@ mod tests {
         };
         for p in [Sonarr, Radarr] {
             for source in [
+                "ImportListRootFolderCheck",
                 "ImportListStatusCheck",
                 "NotificationStatusCheck",
                 "ApiKeyValidationCheck",

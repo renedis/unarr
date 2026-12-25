@@ -11,6 +11,18 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Radarr: *Clean Library* keeps the movies of a disabled import list. With
+  *Remove*, disabling a list took its movies out of the library, and their
+  files too when so set.
+- Radarr: the calendar link's *Release Types* filter works, and a release is
+  on its own day west of UTC, not on the day before.
+- Radarr: *System > Health* reports an import list whose root folder is gone.
+- Radarr: a released movie is refreshed until 30 days after its physical
+  release, or 120 days after the cinemas; the digital release does not count.
+- Radarr: the codec of an `xvid` file in lower case is `XviD`, not blank.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**
