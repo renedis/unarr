@@ -1214,6 +1214,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(
@@ -1276,6 +1277,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(
@@ -1325,6 +1327,7 @@ mod tests {
             remove_completed_downloads: true,
             remove_failed_downloads: true,
             tags: vec![],
+            categories: vec![],
             settings: super::super::ClientSettings::QBittorrent(settings.clone()),
         };
         let context = super::super::ClientContext::new(

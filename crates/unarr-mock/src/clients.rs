@@ -108,6 +108,8 @@ pub struct ClientState {
     pub nzbget: Vec<Item>,
     pub qbittorrent: Vec<Item>,
     pub qbittorrent_categories: BTreeMap<String, String>,
+    /// qBittorrent with DHT off, which takes no magnet without a tracker.
+    pub qbittorrent_without_dht: bool,
     pub transmission: Vec<Item>,
     /// What the notification targets received, oldest first.
     pub notifications: Vec<Value>,
@@ -142,6 +144,7 @@ impl Default for ClientState {
             nzbget: Vec::new(),
             qbittorrent: Vec::new(),
             qbittorrent_categories: BTreeMap::new(),
+            qbittorrent_without_dht: false,
             transmission: Vec::new(),
             notifications: Vec::new(),
             downloads: "/downloads".into(),
@@ -1300,7 +1303,7 @@ fn qbittorrent(
         "app/webapiVersion" => text("2.11.4", "webapiVersion"),
         "app/version" => text("v5.1.2", "version"),
         "app/preferences" => json_ok(
-            json!({"save_path": format!("{downloads}/"), "max_ratio_enabled": false, "max_ratio": -1, "max_seeding_time_enabled": false, "max_seeding_time": -1, "max_inactive_seeding_time_enabled": false, "max_inactive_seeding_time": -1, "max_ratio_act": 0, "queueing_enabled": true, "dht": true}),
+            json!({"save_path": format!("{downloads}/"), "max_ratio_enabled": false, "max_ratio": -1, "max_seeding_time_enabled": false, "max_seeding_time": -1, "max_inactive_seeding_time_enabled": false, "max_inactive_seeding_time": -1, "max_ratio_act": 0, "queueing_enabled": true, "dht": !state.qbittorrent_without_dht}),
             "preferences",
         ),
         "torrents/categories" => {

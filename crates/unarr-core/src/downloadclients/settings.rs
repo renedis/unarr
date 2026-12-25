@@ -46,6 +46,16 @@ impl ClientSettings {
         }
     }
 
+    /// The category a release is added with.
+    pub fn set_category(&mut self, category: String) {
+        match self {
+            ClientSettings::Sabnzbd(s) => s.category = category,
+            ClientSettings::Nzbget(s) => s.category = category,
+            ClientSettings::QBittorrent(s) => s.category = category,
+            ClientSettings::Transmission(s) => s.category = category,
+        }
+    }
+
     /// The JSON the store keeps, under the schema's field names.
     pub fn to_value(&self) -> Value {
         match self {

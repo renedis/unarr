@@ -17,6 +17,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 
 use super::caps::Capabilities;
+use super::categories::{self, IndexerCategory};
 use super::release::{self, FeedError, Protocol, Release};
 use super::search::{request_url, Criteria, NabSettings};
 
@@ -26,6 +27,7 @@ mod native;
 mod net;
 use super::cardigann::http as cardigann_http;
 use crate::db::Db;
+use crate::downloadclients::ClientCategory;
 use crate::indexers::status::{self as status_rules, Policy};
 use crate::model::{Provider, ProviderKind};
 use crate::store;
@@ -108,6 +110,15 @@ pub enum IndexerEngine {
 }
 
 impl NabIndexer {
+    /// `SupportsRedirect`: the others fetch the file themselves, whatever
+    /// their Redirect says.
+    fn supports_redirect(&self) -> bool {
+        matches!(
+            self.implementation.as_str(),
+            "Newznab" | "Torznab" | "FileList" | "HDBits" | "Nebulance" | "Orpheus" | "Redacted"
+        )
+    }
+
     /// A stored Newznab or Torznab indexer; `None` for the others.
     pub fn from_provider(p: &Provider) -> Option<NabIndexer> {
         let (protocol, engine) = match p.implementation.as_str() {
@@ -297,7 +308,16 @@ pub enum DownloadError {
     TooManyRequests(String, Option<Duration>),
     /// 500, with the message.
     Failed(String),
+    /// A file that is no torrent or NZB: a 500 that counts against the
+    /// indexer and leaves no history.
+    Invalid(String),
+    /// The request for the file could not be made (`CardigannException`): a
+    /// 500 that counts against nothing and leaves no history.
+    Unprepared(String),
 }
+
+/// What a file that is no torrent is refused with.
+const NOT_A_TORRENT: &str = "Invalid torrent file contents. Reason: Invalid torrent file specified";
 
 /// A grab to a download client failed.
 #[derive(Debug, Clone, PartialEq)]
@@ -307,7 +327,7 @@ pub enum GrabError {
     /// The client refused the release (409).
     Rejected(String),
     /// The release could not be fetched from the indexer (409).
-    Download(String),
+    Download(DownloadError),
     /// Anything else (500).
     Other(String),
 }
@@ -719,12 +739,19 @@ impl Service {
             IndexerEngine::Native => return self.fetch_native(indexer, criteria, now).await,
         }
         // The original fetches them inside `FetchReleases`' `try`: their
-        // failure is the indexer's.
+        // failure is the indexer's. A search of a type looks at them before
+        // that, where a failure does not count.
+        let typed = matches!(
+            criteria.search_type.as_str(),
+            "tvsearch" | "movie" | "music" | "book"
+        );
         let caps = match self.capabilities(indexer).await {
             Ok(c) => c,
             Err(e) => {
                 tracing::warn!("{}: {}", indexer.name, e.message());
-                self.record_failure(indexer.id, back_off(&e), now).await;
+                if !typed {
+                    self.record_failure(indexer.id, back_off(&e), now).await;
+                }
                 return Err(e);
             }
         };
@@ -1565,13 +1592,11 @@ impl Service {
             if status >= 400 || html {
                 return Err(DownloadError::Failed("Download failed".into()));
             }
-            if indexer.protocol == Protocol::Torrent
-                && !data.starts_with(b"magnet:")
-                && crate::torrent::info_hash(&data).is_none()
-            {
-                return Err(DownloadError::Failed(
-                    "Invalid torrent file contents. Reason: the file is not a torrent".into(),
-                ));
+            if indexer.protocol == Protocol::Usenet {
+                crate::downloadclients::download::validate_nzb("", &data)
+                    .map_err(|e| DownloadError::Invalid(e.message().trim_end_matches(" []").to_string()))?;
+            } else if !data.starts_with(b"magnet:") && crate::torrent::info_hash(&data).is_none() {
+                return Err(DownloadError::Invalid(NOT_A_TORRENT.into()));
             }
             return Ok((data, started.elapsed().as_millis() as i64));
         }
@@ -1604,23 +1629,12 @@ impl Service {
             download_client_type: None,
             download_id: None,
         };
-        if indexer.protocol == Protocol::Usenet || indexer.redirect {
+        if indexer.protocol == Protocol::Usenet || (indexer.redirect && indexer.supports_redirect()) {
             grab.redirect = true;
             self.record_grab(indexer.id, &grab, true, now).await;
             return Ok(Downloaded::Redirect(link.to_string()));
         }
-        let fetched = match &indexer.engine {
-            IndexerEngine::Nab => self.download_file(indexer, link).await,
-            IndexerEngine::Cardigann { .. } => self.download_cardigann(indexer, link, now).await,
-            IndexerEngine::Native => self.download_native(indexer, link, now).await,
-            IndexerEngine::Knaben => {
-                let mut request = cardigann_http::Request::new(cardigann_http::Method::Get, link);
-                request.allow_auto_redirect = false;
-                self.download_request(indexer, &mut request, StdDuration::from_secs(2), now)
-                    .await
-            }
-        };
-        match fetched {
+        match self.download(indexer, link, now).await {
             Ok((data, elapsed)) => {
                 self.record_success(indexer.id).await;
                 grab.elapsed_ms = elapsed;
@@ -1631,17 +1645,52 @@ impl Service {
                 Ok(Downloaded::File(data))
             }
             Err(e) => {
-                match &e {
-                    DownloadError::Unavailable(_) => {}
-                    DownloadError::TooManyRequests(_, retry) => {
-                        self.record_failure(indexer.id, retry.unwrap_or_else(Duration::zero), now)
-                            .await;
-                    }
-                    DownloadError::Failed(_) => self.record_failure(indexer.id, Duration::zero(), now).await,
-                }
-                self.record_grab(indexer.id, &grab, false, now).await;
+                self.record_failed_download(indexer.id, &grab, &e, now).await;
                 Err(e)
             }
+        }
+    }
+
+    /// `IIndexer.Download`: a file, or a magnet as its text, fetched the way
+    /// of the indexer's engine.
+    async fn download(
+        &self,
+        indexer: &NabIndexer,
+        link: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(Vec<u8>, i64), DownloadError> {
+        match &indexer.engine {
+            IndexerEngine::Nab => self.download_file(indexer, link).await,
+            IndexerEngine::Cardigann { .. } => self.download_cardigann(indexer, link, now).await,
+            IndexerEngine::Native => self.download_native(indexer, link, now).await,
+            IndexerEngine::Knaben => {
+                let mut request = cardigann_http::Request::new(cardigann_http::Method::Get, link);
+                request.allow_auto_redirect = false;
+                self.download_request(indexer, &mut request, StdDuration::from_secs(2), now)
+                    .await
+            }
+        }
+    }
+
+    /// What `DownloadService` leaves of a download that failed: a release
+    /// that is gone does not count against the indexer.
+    async fn record_failed_download(
+        &self,
+        indexer_id: i64,
+        grab: &Grab<'_>,
+        error: &DownloadError,
+        now: DateTime<Utc>,
+    ) {
+        let back_off = match error {
+            DownloadError::Unavailable(_) | DownloadError::Unprepared(_) => None,
+            DownloadError::TooManyRequests(_, wait) => Some(wait.unwrap_or_else(Duration::zero)),
+            DownloadError::Failed(_) | DownloadError::Invalid(_) => Some(Duration::zero()),
+        };
+        if let Some(back_off) = back_off {
+            self.record_failure(indexer_id, back_off, now).await;
+        }
+        if !matches!(error, DownloadError::Invalid(_) | DownloadError::Unprepared(_)) {
+            self.record_grab(indexer_id, grab, false, now).await;
         }
     }
 
@@ -1905,7 +1954,7 @@ impl Service {
         host: &str,
         now: DateTime<Utc>,
     ) -> Result<Option<String>, GrabError> {
-        use crate::downloadclients::{Client, GrabRequest};
+        use crate::downloadclients::{Client, ClientError, GrabRequest};
         let redirect = indexer.redirect;
         let info = crate::indexers::ReleaseInfo {
             guid: release.guid.clone().unwrap_or_default(),
@@ -1922,14 +1971,23 @@ impl Service {
             publish_date: release.publish_date.unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
             ..Default::default()
         };
+        let limits = &indexer.settings_json["torrentBaseSettings"];
+        let seed = (release.protocol == Protocol::Torrent).then(|| crate::decision::SeedConfiguration {
+            ratio: limits["seedRatio"].as_f64(),
+            seed_time_minutes: limits["seedTime"].as_i64(),
+        });
         let request = GrabRequest {
             release: &info,
             recent: true,
-            seed: None,
+            seed: seed.as_ref(),
             source: crate::decision::ReleaseSource::InteractiveSearch,
             noun: "release",
         };
-        let bound = Client::new(client, context);
+        let mut client = client.clone();
+        if let Some(category) = client_category(&client.categories, &release.categories) {
+            client.settings.set_category(category);
+        }
+        let bound = Client::new(&client, context);
         let title = release.title.clone().unwrap_or_default();
         let link = release.download_url.clone().unwrap_or_default();
         let outcome: Result<String, GrabError> = async {
@@ -1938,11 +1996,14 @@ impl Service {
                     if redirect {
                         // A client that cannot fetch a link gets the file.
                         match bound.add_nzb_link(&request, &link).await {
-                            Err(crate::downloadclients::ClientError::NotSupported(_)) => {}
+                            Err(ClientError::NotSupported(_)) => {}
                             other => return other.map_err(client_error),
                         }
                     }
-                    let (nzb, _) = self.download_file(indexer, &link).await.map_err(download_error)?;
+                    let (nzb, _) = self
+                        .download(indexer, &link, now)
+                        .await
+                        .map_err(GrabError::Download)?;
                     let filename = format!("{}.nzb", clean_file_name(&title));
                     bound
                         .add_nzb(&request, &filename, nzb)
@@ -1957,16 +2018,29 @@ impl Service {
                         .filter(|m| !m.trim().is_empty())
                         .or_else(|| link.starts_with("magnet:").then(|| link.clone()));
                     if let Some(magnet) = magnet {
-                        let hash = crate::torrent::magnet_info_hash(&magnet).unwrap_or_default();
-                        return bound
-                            .add_magnet(&request, &hash, &magnet)
-                            .await
-                            .map_err(client_error);
+                        let hash = magnet_hash(&title, &magnet)?;
+                        match bound.add_magnet(&request, &hash, &magnet).await {
+                            // The file instead, when there is one.
+                            Err(ClientError::NotSupported(m)) if link.is_empty() || link == magnet => {
+                                return Err(GrabError::Download(DownloadError::Failed(format!(
+                                    "Magnet not supported by download client. ({m})"
+                                ))));
+                            }
+                            Err(ClientError::NotSupported(m)) => {
+                                tracing::debug!(
+                                    "Magnet not supported by download client, trying torrent. ({m})"
+                                );
+                            }
+                            other => return other.map_err(client_error),
+                        }
                     }
-                    let (data, _) = self.download_file(indexer, &link).await.map_err(download_error)?;
+                    let (data, _) = self
+                        .download(indexer, &link, now)
+                        .await
+                        .map_err(GrabError::Download)?;
                     if data.starts_with(b"magnet:") {
                         let magnet = String::from_utf8_lossy(&data).into_owned();
-                        let hash = crate::torrent::magnet_info_hash(&magnet).unwrap_or_default();
+                        let hash = magnet_hash(&title, &magnet)?;
                         return bound
                             .add_magnet(&request, &hash, &magnet)
                             .await
@@ -2004,10 +2078,7 @@ impl Service {
                 self.record_success(indexer.id).await;
                 self.record_grab(indexer.id, &grab, true, now).await;
             }
-            Err(GrabError::Download(_)) => {
-                self.record_failure(indexer.id, Duration::zero(), now).await;
-                self.record_grab(indexer.id, &grab, false, now).await;
-            }
+            Err(GrabError::Download(e)) => self.record_failed_download(indexer.id, &grab, e, now).await,
             Err(GrabError::Rejected(_)) => self.record_grab(indexer.id, &grab, false, now).await,
             Err(_) => {}
         }
@@ -2022,12 +2093,29 @@ fn client_error(e: crate::downloadclients::ClientError) -> GrabError {
     }
 }
 
-fn download_error(e: DownloadError) -> GrabError {
-    match e {
-        DownloadError::Unavailable(m) | DownloadError::TooManyRequests(m, _) | DownloadError::Failed(m) => {
-            GrabError::Download(m)
-        }
-    }
+/// The hash of a release's magnet link; a link without one is a release that
+/// could not be fetched.
+fn magnet_hash(title: &str, magnet: &str) -> Result<String, GrabError> {
+    crate::torrent::magnet_info_hash(magnet).ok_or_else(|| {
+        GrabError::Download(DownloadError::Failed(format!(
+            "Failed to parse magnetlink for release '{title}': '{magnet}'"
+        )))
+    })
+}
+
+/// `DownloadClientBase.GetCategoryForRelease`: the first mapping that names
+/// one of the release's categories, else the first that names a parent of
+/// one; `None` leaves the client's own category.
+fn client_category(mapped: &[ClientCategory], of_release: &[IndexerCategory]) -> Option<String> {
+    let has = |id: i32| of_release.iter().any(|c| c.id == id);
+    let direct = mapped.iter().find(|m| m.categories.iter().any(|id| has(*id)));
+    direct.and_then(|m| m.client_category.clone()).or_else(|| {
+        let of_a_parent = |m: &&ClientCategory| {
+            let subs = m.categories.iter().flat_map(|id| categories::sub_categories(*id));
+            subs.into_iter().any(has)
+        };
+        mapped.iter().find(of_a_parent)?.client_category.clone()
+    })
 }
 
 /// `StringUtil.CleanFileName`: the characters a file name cannot hold.

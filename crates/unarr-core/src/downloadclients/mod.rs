@@ -59,6 +59,9 @@ pub struct App {
     /// the release instead of failing the client: Radarr 7 does, Sonarr's
     /// pin does not.
     pub qbittorrent_conflict_rejects: bool,
+    /// A torrent goes to Transmission with the category as its label.
+    /// Prowlarr sends none.
+    pub transmission_labels: bool,
     /// Transmission 4's labels stand for the category everywhere: no
     /// category subfolder, a label-less torrent matched by its folder, and
     /// a category with a directory refused by the client's test only, not
@@ -94,6 +97,7 @@ pub const SONARR: App = App {
     nzbget_category: "tv",
     torrent_category: "tv-sonarr",
     qbittorrent_conflict_rejects: false,
+    transmission_labels: true,
     transmission_full_labels: false,
     qbittorrent_root_path: false,
 };
@@ -112,6 +116,7 @@ pub const LIDARR: App = App {
     nzbget_category: "Music",
     torrent_category: "lidarr",
     qbittorrent_conflict_rejects: false,
+    transmission_labels: true,
     transmission_full_labels: true,
     qbittorrent_root_path: false,
 };
@@ -130,6 +135,7 @@ pub const PROWLARR: App = App {
     nzbget_category: "prowlarr",
     torrent_category: "prowlarr",
     qbittorrent_conflict_rejects: true,
+    transmission_labels: false,
     transmission_full_labels: false,
     qbittorrent_root_path: false,
 };
@@ -147,6 +153,7 @@ pub const RADARR: App = App {
     nzbget_category: "Movies",
     torrent_category: "radarr",
     qbittorrent_conflict_rejects: true,
+    transmission_labels: true,
     transmission_full_labels: true,
     qbittorrent_root_path: true,
 };
@@ -211,7 +218,17 @@ pub struct DownloadClientDefinition {
     pub remove_completed_downloads: bool,
     pub remove_failed_downloads: bool,
     pub tags: Vec<i64>,
+    /// Prowlarr's mapped categories; the other applications have none.
+    pub categories: Vec<ClientCategory>,
     pub settings: ClientSettings,
+}
+
+/// `DownloadClientCategory`: the client's category for releases of these.
+#[derive(Debug, Clone, PartialEq, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ClientCategory {
+    pub client_category: Option<String>,
+    pub categories: Vec<i32>,
 }
 
 impl DownloadClientDefinition {
@@ -229,6 +246,7 @@ impl DownloadClientDefinition {
             remove_completed_downloads: a["removeCompletedDownloads"].as_bool().unwrap_or(true),
             remove_failed_downloads: a["removeFailedDownloads"].as_bool().unwrap_or(true),
             tags: p.tags.clone(),
+            categories: serde_json::from_value(a["categories"].clone()).unwrap_or_default(),
             settings: ClientSettings::from_value(app, kind, &p.settings),
         })
     }
@@ -947,6 +965,7 @@ mod tests {
                 remove_completed_downloads: true,
                 remove_failed_downloads: true,
                 tags: vec![],
+                categories: vec![],
                 settings,
             };
             let e = Client::new(&definition, &context).items().await.unwrap_err();

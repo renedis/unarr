@@ -559,7 +559,9 @@ pub async fn download(
             error_xml(StatusCode::TOO_MANY_REQUESTS, 429, &m),
             retry.map_or(0, |r| r.num_seconds()),
         )),
-        Err(DownloadError::Failed(m)) => Ok(error_xml(StatusCode::INTERNAL_SERVER_ERROR, 500, &m)),
+        Err(DownloadError::Failed(m) | DownloadError::Invalid(m) | DownloadError::Unprepared(m)) => {
+            Ok(error_xml(StatusCode::INTERNAL_SERVER_ERROR, 500, &m))
+        }
     }
 }
 

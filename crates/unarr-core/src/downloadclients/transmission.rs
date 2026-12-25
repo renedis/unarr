@@ -297,7 +297,7 @@ impl<'a> Transmission<'a> {
         if let Some(dir) = download_dir.filter(|d| !d.trim().is_empty()) {
             args["download-dir"] = json!(dir);
         }
-        if !self.settings.category.trim().is_empty() {
+        if self.settings.app.transmission_labels && !self.settings.category.trim().is_empty() {
             args["labels"] = json!([self.settings.category]);
         }
         args

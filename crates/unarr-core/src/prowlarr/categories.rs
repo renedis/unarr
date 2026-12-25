@@ -148,6 +148,14 @@ pub fn by_id(id: i32) -> Option<IndexerCategory> {
         .map(|(id, n, _)| IndexerCategory::new(*id, n))
 }
 
+/// The ids below a standard parent.
+pub fn sub_categories(parent: i32) -> impl Iterator<Item = i32> {
+    STANDARD
+        .iter()
+        .filter(move |(_, _, p)| *p == Some(parent))
+        .map(|(id, _, _)| *id)
+}
+
 /// `NewznabStandardCategory.AllCats`, in its order.
 pub fn all() -> impl Iterator<Item = IndexerCategory> {
     STANDARD.iter().map(|(id, n, _)| IndexerCategory::new(*id, n))

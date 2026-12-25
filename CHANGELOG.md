@@ -11,6 +11,16 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Prowlarr sends a release of its own search to the download client as the
+  original does. The file is fetched the way of the indexer, so a site that
+  needs a login, or whose link is to a page, works. The client gets the
+  indexer's seed ratio and seed time, and the category mapped to the release.
+- In Prowlarr, a release that is gone, a page without its download link or
+  capabilities that a typed search cannot get no longer switch the indexer off
+  for a while, and a site that says how long to wait is left alone that long.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**
