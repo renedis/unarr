@@ -28,9 +28,8 @@ not before 7 January 2027.
    (the version, a dash, the date) and start a new empty `## Unreleased`
    above it. Check the entry: `make release-notes VERSION=0.1.0`.
 3. Set `version = "0.1.0"` in `Cargo.toml` and run `cargo check` so that
-   `Cargo.lock` follows. In `README.md`, change the previous version to the
-   new one everywhere: the example tag, and the four badges, which read the
-   originals' versions from that tag.
+   `Cargo.lock` follows. In `README.md`, change the version in the example
+   tag.
 4. Commit both (`Release 0.1.0`), then tag that commit and push the tag:
 
        git tag -a v0.1.0 -m "Unarr 0.1.0"
