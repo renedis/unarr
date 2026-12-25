@@ -334,10 +334,10 @@ fn transfer_into_library(
     file.relative_path = super::relative_path(&series.path, destination).to_string();
     transfer::transfer_file(Path::new(source), Path::new(destination), mode)?;
     change_file_date(&env.config, destination, series, episodes);
-    transfer::set_last_write_time(Path::new(&series.path), file.date_added);
+    transfer::set_folder_last_write_time(Path::new(&series.path), file.date_added);
     if series.season_folder {
         if let Some(season_folder) = super::parent_path(destination) {
-            transfer::set_last_write_time(Path::new(season_folder), file.date_added);
+            transfer::set_folder_last_write_time(Path::new(season_folder), file.date_added);
         }
     }
     transfer::set_permissions(&env.config, Path::new(destination));

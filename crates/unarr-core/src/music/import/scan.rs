@@ -31,7 +31,12 @@ pub fn parse_filter(name: &str) -> FilterFiles {
 
 /// A path as `path_equals` compares it, for sets and maps.
 fn path_key(path: &str) -> String {
-    path.trim_end_matches('/').to_ascii_lowercase()
+    let path = path.trim_end_matches('/');
+    if cfg!(windows) {
+        path.to_ascii_lowercase()
+    } else {
+        path.to_string()
+    }
 }
 
 /// `MediaFileService.GetFilesWithBasePath`.
