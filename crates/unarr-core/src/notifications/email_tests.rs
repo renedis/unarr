@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+use super::custom_script_tests::{quality, series};
 use super::email::Settings;
 use super::far_end::{connection, now};
 use super::{email, Identity, Notifier, TestOutcome};
@@ -96,6 +97,8 @@ async fn a_health_issue_is_mailed_to_every_recipient() {
         );
     }
     assert!(!lines.iter().any(|l| l.starts_with("Bcc:")), "{lines:?}");
+    // Some servers refuse a message without it.
+    assert!(lines.iter().any(|l| l.starts_with("Message-ID: <")), "{lines:?}");
 }
 
 #[tokio::test]
@@ -114,6 +117,40 @@ async fn the_test_names_the_server_when_it_cannot_be_reached() {
     assert!(failures[0]
         .error_message
         .starts_with("Unable to send test message: "));
+    // Lidarr's and Prowlarr's say no more than this.
+    let notifier = self::notifier("Lidarr", settings(port), &[]);
+    let TestOutcome::Failures(failures) = email::test(&notifier, &settings(port)).await else {
+        panic!("an error");
+    };
+    assert_eq!(failures[0].error_message, "Unable to send test email");
+}
+
+/// Sonarr's subjects have its name in front, but for the import of a whole
+/// release.
+#[tokio::test]
+async fn an_import_complete_has_a_bare_subject() {
+    let (port, lines) = mail_server().await;
+    let notifier = notifier("Sonarr", settings(port), &["onImportComplete"]);
+    let message = super::ImportCompleteMessage {
+        series: &series(),
+        episodes: &[],
+        files: &[],
+        client: None,
+        download_id: None,
+        release: None,
+        source_path: "/downloads/tv/Firefly.S01",
+        source_title: None,
+        destination_path: "/data/tv/Firefly/Season 1".into(),
+        release_group: None,
+        release_quality: quality(3, 1),
+        full_season: true,
+    };
+    notifier.on_import_complete(&message, now()).await;
+    let lines = lines.lock().recover().clone();
+    assert!(
+        lines.contains(&"Subject: Import Complete".to_string()),
+        "{lines:?}"
+    );
 }
 
 #[test]
@@ -132,7 +169,8 @@ fn the_settings_are_validated_as_the_originals_do() {
     );
     let mut bad = settings(25);
     bad["to"] = json!(["nobody"]);
-    assert_eq!(properties(bad), ["To"]);
+    bad["cc"] = json!(["a@example.com", "nobody"]);
+    assert_eq!(properties(bad), ["To[0]", "Cc[1]"]);
 }
 
 #[test]

@@ -1089,7 +1089,7 @@ impl MusicNotifier {
                 Some(Kind::MediaBrowser) => {
                     media_browser::on_music_event(&self.base, &def.settings, None, true).await
                 }
-                // Telegram is not told of a rename.
+                // Email and Telegram are not told of a rename.
                 Some(Kind::Email | Kind::Telegram) | None => Ok(()),
             };
             self.base

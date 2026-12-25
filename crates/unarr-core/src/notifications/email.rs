@@ -85,9 +85,10 @@ impl Settings {
         }
         let lists = [("To", &self.to), ("Cc", &self.cc), ("Bcc", &self.bcc)];
         for (property, addresses) in lists {
-            for address in addresses.iter().filter(|a| !is_address(a)) {
+            // `RuleForEach` names the element.
+            for (i, address) in addresses.iter().enumerate().filter(|(_, a)| !is_address(a)) {
                 f.push(ValidationFailure::setting(
-                    property,
+                    &format!("{property}[{i}]"),
                     &format!("'{property}' is not a valid email address."),
                     json!(address),
                 ));
@@ -120,6 +121,8 @@ fn message(settings: &Settings, subject: &str, body: &str) -> Result<Message, St
     let mut email = Message::builder()
         .from(mailbox("From", &settings.from)?)
         .subject(subject)
+        // As `MimeMessage` does: some servers refuse a message without one.
+        .message_id(None)
         .header(ContentType::TEXT_PLAIN);
     for address in &settings.to {
         email = email.to(mailbox("To", address)?);
@@ -166,9 +169,16 @@ fn transport(settings: &Settings, lenient: bool) -> Result<AsyncSmtpTransport<To
     Ok(builder.build())
 }
 
-async fn deliver(notifier: &Notifier, settings: &Settings, title: &str, body: &str) -> Result<(), String> {
-    let subject = format!("{} - {title}", notifier.identity().app_name);
-    let email = message(settings, &subject, body)?;
+/// A message with this very subject. Sonarr's import of a whole release is
+/// the one event that leaves the application's name out.
+pub(crate) async fn send_as(
+    notifier: &Notifier,
+    settings: &Value,
+    subject: &str,
+    body: &str,
+) -> Result<(), String> {
+    let settings = &Settings::from_value(settings);
+    let email = message(settings, subject, body)?;
     let lenient = notifier.certificate_let_through(settings.server.trim()).await;
     transport(settings, lenient)?
         .send(email)
@@ -195,7 +205,8 @@ pub(crate) async fn send(
     title: &str,
     body: &str,
 ) -> Result<(), String> {
-    deliver(notifier, &Settings::from_value(settings), title, body).await
+    let subject = format!("{} - {title}", notifier.identity().app_name);
+    send_as(notifier, settings, &subject, body).await
 }
 
 pub(crate) async fn test(notifier: &Notifier, settings: &Value) -> TestOutcome {
@@ -204,10 +215,12 @@ pub(crate) async fn test(notifier: &Notifier, settings: &Value) -> TestOutcome {
         Ok(()) => TestOutcome::Failures(Vec::new()),
         Err(reason) => {
             tracing::error!(error = %reason, "unable to send test email");
-            TestOutcome::Failures(vec![ValidationFailure::error(
-                "Server",
-                &format!("Unable to send test message: {reason}"),
-            )])
+            // Lidarr and Prowlarr leave the reason to the log.
+            let text = match notifier.identity().app_name.as_str() {
+                "Sonarr" | "Radarr" => format!("Unable to send test message: {reason}"),
+                _ => "Unable to send test email".to_string(),
+            };
+            TestOutcome::Failures(vec![ValidationFailure::error("Server", &text)])
         }
     }
 }

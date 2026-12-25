@@ -73,8 +73,8 @@ skipped without a health message. Import lists behave as described below.
   Pneumatic, RQBit, rTorrent, the two Blackholes, the two Download
   Stations, Freebox, uTorrent, Vuze.
 - **Connections**: Discord, Webhook, Plex Media Server, Telegram,
-  Emby/Jellyfin and, since #205, Custom Script are driven. Not driven (20):
-  Apprise, Email, Gotify, Join, Mailgun, Notifiarr, Ntfy, Prowl, Pushbullet,
+  Email, Emby/Jellyfin and, since #205, Custom Script are driven. Not driven (19):
+  Apprise, Gotify, Join, Mailgun, Notifiarr, Ntfy, Prowl, Pushbullet,
   Pushcut, Pushover, Pushsafer, SendGrid, Signal, Simplepush, Slack, Synology
   Indexer, Trakt, Twitter, Kodi. Radarr 7's Ntfy headers are a surface
   only.

@@ -568,7 +568,11 @@ impl Notifier {
         let outbound = self.db.call(|conn| crate::outbound::Outbound::load(conn)).await;
         let handle = crate::outbound::Handle::default();
         handle.set(outbound.unwrap_or_default());
-        handle.lets_through(host)
+        let host = host.to_string();
+        // It may look the name up, which blocks.
+        tokio::task::spawn_blocking(move || handle.lets_through(&host))
+            .await
+            .unwrap_or(false)
     }
 
     pub fn identity(&self) -> Identity {
@@ -1155,9 +1159,8 @@ impl Notifier {
             let result = match def.kind() {
                 Some(Kind::Discord) => discord::on_import_complete(&self.http, &def, message, &ctx).await,
                 Some(Kind::Webhook) => webhook::on_import_complete(&self.http, &def, message, &ctx).await,
-                // Telegram calls it a download, as the original does.
                 Some(Kind::Email) => {
-                    email::send(
+                    email::send_as(
                         self,
                         &def.settings,
                         "Import Complete",
@@ -1165,6 +1168,7 @@ impl Notifier {
                     )
                     .await
                 }
+                // Telegram calls it a download, as the original does.
                 Some(Kind::Telegram) => {
                     telegram::send_series(
                         self,
@@ -1294,7 +1298,7 @@ impl Notifier {
                     self.plex_update_if_enabled(&def, series).await;
                     Ok(())
                 }
-                // Telegram is not told of a rename.
+                // Email and Telegram are not told of a rename.
                 Some(Kind::Email | Kind::Telegram) | None => Ok(()),
             };
             self.deliver(&def, "OnRename", now, result).await;

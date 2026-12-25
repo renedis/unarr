@@ -1194,8 +1194,8 @@ been 20 MB since 20 November 2026 (section 21.11).
   (`episodefile`, `episode`, `series` with its statistics), to the
   notifications and to the event-driven health checks. There is no event
   bus to subscribe to; the order is the call order.
-- **Five notification implementations, the others round-trip.** Discord,
-  the generic webhook and the Plex Media Server, then Telegram and
+- **Six notification implementations, the others round-trip.** Discord,
+  the generic webhook and the Plex Media Server, then email, Telegram and
   Emby/Jellyfin (below), send with the originals'
   payloads (embed fields, colours and titles; the webhook's event types,
   `PUT` or `POST`, basic credentials and headers; Plex's identifying query
@@ -1217,6 +1217,11 @@ been 20 MB since 20 November 2026 (section 21.11).
   no block within five minutes of the first failure) in the shared
   `provider_status` table; a test whose target never answers escapes as a
   500, as the originals' does.
+- **Email** (`notifications/email.rs`, on `lettre`) serves the four
+  applications: plain text over SMTP, TLS from the first byte on port 465
+  and `STARTTLS` on the others, as *Use Encryption* asks. *Certificate
+  Validation* is asked before the connection and not when a certificate
+  fails, with the same outcome.
 - **Telegram and Emby/Jellyfin** (`notifications/telegram.rs`,
   `notifications/media_browser.rs`) serve the four applications, Prowlarr
   without the second, which it does not have. Telegram's text is encoded as
@@ -2373,9 +2378,9 @@ been 20 MB since 20 November 2026 (section 21.11).
   ffprobe mounted under `/usr/local/bin`) shows as a disk in both.
   Filtering mounts that are files would be a departure from the original;
   it is left as is.
-- Notifications beyond Discord, the webhook, Plex, Telegram,
-  Emby/Jellyfin and the custom scripts keep their settings and send nothing. Plex's sign-in through plex.tv and its server list
-  are offered as the originals offer them (issue #16, 21 November 2026).
+- Notifications beyond Discord, the webhook, Plex, email, Telegram,
+  Emby/Jellyfin and the custom scripts keep their settings and send
+  nothing. Plex's sign-in through plex.tv and its server list are offered as the originals offer them (issue #16, 21 November 2026).
   Health notifications arm fifteen minutes after
   the runtime's own clock started, so a long replay with a pinned clock
   never sends them.

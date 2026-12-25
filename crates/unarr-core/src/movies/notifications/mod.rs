@@ -952,7 +952,7 @@ impl MovieNotifier {
                     self.plex_update_if_enabled(&def, movie).await;
                     Ok(())
                 }
-                // Telegram is not told of a rename.
+                // Email and Telegram are not told of a rename.
                 Some(Kind::Email | Kind::Telegram) | None => Ok(()),
             };
             self.deliver(&def, "OnRename", now, result).await;
@@ -1036,7 +1036,6 @@ impl MovieNotifier {
                     webhook_built |= movie.is_some();
                     webhook::on_manual_interaction_required(self.base.http(), &def, &message, &ctx).await
                 }
-                // Without links, unlike Sonarr's.
                 Some(Kind::Email) => {
                     email::send(
                         &self.base,
@@ -1046,6 +1045,7 @@ impl MovieNotifier {
                     )
                     .await
                 }
+                // Without links, unlike Sonarr's.
                 Some(Kind::Telegram) => {
                     telegram::send(&self.base, &def.settings, "Manual Interaction", &text).await
                 }
