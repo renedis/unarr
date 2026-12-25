@@ -14,7 +14,7 @@ use serde_json::Value;
 use super::gazelle::status_name;
 use super::util::{self, ACCEPT_RSS};
 use super::{map_all, params, std_cat, Chain, ParseError, Side, Site, Spec};
-use crate::indexers::rss::{clean_xml, parse_date, parse_url};
+use crate::indexers::rss::{clean_xml, parse_date, parse_url, read_xml};
 use crate::prowlarr::caps::Capabilities;
 use crate::prowlarr::cardigann::http::{cookie_header_to_pairs, Response};
 use crate::prowlarr::release::{Protocol, Release, Torrent};
@@ -447,11 +447,7 @@ fn uuid() -> String {
 }
 
 fn load(text: &str) -> Result<Document<'_>, ParseError> {
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..roxmltree::ParsingOptions::default()
-    };
-    Document::parse_with_options(text, options).map_err(|e| ParseError::Other(e.to_string()))
+    read_xml(text).map_err(|e| ParseError::Other(e.to_string()))
 }
 
 /// `GetItems`: the channel's items.

@@ -100,6 +100,14 @@ an original (issue #9) is an entry of its own. How a version is cut:
   torrents at their share limit, and a SABnzbd category without job folders:
   it imports nothing, so they do not matter. *Test* checks the mapped
   categories, and makes them in qBittorrent.
+- Sonarr, Radarr, Lidarr and Prowlarr read the date of a release in every
+  way the originals do: without a time zone, with the month first, with
+  AM or PM, and so on. Such a release was left out. A time zone in letters,
+  such as `EST`, counts as UTC, as in the originals. A feed that names a
+  `DOCTYPE` is read too.
+  *Differs* from Sonarr 4, whose .NET is older: a year of two digits from 30
+  to 49 is 20xx, and a comma may stand before the fraction of a second, as
+  in Radarr.
 
 ## 0.3.0 — 2026-12-24
 

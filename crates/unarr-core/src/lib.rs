@@ -26,6 +26,7 @@ pub mod model;
 pub mod movies;
 pub mod music;
 pub mod naming;
+mod net_date;
 pub mod notifications;
 pub mod outbound;
 pub mod panics;

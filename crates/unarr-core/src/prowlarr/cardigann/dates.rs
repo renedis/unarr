@@ -8,6 +8,7 @@
 //! is taken from it: a fixed offset, so no daylight saving changes.
 
 use super::parseutil;
+use crate::net_date;
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 use fancy_regex::Regex;
 use std::fmt;
@@ -560,129 +561,18 @@ fn unspecified(ticks: i64, now: DateTime<FixedOffset>) -> Result<NetDateTime, Da
         .ok_or_else(|| DateError::new(OUT_OF_RANGE_EXCEPTION, DATE_ARITHMETIC))
 }
 
-static TIME_OF_DAY: LazyLock<Regex> = LazyLock::new(|| {
-    re(
-        r"(?i)^\s*(\d{1,2})\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2})(?:\.(\d{1,7}))?)?\s*(am|pm)?\s*,?\s*(gmt|z|[+-]\d{1,2}(?::?\d{2})?)?\s*$",
-    )
-});
-static HOUR_ONLY: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*(\d{1,2})\s*(am|pm)\s*$"));
-static DAY_MONTH: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(\d{1,2})\s+(\p{L}+)\s*,?\s*$"));
-static MONTH_DAY: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(\p{L}+)\s+(\d{1,2})\s*,?\s*$"));
-static DATE_ONLY: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^\s*(\d{1,4})([./-])(\d{1,2})(?:\2(\d{1,4}))?\.?\s*$"));
-
 /// `DateTimeUtil.ParseTimeSpan`: `DateTime.Parse(time).TimeOfDay`, zero
-/// for blank text. Only times of day are read ("10:30", "5:23 PM",
-/// "10:30:15.5", "5pm", "22:05 GMT", "10:30 +02:00") and dates alone
-/// ("10.30", "5/1/2023", "2023-01-05", "5 Jan", "Jan 5": midnight); the
-/// lenient .NET parser takes more ("am 10:30", a date and a time), which
-/// fails here.
+/// for blank text. An offset makes the result local time.
 fn parse_time_span(time: &str, now: DateTime<FixedOffset>) -> Result<i64, DateError> {
     if time.trim().is_empty() {
         return Ok(0);
     }
-    let not_a_date = || DateError::format(format!("String '{time}' was not recognized as a valid DateTime."));
-    if let Some(c) = first(&DATE_ONLY, time) {
-        // Month first, or the year first when it has four digits.
-        let n1 = parse_int(&c[1])?;
-        let n2 = parse_int(&c[3])?;
-        let (year, month, day) = match c.get(4) {
-            None if c[1].len() <= 2 => (ymd(NetDateTime::now(now).ticks).0, n1, n2),
-            None => return Err(not_a_date()),
-            Some(y) if c[1].len() == 4 => (n1, n2, parse_int(y.as_str())?),
-            Some(y) if c[1].len() <= 2 => {
-                let y = parse_int(y.as_str())?;
-                (
-                    if y < 100 {
-                        y + if y > 49 { 1900 } else { 2000 }
-                    } else {
-                        y
-                    },
-                    n1,
-                    n2,
-                )
-            }
-            Some(_) => return Err(not_a_date()),
-        };
-        return ticks_of(year, month, day, 0, 0, 0)
-            .map(|_| 0)
-            .ok_or_else(not_a_date);
-    }
-    // "5 Jan" is read as a year and a month, "Jan 5" as a month and a day.
-    let month_of = |name: &str| {
-        let lower = parseutil::net_lower(name);
-        (0..12).find(|&i| {
-            lower == parseutil::net_lower(MONTH_NAMES[i])
-                || lower == parseutil::net_lower(ABBREVIATED_MONTH_NAMES[i])
-        })
-    };
-    if let Some(c) = first(&DAY_MONTH, time) {
-        return month_of(&c[2]).map(|_| 0).ok_or_else(not_a_date);
-    }
-    if let Some(c) = first(&MONTH_DAY, time) {
-        let year = ymd(NetDateTime::now(now).ticks).0;
-        let month = month_of(&c[1]).ok_or_else(not_a_date)? as i32 + 1;
-        return ticks_of(year, month, parse_int(&c[2])?, 0, 0, 0)
-            .map(|_| 0)
-            .ok_or_else(not_a_date);
-    }
-    let (hour, minute, second, fraction, mark, zone) = if let Some(c) = first(&TIME_OF_DAY, time) {
-        let second = c.get(3).map_or(Ok(0), |m| parse_int(m.as_str()))?;
-        let fraction = c.get(4).map_or(0, |m| {
-            let digits = m.as_str();
-            digits.parse::<i64>().unwrap_or(0) * 10_i64.pow(7 - digits.len() as u32)
-        });
-        let zone = c.get(6).map(|m| m.as_str().to_string());
-        (
-            parse_int(&c[1])?,
-            parse_int(&c[2])?,
-            second,
-            fraction,
-            c.get(5).map(|m| m.as_str().to_string()),
-            zone,
-        )
-    } else if let Some(c) = first(&HOUR_ONLY, time) {
-        (parse_int(&c[1])?, 0, 0, 0, Some(c[2].to_string()), None)
-    } else {
-        return Err(not_a_date());
-    };
-    let mut hour = hour;
-    match mark.as_deref().map(parseutil::net_lower).as_deref() {
-        Some("pm") if hour < 12 => hour += 12,
-        Some("am") if hour == 12 => hour = 0,
-        Some("am") if hour > 12 => return Err(not_a_date()),
-        _ => {}
-    }
-    if hour > 23 || minute > 59 || second > 59 {
-        return Err(DateError::format(format!(
-            "The DateTime represented by the string '{time}' is not supported in calendar \
-             'System.Globalization.GregorianCalendar'."
-        )));
-    }
-    let mut ticks = i64::from(hour) * TICKS_PER_HOUR
-        + i64::from(minute) * TICKS_PER_MINUTE
-        + i64::from(second) * TICKS_PER_SECOND;
-    ticks += fraction;
-    if let Some(zone) = zone {
-        // A zone makes the result local time.
-        let offset = match parseutil::net_lower(&zone).as_str() {
-            "gmt" | "z" => 0,
-            z => {
-                let sign = if z.starts_with('-') { -1 } else { 1 };
-                let digits: String = z[1..].chars().filter(|c| c.is_ascii_digit()).collect();
-                let (h, m) = if digits.len() > 2 {
-                    digits.split_at(digits.len() - 2)
-                } else {
-                    (&digits[..], "0")
-                };
-                sign * (i64::from(parse_int(h)?) * TICKS_PER_HOUR
-                    + i64::from(parse_int(m)?) * TICKS_PER_MINUTE)
-            }
-        };
-        let local = i64::from(now.offset().local_minus_utc()) * TICKS_PER_SECOND;
-        ticks = (ticks - offset + local).rem_euclid(TICKS_PER_DAY);
-    }
-    Ok(ticks)
+    let (value, offset) = net_date::parse(time, now.naive_local()).ok_or_else(|| {
+        DateError::format(format!("String '{time}' was not recognized as a valid DateTime."))
+    })?;
+    let to_local = offset.map_or(0, |o| now.offset().local_minus_utc() - o);
+    let ticks = naive_to_ticks(value).unwrap_or(0) + i64::from(to_local) * TICKS_PER_SECOND;
+    Ok(ticks.rem_euclid(TICKS_PER_DAY))
 }
 
 /// `DateTimeUtil.ParseDateTimeGoLang`, the Cardigann `dateparse` and

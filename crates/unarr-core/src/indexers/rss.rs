@@ -6,6 +6,7 @@ use roxmltree::{Document, Node};
 
 use crate::indexers::{IndexerError, IndexerKind};
 use crate::model::Protocol;
+use crate::net_date;
 use crate::Personality;
 
 pub const NEWZNAB_NS: &str = "http://www.newznab.com/DTD/2010/feeds/attributes/";
@@ -220,35 +221,24 @@ fn preferred_enclosure<'a>(item: Node<'a, 'a>, preferred: &[&str]) -> Option<Enc
     None
 }
 
-/// `XElementExtensions.ParseDate`: RFC 2822 as feeds write it, else ISO
-/// 8601, else the date with its time zone name stripped. Years outside
-/// 1..=9999 are refused, as .NET's `DateTime` has none: a date arithmetic
-/// further on could not take them.
-pub fn parse_date(text: &str) -> Option<DateTime<Utc>> {
-    use chrono::Datelike;
-    parse_date_raw(text).filter(|d| (1..=9999).contains(&d.year()))
+/// An XML document as the originals read one: a `DOCTYPE` is no error.
+pub(crate) fn read_xml(text: &str) -> Result<Document<'_>, roxmltree::Error> {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    Document::parse_with_options(text, options)
 }
 
-fn parse_date_raw(text: &str) -> Option<DateTime<Utc>> {
-    let text = text.trim();
-    if let Ok(d) = DateTime::parse_from_rfc2822(text) {
-        return Some(d.with_timezone(&Utc));
-    }
-    if let Ok(d) = DateTime::parse_from_rfc3339(text) {
-        return Some(d.with_timezone(&Utc));
-    }
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    // "Fri, 10 Jan 2025 03:12:00 GMT" style with a zone name.
-    let stripped = text.rsplit_once(' ').map(|(d, _)| d).unwrap_or(text);
-    if let Ok(d) = chrono::NaiveDateTime::parse_from_str(stripped, "%a, %d %b %Y %H:%M:%S") {
-        return Some(d.and_utc());
-    }
-    None
+/// `XElementExtensions.ParseDate`: what .NET reads as a date, else that
+/// without the letters of a time zone at its end. A zone it does not know
+/// ("EST") counts as UTC, as in the originals.
+pub fn parse_date(text: &str) -> Option<DateTime<Utc>> {
+    net_date::parse_utc(text).or_else(|| {
+        let (rest, zone) = text.trim_end_matches('\n').rsplit_once(char::is_whitespace)?;
+        let zoned = (2..=4).contains(&zone.len()) && zone.bytes().all(|b| b.is_ascii_uppercase());
+        zoned.then(|| net_date::parse_utc(rest)).flatten()
+    })
 }
 
 /// `RssParser.ParseUrl`: resolve against the request URL, as `HttpUri +` does.
@@ -316,7 +306,7 @@ pub fn parse_feed(
     personality: Personality,
 ) -> Result<Vec<ReleaseInfo>, IndexerError> {
     let cleaned = clean_xml(xml);
-    let doc = Document::parse(&cleaned).map_err(|e| IndexerError::Xml(e.to_string()))?;
+    let doc = read_xml(&cleaned).map_err(|e| IndexerError::Xml(e.to_string()))?;
     check_error(&doc, request_url)?;
     let root = doc.root_element();
     let Some(channel) = root.children().find(|n| n.has_tag_name("channel")) else {
@@ -1133,6 +1123,24 @@ mod tests {
             );
             assert_eq!(radarr(attributes, IndexerKind::Newznab), names, "{attributes}");
         }
+    }
+
+    /// Old feeds and capabilities name a DTD, which nobody fetches.
+    #[test]
+    fn a_doctype_is_no_error() {
+        let feed = r#"<?xml version="1.0"?>
+<!DOCTYPE rss PUBLIC "-//Netscape Communications//DTD RSS 0.91//EN" "http://my.netscape.com/publish/formats/rss-0.91.dtd">
+<rss version="0.91"><channel><title>x</title></channel></rss>"#;
+        let read = parse_feed(
+            feed,
+            IndexerKind::Newznab,
+            "http://a.example/api",
+            Personality::Sonarr,
+        );
+        assert!(read.is_ok_and(|releases| releases.is_empty()));
+        let caps = r#"<!DOCTYPE caps SYSTEM "caps.dtd"><caps><limits max="60" default="25"/></caps>"#;
+        let read = crate::indexers::caps::parse_caps(caps, "http://a.example/api").expect("the capabilities");
+        assert_eq!(read.max_page_size, 60);
     }
 
     #[test]

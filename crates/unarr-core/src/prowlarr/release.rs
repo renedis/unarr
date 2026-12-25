@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use super::caps::Capabilities;
 use super::categories::IndexerCategory;
 use super::xml::Element;
-use crate::indexers::rss::{clean_xml, parse_date, parse_url};
+use crate::indexers::rss::{clean_xml, parse_date, parse_url, read_xml};
 
 const NEWZNAB_NS: &str = "http://www.newznab.com/DTD/2010/feeds/attributes/";
 const TORZNAB_NS: &str = "http://torznab.com/schemas/2015/feed";
@@ -295,7 +295,7 @@ impl FeedError {
 /// `TorznabRssParser.PreProcess`).
 pub fn check_error(xml: &str, protocol: Protocol, request_url: &str) -> Result<(), FeedError> {
     let cleaned = clean_xml(xml);
-    let Ok(doc) = Document::parse(&cleaned) else {
+    let Ok(doc) = read_xml(&cleaned) else {
         return Ok(());
     };
     check_error_doc(&doc, protocol, request_url)
@@ -415,7 +415,7 @@ pub fn parse_feed(
     caps: &Capabilities,
 ) -> Result<Vec<Release>, FeedError> {
     let cleaned = clean_xml(xml);
-    let doc = Document::parse(&cleaned).map_err(|e| FeedError::Xml(e.to_string()))?;
+    let doc = read_xml(&cleaned).map_err(|e| FeedError::Xml(e.to_string()))?;
     check_error_doc(&doc, protocol, request_url)?;
     let Some(channel) = doc.root_element().children().find(|n| n.has_tag_name("channel")) else {
         return Ok(Vec::new());
