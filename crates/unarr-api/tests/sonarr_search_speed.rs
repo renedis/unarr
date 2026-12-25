@@ -205,6 +205,8 @@ async fn library(root: &Path, address: SocketAddr) -> Db {
             unarr_core::store::providers::delete_provider(conn, ProviderKind::Indexer, p.id)?;
             unarr_core::store::providers::insert_provider(conn, &moved)?;
         }
+        // The decisions are the same whatever room this machine's disk has.
+        unarr_core::store::config::set_config(conn, "skipFreeSpaceCheckWhenImporting", "True")?;
         // A long blocklist for the series searched, none of it these
         // releases: every release the blocklist is checked for reads it.
         for n in 0..BLOCKLISTED {
