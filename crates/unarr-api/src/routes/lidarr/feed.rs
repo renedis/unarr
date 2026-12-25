@@ -7,7 +7,7 @@ use axum::http::{header, Uri};
 use axum::response::{IntoResponse, Response};
 use chrono::{Duration, Local};
 
-use super::library::{calendar_albums, tag_filter};
+use super::library::calendar_albums;
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
 use crate::routes::feed::{escape, line, local_midnight, stamp, PRODUCT_ID};
@@ -29,14 +29,10 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
         ));
     };
     let unmonitored = p.bool("unmonitored", false);
-    let tags = p.get("tags").unwrap_or("").to_string();
+    let tags = crate::routes::catalog::tags_asked(&state, &p).await?;
     let rows = state
         .db()
         .call(move |conn| {
-            let tags = match tag_filter(conn, &tags) {
-                Ok(t) => t,
-                Err(e) => return Ok(Err(e)),
-            };
             let albums = calendar_albums(
                 conn,
                 &unarr_core::time::sql_bound(start),
@@ -49,9 +45,9 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
                 let artist = unarr_core::music::store::get_artist(conn, b.artist_id)?;
                 out.push((b, artist.map(|a| a.metadata.name).unwrap_or_default()));
             }
-            Ok(Ok(out))
+            Ok(out)
         })
-        .await??;
+        .await?;
     let mut out = String::new();
     line(&mut out, "BEGIN:VCALENDAR");
     line(&mut out, &format!("NAME:{CALENDAR_NAME}"));

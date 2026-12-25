@@ -232,7 +232,9 @@ impl MediaManagementConfig {
                 .unwrap_or(default))
         };
         let string = |key: &str, default: &str| -> anyhow::Result<String> {
-            Ok(text(key)?.unwrap_or_else(|| default.to_string()))
+            Ok(text(key)?
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| default.to_string()))
         };
         let int = |key: &str, default: i64| -> anyhow::Result<i64> {
             Ok(text(key)?.and_then(|v| v.trim().parse().ok()).unwrap_or(default))

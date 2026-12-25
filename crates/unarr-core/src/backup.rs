@@ -151,7 +151,7 @@ pub fn list(ctx: &BackupContext, root: &Path) -> Vec<BackupFile> {
 
 /// `BackupService.Backup`: snapshot the database, zip it with `config.xml`
 /// and the `INFO` note, then drop the backups of this type older than the
-/// retention.
+/// retention, unless it is one made by hand.
 pub async fn create(
     db: &Db,
     ctx: &BackupContext,
@@ -203,8 +203,11 @@ pub async fn create(
     let _ = std::fs::remove_dir_all(&temp);
     written.with_context(|| format!("writing {}", target.display()))?;
 
-    // `CleanupOldBackups`.
-    if let Some(cutoff) = now.checked_sub_signed(chrono::Duration::days(retention_days)) {
+    // `CleanupOldBackups`, which leaves the ones made by hand.
+    let cutoff = now
+        .checked_sub_signed(chrono::Duration::days(retention_days))
+        .filter(|_| kind != BackupType::Manual);
+    if let Some(cutoff) = cutoff {
         for old in list(ctx, folder.parent().unwrap_or(&folder)) {
             if old.kind == kind && old.time < cutoff && old.path != target {
                 match std::fs::remove_file(&old.path) {
@@ -371,6 +374,25 @@ mod tests {
             p,
             "sonarr_backup_v4.0.20.3014_2026.11.09_22.54.12.zip.partial"
         ));
+    }
+
+    /// The retention is for the backups the schedule makes.
+    #[tokio::test]
+    async fn a_backup_made_by_hand_is_never_cleaned_up() {
+        let dir = temp("by-hand");
+        let db = Db::open_in_memory().unwrap();
+        let ctx = ctx(&dir);
+        let now = Utc::now();
+        for (kind, kept) in [(BackupType::Manual, true), (BackupType::Scheduled, false)] {
+            let folder = dir.join("Backups").join(kind.as_str());
+            std::fs::create_dir_all(&folder).unwrap();
+            let old = folder.join("sonarr_backup_v4.0.20.3014_2020.01.01_00.00.00.zip");
+            std::fs::write(&old, "x").unwrap();
+            crate::mediafiles::transfer::set_last_write_time(&old, now - chrono::Duration::days(400));
+            create(&db, &ctx, kind, now).await.unwrap();
+            assert_eq!(old.exists(), kept, "{}", kind.as_str());
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]

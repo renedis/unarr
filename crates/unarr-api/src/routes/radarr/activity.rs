@@ -380,10 +380,7 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Json
     let start = p.time("start").unwrap_or(today);
     let end = p.time("end").unwrap_or(today + Duration::days(2));
     let unmonitored = p.bool("unmonitored", false);
-    let tags: Vec<i64> = p
-        .get("tags")
-        .map(|t| t.split(',').filter_map(|s| s.trim().parse().ok()).collect())
-        .unwrap_or_default();
+    let tags = crate::routes::catalog::tags_asked(&state, &p).await?;
     // Only the movies released in the range, monitored unless asked
     // otherwise, are read, with their files and alternative titles: the
     // query applies the original's conditions, at the seconds the dates

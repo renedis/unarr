@@ -20,9 +20,11 @@ impl Values {
         Ok(Values(rows.into_iter().collect()))
     }
 
+    /// An empty text is the default, as `ConfigService.GetValue` reads it.
     pub fn str(&self, key: &str, default: &str) -> String {
         self.0
             .get(&key.to_ascii_lowercase())
+            .filter(|v| !v.is_empty())
             .cloned()
             .unwrap_or_else(|| default.to_string())
     }

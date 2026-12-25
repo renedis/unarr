@@ -159,28 +159,10 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
     let unmonitored = p.bool("unmonitored", false);
     let premieres_only = p.bool("premieresOnly", false);
     let all_day = p.bool("asAllDay", false);
-    let tags: Vec<String> = p
-        .get("tags")
-        .unwrap_or("")
-        .split(',')
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-        .collect();
+    let tag_ids = crate::routes::catalog::tags_asked(&state, &p).await?;
     let episodes = state
         .db()
         .call(move |conn| {
-            let all_tags = store::catalog::list_tags(conn)?;
-            let tag_ids: Vec<i64> = tags
-                .iter()
-                .filter_map(|t| {
-                    t.parse::<i64>().ok().or_else(|| {
-                        all_tags
-                            .iter()
-                            .find(|x| x.label.eq_ignore_ascii_case(t))
-                            .map(|x| x.id)
-                    })
-                })
-                .collect();
             let series: std::collections::HashMap<i64, Series> = store::series::list(conn)?
                 .into_iter()
                 .map(|s| (s.id, s))

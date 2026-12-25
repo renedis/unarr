@@ -5,6 +5,7 @@
 
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
+use serde_json::{json, Value};
 use tower::ServiceExt;
 use unarr_api::{AppState, LogBuffer, RuntimeInfo, Settings};
 
@@ -105,7 +106,7 @@ async fn ask(
     method: &str,
     path: &str,
     headers: &[(&str, &str)],
-    body: &'static str,
+    body: impl Into<Body>,
 ) -> (StatusCode, HeaderMap, Vec<u8>) {
     let mut request = Request::builder().method(method).uri(path);
     for (name, value) in headers {
@@ -113,7 +114,7 @@ async fn ask(
     }
     let response = app
         .clone()
-        .oneshot(request.body(Body::from(body)).unwrap())
+        .oneshot(request.body(body.into()).unwrap())
         .await
         .unwrap();
     let (parts, body) = response.into_parts();
@@ -2266,6 +2267,82 @@ async fn backups_and_failures_are_never_kept() {
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(header(&headers, "cache-control"), Some("no-cache,no-store"));
     assert_eq!(header(&headers, "last-modified"), None);
+}
+
+/// The tags a calendar is asked for: one that is not there is an error, as
+/// in the originals, and not a calendar of everything.
+#[tokio::test]
+async fn what_is_asked_for_an_unknown_tag_is_an_error() {
+    for (personality, api) in [
+        (Personality::Sonarr, "v3"),
+        (Personality::Radarr, "v3"),
+        (Personality::Lidarr, "v1"),
+        (Personality::Prowlarr, "v1"),
+    ] {
+        let app = without_auth(personality, "");
+        let empty = match personality {
+            Personality::Sonarr => "Input string was not in a correct format.",
+            _ => "The input string '' was not in a correct format.",
+        };
+        let paths = match personality {
+            Personality::Prowlarr => vec![format!("/api/{api}/indexerstats")],
+            _ => vec![
+                format!("/api/{api}/calendar"),
+                format!("/feed/{api}/calendar/{}.ics", personality.app_name()),
+            ],
+        };
+        for path in paths {
+            for (tags, status, message) in [
+                ("", 200, None),
+                ("%20", 200, None),
+                ("nope", 500, Some("Didn't find tag with label nope")),
+                ("99999", 404, Some("Tag with ID 99999 does not exist")),
+                (",", 500, Some(empty)),
+            ] {
+                let path = format!("{path}?tags={tags}");
+                let (got, _, body) = ask(&app, "GET", &path, &[("X-Api-Key", KEY)], "").await;
+                assert_eq!(got.as_u16(), status, "{path}");
+                if let Some(message) = message {
+                    let body: Value = serde_json::from_slice(&body).unwrap();
+                    assert_eq!(body["message"], message, "{path}");
+                }
+            }
+        }
+    }
+}
+
+/// A tag in use stays, whatever uses it: here a release profile, which
+/// Sonarr and Lidarr list as `restrictionIds`.
+#[tokio::test]
+async fn a_tag_of_a_release_profile_stays() {
+    for (personality, api, used_by) in [
+        (Personality::Sonarr, "v3", "restrictionIds"),
+        (Personality::Radarr, "v3", "releaseProfileIds"),
+        (Personality::Lidarr, "v1", "restrictionIds"),
+    ] {
+        let app = without_auth(personality, "");
+        let send = [("X-Api-Key", KEY), ("Content-Type", "application/json")];
+        let tags = format!("/api/{api}/tag");
+        let (_, _, body) = ask(&app, "POST", &tags, &send, r#"{"label": "held"}"#).await;
+        let id = serde_json::from_slice::<Value>(&body).unwrap()["id"].clone();
+        let profile = json!({"name": "x", "enabled": true, "required": ["abc"], "ignored": [], "indexerId": 0,
+            "tags": [id]});
+        let path = format!("/api/{api}/releaseprofile");
+        let (status, _, _) = ask(&app, "POST", &path, &send, profile.to_string()).await;
+        assert_eq!(status, StatusCode::CREATED, "{personality:?}");
+        let (_, _, body) = ask(&app, "GET", &format!("{tags}/detail/{id}"), &send, "").await;
+        let detail: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(detail[used_by].as_array().map(Vec::len), Some(1), "{detail}");
+        let (status, _, body) = ask(&app, "DELETE", &format!("{tags}/{id}"), &send, "").await;
+        assert_eq!(status, StatusCode::CONFLICT, "{personality:?}");
+        let answer: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            answer["message"],
+            format!("Tag with ID {id} 'held' cannot be deleted since it's still in use")
+        );
+        let (status, _, _) = ask(&app, "DELETE", &format!("{tags}/99999"), &send, "").await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{personality:?}");
+    }
 }
 
 /// Radarr 7 (`TypedResults`): a missing backup is an empty 404, and an

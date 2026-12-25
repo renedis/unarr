@@ -814,31 +814,6 @@ async fn wanted(state: AppState, uri: Uri, cutoff: bool) -> ApiResult<Json<Value
     Ok(Json(out))
 }
 
-/// The tags of `?tags=`: ids, or labels.
-pub fn tag_filter(conn: &Connection, tags: &str) -> Result<Vec<i64>, ApiError> {
-    let all = unarr_core::store::catalog::list_tags(conn).map_err(ApiError::from)?;
-    let mut out = Vec::new();
-    for token in tags.split(',').map(str::trim).filter(|t| !t.is_empty()) {
-        if token.bytes().all(|b| b.is_ascii_digit()) {
-            let id: i64 = token.parse().unwrap_or(0);
-            if !all.iter().any(|t| t.id == id) {
-                return Err(not_found("Tag", id));
-            }
-            out.push(id);
-        } else {
-            match all.iter().find(|t| t.label.eq_ignore_ascii_case(token)) {
-                Some(t) => out.push(t.id),
-                None => {
-                    return Err(ApiError::ServerMessage(format!(
-                        "Didn't find tag with label {token}"
-                    )))
-                }
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// The albums released between two instants, with their artists, as the
 /// calendar and its feed read them.
 pub fn calendar_albums(
@@ -893,15 +868,11 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<axum
         .and_utc();
     let start = p.time("start").unwrap_or(today);
     let end = p.time("end").unwrap_or(today + chrono::Duration::days(2));
-    let tags = p.get("tags").unwrap_or("").to_string();
+    let tags = crate::routes::catalog::tags_asked(&state, &p).await?;
     let now = now_text(&state);
     let data = state
         .db()
         .call(move |conn| {
-            let tags = match tag_filter(conn, &tags) {
-                Ok(t) => t,
-                Err(e) => return Ok(Err(e)),
-            };
             let albums = calendar_albums(
                 conn,
                 &unarr_core::time::sql_bound(start),
@@ -909,9 +880,9 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<axum
                 unmonitored,
                 &tags,
             )?;
-            Ok(Ok(read_albums(conn, albums, &now, false)?))
+            read_albums(conn, albums, &now, false)
         })
-        .await??;
+        .await?;
     Ok(albums_body(&state, &data))
 }
 
