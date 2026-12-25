@@ -9,7 +9,7 @@ body:
     id: personality
     attributes:
       label: Personality
-      options: [all, sonarr, radarr, prowlarr, lidarr]
+      options: [all, sonarr, radarr, lidarr, prowlarr]
     validations:
       required: true
   - type: textarea

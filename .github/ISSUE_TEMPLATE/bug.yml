@@ -20,7 +20,7 @@ body:
     id: personality
     attributes:
       label: Personality
-      options: [sonarr, radarr, prowlarr, lidarr]
+      options: [sonarr, radarr, lidarr, prowlarr]
     validations:
       required: true
   - type: dropdown

@@ -15,7 +15,7 @@ are in [docs/DESIGN.md](docs/DESIGN.md), section 8 for the phases.
 
 ## Where it stands, December 2026
 
-Sonarr, Radarr, Prowlarr and Lidarr are complete and audited against the
+Sonarr, Radarr, Lidarr and Prowlarr are complete and audited against the
 originals' source. Sonarr and Radarr have run in place of the originals on
 the maintainer's home server since November 2026, Prowlarr since 4
 December, Lidarr since 10 December, the four in one process and one
