@@ -243,9 +243,9 @@ const SINCE_PAGE: i64 = 1000;
 /// large library that is tens of megabytes held until the client is done.
 pub async fn history_since(State(state): State<AppState>, uri: Uri) -> ApiResult<Response> {
     let p = Params::from_uri(&uri);
-    let Some(date) = p.time("date") else {
-        return Err(ApiError::BadRequest("date is required".into()));
-    };
+    let mut b = Binder::new(&p, state.personality());
+    let date = b.time_or_min("date");
+    b.finish()?;
     let event = p.get("eventType").and_then(event_param);
     let include_series = p.bool("includeSeries", false);
     let include_episode = p.bool("includeEpisode", false);
@@ -322,9 +322,7 @@ pub async fn history_series(
     uri: Uri,
 ) -> ApiResult<Json<Vec<HistoryResource>>> {
     let p = Params::from_uri(&uri);
-    let Some(series_id) = p.i64("seriesId") else {
-        return Err(ApiError::BadRequest("seriesId is required".into()));
-    };
+    let series_id = p.i64("seriesId").unwrap_or(0);
     let season = p.i64("seasonNumber");
     let event = p.get("eventType").and_then(event_param);
     let include_series = p.bool("includeSeries", false);
@@ -342,7 +340,7 @@ pub async fn history_series(
             Ok(Some(HistoryLoad::read(conn, entries, total, include_episode)?))
         })
         .await?
-        .ok_or(ApiError::NotFound)?;
+        .ok_or_else(|| ApiError::ModelNotFound(format!("Series with ID {series_id} does not exist")))?;
     let out = crate::blocking::run(move || load.render(include_series, include_episode)).await?;
     Ok(Json(out))
 }

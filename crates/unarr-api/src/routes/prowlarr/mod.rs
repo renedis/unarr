@@ -15,13 +15,13 @@ pub mod provider_writes;
 pub mod search;
 pub mod system;
 
-use axum::middleware::map_response;
+use axum::middleware::{from_fn, map_response};
 use axum::routing::{delete, get, post};
 use axum::Router;
 
 use crate::http::through_mvc;
 use crate::routes::{
-    backup, by_id, catalog as shared_catalog, providers as shared_providers, system as shared_system,
+    backup, by_id, catalog as shared_catalog, int_id, providers as shared_providers, system as shared_system,
 };
 use crate::state::AppState;
 
@@ -132,17 +132,26 @@ fn api_routes() -> Router<AppState> {
         )
         .route(
             "/config/host/{id}",
-            get(system::config_host).put(crate::routes::settings_writes::host),
+            get(system::config_host)
+                .put(crate::routes::settings_writes::host)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/ui", get(system::config_ui).put(config_writes::ui))
-        .route("/config/ui/{id}", get(system::config_ui).put(config_writes::ui))
+        .route(
+            "/config/ui/{id}",
+            get(system::config_ui)
+                .put(config_writes::ui)
+                .route_layer(from_fn(int_id)),
+        )
         .route(
             "/config/development",
             get(system::config_development).put(config_writes::development),
         )
         .route(
             "/config/development/{id}",
-            get(system::config_development).put(config_writes::development),
+            get(system::config_development)
+                .put(config_writes::development)
+                .route_layer(from_fn(int_id)),
         )
         .route(
             "/config/downloadclient",
@@ -150,7 +159,9 @@ fn api_routes() -> Router<AppState> {
         )
         .route(
             "/config/downloadclient/{id}",
-            get(system::config_download_client).put(config_writes::download_client),
+            get(system::config_download_client)
+                .put(config_writes::download_client)
+                .route_layer(from_fn(int_id)),
         )
         .route(
             "/tag",

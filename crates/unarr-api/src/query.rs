@@ -328,6 +328,30 @@ impl<'a> Binder<'a> {
         )
     }
 
+    /// `DateTime? name = null`: blank is no value, and what is no date is
+    /// refused.
+    pub fn time(&mut self, name: &str) -> Option<DateTime<Utc>> {
+        let (value, shown) = self.single(name)?;
+        if value.trim().is_empty() {
+            return None;
+        }
+        let read = date_time(value);
+        if read.is_none() {
+            self.refuse_unread(name, &shown, Unread::NotValid, None);
+        }
+        read
+    }
+
+    /// `DateTime name`: the first of dates when absent, blank refused.
+    pub fn time_or_min(&mut self, name: &str) -> DateTime<Utc> {
+        if let Some((value, shown)) = self.single(name) {
+            if value.trim().is_empty() {
+                self.refuse(name, format!("The value '{shown}' is invalid."));
+            }
+        }
+        self.time(name).unwrap_or(DateTime::<Utc>::MIN_UTC)
+    }
+
     /// A value of `name` the action's type cannot read (a `Guid`, say),
     /// refused as the framework refuses it.
     pub fn refuse_value(&mut self, name: &str, value: &str) {
@@ -361,9 +385,61 @@ impl<'a> Binder<'a> {
     }
 }
 
+/// A date as `DateTime.Parse` reads one in the invariant culture: the usual
+/// spellings, not all it knows (`Dec 2026` and `10:00` are dates to it).
+fn date_time(value: &str) -> Option<DateTime<Utc>> {
+    use chrono::{NaiveDate, NaiveDateTime};
+    let value = value.trim();
+    if let Some(read) = unarr_core::time::parse_utc(value) {
+        return Some(read);
+    }
+    if let Ok(read) = DateTime::parse_from_rfc2822(value) {
+        return Some(read.with_timezone(&Utc));
+    }
+    let dates = ["%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%d %b %Y"];
+    for date in dates {
+        if let Ok(read) = NaiveDate::parse_from_str(value, date) {
+            // `%Y` takes any number of digits: `2026` alone is no date, and
+            // neither is a year of two.
+            return (value.len() >= 8).then(|| read.and_time(Default::default()).and_utc());
+        }
+        for time in ["%H:%M:%S%.f", "%H:%M"] {
+            for between in [" ", "T"] {
+                if let Ok(read) = NaiveDateTime::parse_from_str(value, &format!("{date}{between}{time}")) {
+                    return Some(read.and_utc());
+                }
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What Sonarr 4.0.20 and Radarr 7.1.2 took and refused.
+    #[test]
+    fn dates_are_read_as_the_originals_read_them() {
+        for read in [
+            "2026-12-24",
+            "2026-12-24 10:00",
+            "2026-12-24T10:00",
+            "12/24/2026",
+            "12/24/2026 10:00:00",
+            "Thu, 24 Dec 2026 10:00:00 GMT",
+            "2026-12-24T10:00:00+02:00",
+            "2026-12-24T10:00:00.123Z",
+            "2026-1-5",
+            "2026/12/24",
+            "24 Dec 2026",
+        ] {
+            assert!(date_time(read).is_some(), "{read}");
+        }
+        for refused in ["foo", "24/12/2026", "2026", "20261224"] {
+            assert!(date_time(refused).is_none(), "{refused}");
+        }
+    }
 
     #[test]
     fn parses_repeated_and_typed_parameters() {

@@ -297,14 +297,19 @@ fn sonarr_api_router() -> Router<AppState> {
             "/languageprofile",
             get(settings::language_profiles)
                 .post(settings::language_profile_create)
-                .put(settings::language_profile_update),
+                .put(settings::language_profile_update)
+                .layer(map_response(deprecated)),
         )
-        .route("/languageprofile/schema", get(settings::language_profile_schema))
+        .route(
+            "/languageprofile/schema",
+            get(settings::language_profile_schema).layer(map_response(deprecated)),
+        )
         .route(
             "/languageprofile/{id}",
             get(settings::language_profile)
                 .put(settings::language_profile_update_id)
-                .delete(settings::language_profile_delete),
+                .delete(settings::language_profile_delete)
+                .layer(map_response(deprecated)),
         )
         .route("/indexer", get(providers::indexers).post(indexer_writes::create))
         .route("/indexer/schema", get(providers::indexer_schema))
@@ -399,7 +404,8 @@ fn sonarr_api_router() -> Router<AppState> {
         )
         .route(
             "/importlistexclusion",
-            get(providers::import_list_exclusions).post(settings_writes::exclusion_create.layer(fc())),
+            get(providers::import_list_exclusions.layer(map_response(deprecated)))
+                .post(settings_writes::exclusion_create.layer(fc())),
         )
         .route(
             "/importlistexclusion/paged",
@@ -509,14 +515,22 @@ fn sonarr_api_router() -> Router<AppState> {
 }
 
 /// The originals' `{id:int}` on a route whose action reads no id (the
-/// settings pages, the dictionary): an id that is not a number matches no
+/// settings pages, the dictionary) or whose handler reads none: an id that is not a number matches no
 /// route, which the framework's answer turns into the empty 404.
-async fn int_id(
+pub(crate) async fn int_id(
     _: axum::extract::Path<i64>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     next.run(request).await
+}
+
+/// An action marked `[Obsolete]` says so to its caller.
+pub(crate) async fn deprecated(mut response: axum::response::Response) -> axum::response::Response {
+    response
+        .headers_mut()
+        .insert("Deprecation", axum::http::HeaderValue::from_static("true"));
+    response
 }
 
 /// Routes outside the API prefix. SignalR is the same hub protocol for

@@ -144,7 +144,8 @@ const SPECIAL_FOLDERS: [&str; 9] = [
     ".grab",
 ];
 
-/// Radarr's resource has no `totalSpace`. The unmapped folders are
+/// Radarr's resource has no `totalSpace`. A folder that cannot be reached
+/// has neither space nor unmapped folders. The unmapped folders are
 /// `GetUnmappedFolders`'s: the library's own folders, hidden ones (a name
 /// starting with a dot, as .NET reads it on Linux) and the recycling bin for
 /// Radarr alone, and the special folders left out, sorted by name in any
@@ -158,8 +159,7 @@ fn root_folder_resource(
 ) -> Value {
     let radarr = personality == Personality::Radarr;
     let path = FsPath::new(&r.path);
-    let mut out =
-        json!({"id": r.id, "path": r.path.trim_end_matches('/'), "accessible": false, "unmappedFolders": []});
+    let mut out = json!({"id": r.id, "path": r.path.trim_end_matches('/'), "accessible": false});
     if path.is_dir() {
         out["accessible"] = json!(true);
         if let Some((free, total)) = fs::disk_space(path) {
@@ -269,7 +269,10 @@ pub async fn languages() -> Json<Vec<Value>> {
 }
 
 pub async fn language(Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let l = found(LANGUAGES.iter().find(|l| l.id == id))?;
+    let l = LANGUAGES
+        .iter()
+        .find(|l| l.id == id)
+        .ok_or_else(ApiError::unknown_language)?;
     Ok(Json(
         json!({"id": l.id, "name": l.name, "nameLower": l.name.to_lowercase()}),
     ))
@@ -318,9 +321,10 @@ pub async fn quality_definition(
         .db()
         .call(|c| store::catalog::list_quality_definitions(c))
         .await?;
-    Ok(Json(found(
-        defs.iter().find(|d| d.id == id).map(quality_definition_resource),
-    )?))
+    defs.iter()
+        .find(|d| d.id == id)
+        .map(|d| Json(quality_definition_resource(d)))
+        .ok_or_else(ApiError::no_matching_element)
 }
 
 pub(crate) fn profile_item_resource(item: &ProfileItem) -> Value {
@@ -446,12 +450,11 @@ pub async fn custom_format(State(state): State<AppState>, Path(id): Path<i64>) -
         .db()
         .call(|c| store::catalog::list_custom_formats(c))
         .await?;
-    Ok(Json(found(
-        formats
-            .iter()
-            .find(|f| f.id == id)
-            .map(|f| custom_format_resource(state.personality(), f)),
-    )?))
+    formats
+        .iter()
+        .find(|f| f.id == id)
+        .map(|f| Json(custom_format_resource(state.personality(), f)))
+        .ok_or_else(|| ApiError::key_not_found(id))
 }
 
 // --- disk space

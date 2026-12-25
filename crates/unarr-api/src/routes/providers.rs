@@ -290,12 +290,8 @@ pub async fn import_list_exclusions_paged(
 ) -> ApiResult<Json<crate::resources::PagingResource<Value>>> {
     let p = crate::query::Params::from_uri(&uri);
     let mut b = crate::query::Binder::new(&p, unarr_core::Personality::Sonarr);
-    let mut paging = b.paging(&["id", "title", "tvdbId"], "id");
+    let paging = b.paging(&["id", "title", "tvdbId"], "id");
     b.finish()?;
-    // A page size of zero is taken at its word: no records.
-    if p.i64("pageSize") == Some(0) {
-        paging.page_size = 0;
-    }
     let mut all = state
         .db()
         .call(|c| store::providers::list_import_list_exclusions(c))

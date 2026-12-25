@@ -170,7 +170,7 @@ pub(crate) static CLEAN_TORRENT_SUFFIX_RE: Lazy = net_regex!(r"\[(?:ettv|rartv|r
 
 /// Longer than any release name; past it the backtracking patterns cost
 /// seconds on the database thread. Not in the original.
-const MAX_TITLE_LEN: usize = 512;
+const MAX_TITLE_LEN: usize = 512; // characters: a Chinese one is three bytes
 
 /// Radarr's `FileExtensions.RemoveFileExtension`: Sonarr's, plus `.mk3d`.
 pub fn remove_file_extension(title: &str) -> String {
@@ -185,7 +185,7 @@ pub fn remove_file_extension(title: &str) -> String {
 }
 
 fn validate_before_parsing(title: &str) -> bool {
-    if title.len() > MAX_TITLE_LEN {
+    if title.chars().count() > MAX_TITLE_LEN {
         return false;
     }
     let lower = title.to_lowercase();

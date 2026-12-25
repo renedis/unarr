@@ -81,6 +81,63 @@ impl IntoResponse for ApiError {
 }
 
 impl ApiError {
+    fn exception(exception: &str, message: impl Into<String>) -> ApiError {
+        ApiError::ServerException {
+            message: message.into(),
+            exception: exception.into(),
+        }
+    }
+
+    /// `Ensure.That(path, () => path).IsNotNullOrWhiteSpace()`: a path the
+    /// request left out or blank.
+    pub(crate) fn blank_path() -> ApiError {
+        ApiError::exception(
+            "System.ArgumentException",
+            "The string can't be left empty, null or consist of only whitespaces. (Parameter 'path')",
+        )
+    }
+
+    /// A dictionary's indexer without the key: the custom formats and the
+    /// auto tagging rules are read from a cached one.
+    pub(crate) fn key_not_found(id: i64) -> ApiError {
+        ApiError::exception(
+            "System.Collections.Generic.KeyNotFoundException",
+            format!("The given key '{id}' was not present in the dictionary."),
+        )
+    }
+
+    /// `Enumerable.Single` or `First` over nothing that matches.
+    pub(crate) fn no_matching_element() -> ApiError {
+        ApiError::exception(
+            "System.InvalidOperationException",
+            "Sequence contains no matching element",
+        )
+    }
+
+    /// `Language.FindById` of an id no language has.
+    pub(crate) fn unknown_language() -> ApiError {
+        ApiError::exception(
+            "System.ArgumentException",
+            "ID does not match a known language (Parameter 'id')",
+        )
+    }
+
+    /// The last page of a list in pages of zero.
+    pub(crate) fn divide_by_zero() -> ApiError {
+        ApiError::exception("System.DivideByZeroException", "Attempted to divide by zero.")
+    }
+
+    /// `BasicRepository.Get(ids)`: every id must have its row.
+    pub(crate) fn unless_all_found(asked: usize, found: usize) -> ApiResult<()> {
+        if asked == found {
+            return Ok(());
+        }
+        Err(ApiError::exception(
+            "System.ApplicationException",
+            format!("Expected query to return {asked} rows but returned {found}"),
+        ))
+    }
+
     fn response(self) -> Response {
         match self {
             ApiError::NotFound => {

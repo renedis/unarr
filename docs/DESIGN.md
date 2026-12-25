@@ -1086,7 +1086,7 @@ been 20 MB since 20 November 2026 (section 21.11).
     of slicing past the end, a `PUT` whose body is not an object is a 400,
     client time-left figures clamp at ten years and date additions are
     checked, feed dates outside years 1 to 9999 are refused, and titles
-    over 512 bytes are not parsed (6,001 bytes of `-` took 26 seconds of the
+    over 512 characters are not parsed (6,001 bytes of `-` took 26 seconds of the
     database thread).
   - Secrets stay out of logs and API errors: `http::redact` blanks the
     secret query values (`apikey`, `passkey`, `token`, SABnzbd's login
@@ -1536,9 +1536,12 @@ been 20 MB since 20 November 2026 (section 21.11).
   UI (no attribution, and not the names the originals' tooling reads),
   spans on every task, and one process per personality (it gives up the
   shared process this project is for).
-- **Paging of the exclusions.** `importlistexclusion/paged` answers no
-  record for `pageSize=0`, as recorded; the other paged resources clamp
-  the size to one, as their goldens say.
+- **Pages and sizes below one** are echoed and used as they come, on every
+  paged resource: a page below one reads the first, a size of zero reads
+  nothing, and a negative one is SQLite's `LIMIT -1`, everything. The
+  queue is a list in memory to the originals too, so a negative size takes
+  nothing there, and a size of zero divides by zero when the page is past
+  the first: a 500, answered as such.
 - **The allocator's mmap threshold is pinned** (`fs::tune_allocator`, glibc
   only); section 9 says why.
 - **Found by driving the UI in a browser** (Playwright against the release

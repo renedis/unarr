@@ -183,7 +183,11 @@ pub async fn files(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Ve
             "movieId or movieFileIds must be provided".into(),
         ));
     }
+    let asked = if movie_ids.is_empty() { file_ids.len() } else { 0 };
     let files = files_with_movies(&state, movie_ids, file_ids).await?;
+    if asked > 0 {
+        ApiError::unless_all_found(asked, files.len())?;
+    }
     let ctx = MovieContext::load_for(&state, files.iter().filter_map(|(_, m)| m.as_ref())).await?;
     Ok(Json(file_resources(&ctx, &files)))
 }
@@ -492,14 +496,16 @@ async fn metadata_of(state: &AppState, p: &Params) -> anyhow::Result<Option<i64>
 pub async fn credits(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Vec<Value>>> {
     let p = Params::from_uri(&uri);
     let url_base = state.settings().url_base.clone();
-    let (found, proxied) = match metadata_of(&state, &p).await? {
-        Some(id) => (
-            state.db().call(move |c| movies::credits_of(c, id)).await?,
-            Some(url_base.as_str()),
-        ),
-        None => (state.db().call(|c| movies::list_credits(c)).await?, None),
+    let found = match metadata_of(&state, &p).await? {
+        Some(id) => state.db().call(move |c| movies::credits_of(c, id)).await?,
+        None => state.db().call(|c| movies::list_credits(c)).await?,
     };
-    Ok(Json(found.iter().map(|c| credit_resource(c, proxied)).collect()))
+    Ok(Json(
+        found
+            .iter()
+            .map(|c| credit_resource(c, Some(&url_base)))
+            .collect(),
+    ))
 }
 
 pub async fn credit(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {

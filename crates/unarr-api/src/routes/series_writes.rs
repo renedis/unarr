@@ -768,7 +768,7 @@ pub async fn parse(State(state): State<AppState>, uri: Uri) -> ApiResult<Respons
         None => unarr_core::parser::title::parse_title(&title),
     };
     let Some(parsed) = parsed else {
-        return Ok(Json(json!({ "title": title })).into_response());
+        return Ok(Json(json!({ "title": title, "customFormatScore": 0 })).into_response());
     };
     let now = state.now();
     let out = state
@@ -780,7 +780,11 @@ pub async fn parse(State(state): State<AppState>, uri: Uri) -> ApiResult<Respons
                 ..Default::default()
             };
             let Ok(mut remote) = unarr_core::decision::mapping::map(&lookup, release, parsed.clone(), None) else {
-                return Ok(json!({ "title": title, "parsedEpisodeInfo": parsed_info_json(&parsed) }));
+                return Ok(json!({
+                    "title": title,
+                    "parsedEpisodeInfo": parsed_info_json(&parsed),
+                    "customFormatScore": 0,
+                }));
             };
             let engine_catalog = unarr_core::decision::lookup::Catalog::load(conn, now)?;
             unarr_core::decision::engine::augment_tracked(&engine_catalog, &lookup, now, &mut remote, 0);
@@ -887,7 +891,12 @@ fn entries(folder: &str, root: Option<&str>, parent: Option<String>, include_fil
             }
         }
     }
-    json!({ "parent": parent, "directories": directories, "files": files })
+    let mut out = json!({ "directories": directories, "files": files });
+    // The root has no parent, and the originals leave a null out.
+    if let Some(parent) = parent {
+        out["parent"] = json!(parent);
+    }
+    out
 }
 
 /// The root folders the originals hide in the browser on Linux.
@@ -911,22 +920,25 @@ fn is_system_folder(name: &str) -> bool {
 }
 
 /// `GET /filesystem/type?path=`.
-pub async fn filesystem_type(uri: Uri) -> Json<Value> {
-    let path = Params::from_uri(&uri)
-        .get("path")
-        .map(str::to_string)
-        .unwrap_or_default();
+pub async fn filesystem_type(uri: Uri) -> ApiResult<Json<Value>> {
+    let path = asked_path(&uri)?;
     let p = std::path::Path::new(&path);
     let kind = if p.is_file() { "file" } else { "folder" };
-    Json(json!({ "type": kind }))
+    Ok(Json(json!({ "type": kind })))
+}
+
+/// `?path=`, which the originals insist on.
+fn asked_path(uri: &Uri) -> ApiResult<String> {
+    Params::from_uri(uri)
+        .get("path")
+        .filter(|path| !path.trim().is_empty())
+        .map(str::to_string)
+        .ok_or_else(ApiError::blank_path)
 }
 
 /// `GET /filesystem/mediafiles?path=`: the video files under a folder.
 pub async fn filesystem_media_files(uri: Uri) -> ApiResult<Json<Value>> {
-    let path = Params::from_uri(&uri)
-        .get("path")
-        .map(str::to_string)
-        .unwrap_or_default();
+    let path = asked_path(&uri)?;
     let out = crate::blocking::run(move || -> anyhow::Result<Value> {
         if !std::path::Path::new(&path).is_dir() {
             return Ok(json!([]));

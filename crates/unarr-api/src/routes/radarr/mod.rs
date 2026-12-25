@@ -22,14 +22,15 @@ pub mod release;
 pub mod resources;
 pub mod system;
 
-use axum::middleware::map_response;
+use axum::middleware::{from_fn, map_response};
 use axum::routing::{delete, get, post, put};
 use axum::Router;
 
 use crate::http::through_mvc;
 use crate::routes::{
-    backup, catalog as shared_catalog, config as shared_config, downloadclient_writes, importlist_writes,
-    indexer_writes, notification_writes, providers as shared_providers, system as shared_system,
+    backup, catalog as shared_catalog, config as shared_config, deprecated, downloadclient_writes,
+    importlist_writes, indexer_writes, int_id, notification_writes, providers as shared_providers,
+    system as shared_system,
 };
 use crate::state::AppState;
 
@@ -95,40 +96,59 @@ pub fn api_router() -> Router<AppState> {
         )
         .route(
             "/config/host/{id}",
-            get(shared_config::host).put(crate::routes::settings_writes::host),
+            get(shared_config::host)
+                .put(crate::routes::settings_writes::host)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/ui", get(config::ui))
-        .route("/config/ui/{id}", get(config::ui).put(config_writes::ui))
+        .route(
+            "/config/ui/{id}",
+            get(config::ui)
+                .put(config_writes::ui)
+                .route_layer(from_fn(int_id)),
+        )
         .route("/config/downloadclient", get(config::download_client))
         .route(
             "/config/downloadclient/{id}",
-            get(config::download_client).put(config_writes::download_client),
+            get(config::download_client)
+                .put(config_writes::download_client)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/importlist", get(config::import_list))
         .route(
             "/config/importlist/{id}",
-            get(config::import_list).put(config_writes::import_list),
+            get(config::import_list)
+                .put(config_writes::import_list)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/naming", get(config::naming))
         .route(
             "/config/naming/{id}",
-            get(config::naming).put(config_writes::naming),
+            get(config::naming)
+                .put(config_writes::naming)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/naming/examples", get(config::naming_examples))
         .route("/config/mediamanagement", get(config::media_management))
         .route(
             "/config/mediamanagement/{id}",
-            get(config::media_management).put(config_writes::media_management),
+            get(config::media_management)
+                .put(config_writes::media_management)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/indexer", get(config::indexer))
         .route(
             "/config/indexer/{id}",
-            get(config::indexer).put(config_writes::indexer),
+            get(config::indexer)
+                .put(config_writes::indexer)
+                .route_layer(from_fn(int_id)),
         )
         .route("/config/metadata", get(config::metadata))
         .route(
             "/config/metadata/{id}",
-            get(config::metadata).put(config_writes::metadata),
+            get(config::metadata)
+                .put(config_writes::metadata)
+                .route_layer(from_fn(int_id)),
         )
         .route(
             "/tag",
@@ -432,7 +452,9 @@ pub fn api_router() -> Router<AppState> {
         .route("/wanted/cutoff", get(activity::cutoff))
         .route(
             "/exclusions",
-            get(catalog::exclusions).post(catalog_writes::exclusion_create),
+            get(catalog::exclusions)
+                .layer(map_response(deprecated))
+                .post(catalog_writes::exclusion_create),
         )
         .route("/exclusions/paged", get(catalog::exclusions_paged))
         .route(

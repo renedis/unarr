@@ -134,6 +134,14 @@ pub async fn manual_import(State(state): State<AppState>, uri: Uri) -> ApiResult
     let folder = p.get("folder").map(str::to_string);
     let download_id = p.get("downloadId").map(str::to_string);
     let filter_existing = p.bool("filterExistingFiles", true);
+    // `GetMediaFiles(path, …)` insists on a folder when nothing else says
+    // where to look.
+    if series_id.is_none()
+        && folder.as_deref().is_none_or(|v| v.trim().is_empty())
+        && download_id.as_deref().is_none_or(|v| v.trim().is_empty())
+    {
+        return Err(ApiError::blank_path());
+    }
     let (db, downloads, env2) = (state.db().clone(), state.downloads().clone(), env.clone());
     let items = blocking::run(move || match series_id {
         Some(id) => manual::get_media_files_for_series(&db, &env2, id, season),

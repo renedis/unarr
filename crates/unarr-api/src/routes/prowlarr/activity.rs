@@ -6,7 +6,6 @@ use std::collections::HashSet;
 use axum::extract::State;
 use axum::http::Uri;
 use axum::Json;
-use chrono::{DateTime, Utc};
 use serde_json::{json, Map, Value};
 use unarr_core::model::{Protocol, ProviderKind};
 use unarr_core::store;
@@ -80,8 +79,8 @@ pub async fn history(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<
 /// `GET /history/since?date=&eventType=`.
 pub async fn history_since(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<Vec<Value>>> {
     let p = Params::from_uri(&uri);
-    let since = p.time("date").unwrap_or(DateTime::<Utc>::MIN_UTC);
     let mut b = crate::query::Binder::new(&p, state.personality());
+    let since = b.time_or_min("date");
     let event = b.enum_value("eventType", EVENT_TYPES);
     b.finish()?;
     let rows = state
