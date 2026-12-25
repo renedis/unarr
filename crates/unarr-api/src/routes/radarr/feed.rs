@@ -17,7 +17,6 @@ use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, Utc};
 use unarr_core::movies::model::{Movie, MovieStatus};
 use unarr_core::movies::store as movies;
-use unarr_core::store;
 use unarr_core::Personality;
 
 use crate::error::ApiResult;
@@ -157,28 +156,10 @@ pub async fn calendar(State(state): State<AppState>, uri: Uri) -> ApiResult<Resp
     // A value that is none of them is passed over, as the original's binder
     // does for this controller.
     let release_types = Binder::new(&p, Personality::Radarr).enums("releaseTypes", &RELEASE_TYPES);
-    let tags: Vec<String> = p
-        .get("tags")
-        .unwrap_or("")
-        .split(',')
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-        .collect();
+    let tag_ids = crate::routes::catalog::tags_asked(&state, &p).await?;
     let found = state
         .db()
         .call(move |conn| {
-            let all_tags = store::catalog::list_tags(conn)?;
-            let tag_ids: Vec<i64> = tags
-                .iter()
-                .filter_map(|t| {
-                    t.parse::<i64>().ok().or_else(|| {
-                        all_tags
-                            .iter()
-                            .find(|x| x.label.eq_ignore_ascii_case(t))
-                            .map(|x| x.id)
-                    })
-                })
-                .collect();
             // The range and the monitored flag are the query's.
             let mut found: Vec<Movie> = movies::movies_released_between(conn, start, end, unmonitored)?
                 .into_iter()

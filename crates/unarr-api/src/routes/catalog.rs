@@ -11,10 +11,12 @@ use unarr_core::mediafiles::{file_name, path_equals, relative_path};
 use unarr_core::model::{CustomFormat, ProfileItem, ProviderKind, QualityProfile, RootFolder};
 use unarr_core::quality::{Quality, LANGUAGES, LAST_RELEASED_LANGUAGE_ID};
 use unarr_core::store;
+use unarr_core::tv::autotag::rules_with_tag;
 use unarr_core::Personality;
 
-use crate::error::{found, ApiResult};
+use crate::error::{found, ApiError, ApiResult};
 use crate::fs;
+use crate::query::Params;
 use crate::resources::best_root_folder_path;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -38,20 +40,20 @@ pub async fn tag(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResul
 }
 
 pub async fn tag_details(State(state): State<AppState>) -> ApiResult<Json<Vec<Value>>> {
-    Ok(Json(tag_details_all(&state).await?))
+    Ok(Json(tag_details_of(&state, None).await?))
 }
 
 pub async fn tag_detail(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let all = tag_details_all(&state).await?;
-    Ok(Json(found(all.into_iter().find(|t| t["id"] == id))?))
+    Ok(Json(found(tag_details_of(&state, Some(id)).await?.pop())?))
 }
 
-async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
+async fn tag_details_of(state: &AppState, only: Option<i64>) -> anyhow::Result<Vec<Value>> {
     state
         .db()
-        .call(|conn| {
+        .call(move |conn| {
             let mut tags = store::catalog::list_tags(conn)?;
             tags.sort_by(|a, b| a.label.cmp(&b.label));
+            tags.retain(|t| only.is_none_or(|id| t.id == id));
             let series = store::series::list(conn)?;
             let delay = store::providers::list_delay_profiles(conn)?;
             let release = store::providers::list_release_profiles(conn)?;
@@ -79,13 +81,51 @@ async fn tag_details_all(state: &AppState) -> anyhow::Result<Vec<Value>> {
                         "restrictionIds": with(release.iter().map(|r| (r.id, &r.tags)).collect(), t.id),
                         "indexerIds": with(indexers.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
                         "downloadClientIds": with(clients.iter().map(|p| (p.id, &p.tags)).collect(), t.id),
-                        "autoTagIds": with(auto.iter().map(|a| (a.id, &a.tags)).collect(), t.id),
+                        "autoTagIds": rules_with_tag(&auto, t.id, only.is_none()),
                         "seriesIds": with(series.iter().map(|s| (s.id, &s.tags)).collect(), t.id),
                     })
                 })
                 .collect())
         })
         .await
+}
+
+/// The tags of a calendar's or the statistics' `?tags=`, ids or labels
+/// (`TagService.GetTag`): one that is not there is an error, not an answer
+/// about everything.
+pub(crate) async fn tags_asked(state: &AppState, query: &Params) -> ApiResult<Vec<i64>> {
+    let asked = query.get("tags").unwrap_or("");
+    if asked.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let known = state.db().call(|c| store::catalog::list_tags(c)).await?;
+    let server = |message: String| Err(ApiError::ServerMessage(message));
+    let mut ids = Vec::new();
+    for tag in asked.split(',') {
+        if !tag.bytes().all(|b| b.is_ascii_digit()) {
+            match known.iter().find(|t| t.label == tag) {
+                Some(t) => ids.push(t.id),
+                None => return server(format!("Didn't find tag with label {tag}")),
+            }
+        } else if tag.is_empty() {
+            // As the runtime of each words it.
+            return server(match state.personality() {
+                Personality::Sonarr => "Input string was not in a correct format.".into(),
+                _ => "The input string '' was not in a correct format.".into(),
+            });
+        } else {
+            match tag.parse::<i32>().map(i64::from) {
+                Ok(id) if known.iter().any(|t| t.id == id) => ids.push(id),
+                Ok(id) => {
+                    return Err(ApiError::ModelNotFound(format!(
+                        "Tag with ID {id} does not exist"
+                    )))
+                }
+                Err(_) => return server("Value was either too large or too small for an Int32.".into()),
+            }
+        }
+    }
+    Ok(ids)
 }
 
 // --- root folders

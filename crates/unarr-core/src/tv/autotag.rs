@@ -73,6 +73,22 @@ fn satisfied(kind: &str, body: &Value, series: &Series, root_folder_path: &str) 
     }
 }
 
+/// The rules that give the tag and, with `conditions`, those that look at it:
+/// `TagService.GetAutoTagIds`, which only the list of all tags asks.
+pub fn rules_with_tag(rules: &[AutoTagging], tag: i64, conditions: bool) -> Vec<i64> {
+    let looks_at_it = |rule: &AutoTagging| {
+        let conditions = rule.specifications.as_array().map(Vec::as_slice);
+        conditions.unwrap_or_default().iter().any(|condition| {
+            condition["type"] == "TagSpecification" && number(&condition["body"]["value"]) == Some(tag)
+        })
+    };
+    rules
+        .iter()
+        .filter(|rule| rule.tags.contains(&tag) || (conditions && looks_at_it(rule)))
+        .map(|rule| rule.id)
+        .collect()
+}
+
 /// `AutoTaggingService.GetTagChanges`: a rule matches when every group of
 /// specifications of one type does (`SpecificationMatchesGroup.DidMatch`:
 /// no required one failing, and not all of them failing); its tags are
@@ -259,6 +275,20 @@ mod tests {
         let changes = tag_changes(&rules, &s, "/tv");
         assert_eq!(changes.add, BTreeSet::from([9]));
         assert!(changes.remove.is_empty());
+    }
+
+    #[test]
+    fn a_rule_that_looks_at_a_tag_counts_in_the_list_of_tags_alone() {
+        let rules = [rule(
+            &[9],
+            false,
+            json!([spec("TagSpecification", json!({"value": 7}))]),
+        )];
+        let id = rules[0].id;
+        assert_eq!(rules_with_tag(&rules, 9, false), [id]);
+        assert_eq!(rules_with_tag(&rules, 7, true), [id]);
+        assert!(rules_with_tag(&rules, 7, false).is_empty());
+        assert!(rules_with_tag(&rules, 8, true).is_empty());
     }
 
     #[test]

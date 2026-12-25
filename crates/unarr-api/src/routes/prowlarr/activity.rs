@@ -183,8 +183,8 @@ pub async fn indexer_stats(State(state): State<AppState>, uri: Uri) -> ApiResult
             .map_err(anyhow::Error::from)?;
         ids.retain(|id| protocols.get(id).is_some_and(|p| wanted.contains(p)));
     }
-    if let Some(tags) = p.get("tags").filter(|v| !v.trim().is_empty()) {
-        let tags: Vec<i64> = tags.split(',').filter_map(|t| t.trim().parse().ok()).collect();
+    let tags = crate::routes::catalog::tags_asked(&state, &p).await?;
+    if !tags.is_empty() {
         ids.retain(|id| {
             indexers
                 .iter()

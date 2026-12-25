@@ -61,6 +61,17 @@ an original (issue #9) is an entry of its own. How a version is cut:
   - Sonarr's and Radarr's list of unmapped folders goes as deep as the folder
     format does (`{Series TitleFirstCharacter}/{Series Title}`), and
     Sonarr's has the hidden folders.
+- A backup made by hand is kept. Unarr deleted the ones older than the
+  retention whenever another was made by hand; the originals clean up only the
+  scheduled ones.
+- Sonarr does not delete a tag that a release profile still uses.
+- Sonarr checks the folder permissions and the custom colon replacement before
+  it saves them. In all three, empty folder permissions mean 755 again.
+- Sonarr and Radarr refuse a root folder they cannot write to.
+- A calendar or its feed asked for a tag that does not exist is an error. It
+  was the calendar of everything.
+- Prowlarr's statistics can be asked for a tag by its name.
+- The list of tags names the auto tagging rules that look at a tag.
 
 ## 0.3.0 — 2026-12-24
 
