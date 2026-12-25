@@ -564,7 +564,7 @@ impl ImportLists {
                                 series.title
                             );
                             series.monitored = false;
-                            store::series::update_settings(conn, &series)?;
+                            crate::tv::series::update_tags_and_settings(conn, &mut series)?;
                             updated.push(series.id);
                         }
                         SyncLevel::KeepAndTag if !series.tags.contains(&tag) => {
@@ -573,7 +573,7 @@ impl ImportLists {
                                 series.title
                             );
                             series.tags.push(tag);
-                            store::series::update_settings(conn, &series)?;
+                            crate::tv::series::update_tags_and_settings(conn, &mut series)?;
                             updated.push(series.id);
                         }
                         _ => {}
@@ -593,13 +593,49 @@ fn ids(v: &Option<Value>) -> Vec<i64> {
         .unwrap_or_default()
 }
 
-/// Whether a list item names a library series, by any id. The originals
-/// compare the ids as they are, so an item without an IMDb or a TMDB id
-/// names every series that has none either.
+/// Whether a list item names a library series, by any id. An IMDb id counts
+/// when both have one. The TMDB ids are compared as they are, as Sonarr
+/// does: an item without one names every series that has none either.
 fn names(item: &ListItem, series: &crate::model::Series) -> bool {
+    let imdb = |id: &Option<String>| id.clone().filter(|i| !i.trim().is_empty());
     item.tvdb_id == series.tvdb_id
-        || item.imdb_id == series.imdb_id
+        || imdb(&item.imdb_id).is_some_and(|i| imdb(&series.imdb_id) == Some(i))
         || item.tmdb_id == series.tmdb_id
         || ids(&series.mal_ids).contains(&item.mal_id)
         || ids(&series.anilist_ids).contains(&item.ani_list_id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_item_names_a_series_by_any_id_both_have() {
+        let mut series = crate::store::series::tests::sample(1);
+        series.tmdb_id = 1437;
+        let item = |imdb: Option<&str>| ListItem {
+            tvdb_id: 5,
+            tmdb_id: 7,
+            imdb_id: imdb.map(String::from),
+            ..Default::default()
+        };
+        assert!(names(&item(Some("tt0303461")), &series));
+        assert!(!names(&item(Some("tt1")), &series));
+        assert!(!names(&item(None), &series));
+        // Neither has an IMDb id: that names nothing.
+        for none in [None, Some(String::new())] {
+            series.imdb_id = none;
+            assert!(!names(&item(None), &series));
+            assert!(!names(&item(Some("")), &series));
+        }
+        // The TMDB ids are compared as they are.
+        series.tmdb_id = 0;
+        assert!(names(
+            &ListItem {
+                tvdb_id: 5,
+                ..Default::default()
+            },
+            &series
+        ));
+    }
 }

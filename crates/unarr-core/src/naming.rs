@@ -1294,6 +1294,48 @@ pub fn requires_episode_title(
         })
 }
 
+/// The format a file is named by: its series' type decides, the season of
+/// its first episode, and whether every episode has an absolute number.
+fn file_pattern(
+    series_type: SeriesType,
+    first_season: i64,
+    all_have_absolute: bool,
+    config: &NamingConfig,
+) -> &str {
+    match series_type {
+        SeriesType::Daily if first_season > 0 => &config.daily_episode_format,
+        SeriesType::Anime
+            if all_have_absolute || !requires_absolute_episode_number(&config.anime_episode_format) =>
+        {
+            &config.anime_episode_format
+        }
+        _ => &config.standard_episode_format,
+    }
+}
+
+/// `MinimumMediaInfoSchemaRevisions`: the schema revision the media info of
+/// a file must have for the tokens of its name. The dynamic range came with
+/// revision 5 and its type with 11, so older media info names neither.
+pub fn needed_media_info_revision(
+    series_type: SeriesType,
+    first_season: i64,
+    all_have_absolute: bool,
+    config: &NamingConfig,
+) -> Option<i64> {
+    if !config.rename_episodes {
+        return None;
+    }
+    title_re()
+        .captures_iter(file_pattern(series_type, first_season, all_have_absolute, config))
+        .filter_map(Result::ok)
+        .filter_map(|c| match simplify_token(&c[0]).as_str() {
+            "mediainfovideodynamicrange" => Some(5),
+            "mediainfovideodynamicrangetype" => Some(11),
+            _ => None,
+        })
+        .max()
+}
+
 fn replace_token(
     c: &fancy_regex::Captures<str>,
     h: &Handlers<'_>,
@@ -1429,17 +1471,12 @@ fn build(
         .collect();
     let episodes = episodes.as_slice();
 
-    let mut pattern = config.standard_episode_format.as_str();
-    if series.series_type == SeriesType::Daily && episodes[0].season_number > 0 {
-        pattern = &config.daily_episode_format;
-    }
-    if series.series_type == SeriesType::Anime
-        && (episodes.iter().all(|e| e.absolute_episode_number.is_some())
-            || !requires_absolute_episode_number(&config.anime_episode_format))
-    {
-        pattern = &config.anime_episode_format;
-    }
-
+    let pattern = file_pattern(
+        series.series_type,
+        episodes[0].season_number,
+        episodes.iter().all(|e| e.absolute_episode_number.is_some()),
+        config,
+    );
     let split: Vec<&str> = pattern.split(['\\', '/']).filter(|p| !p.is_empty()).collect();
     let mut components = Vec::new();
     for (i, split_pattern) in split.iter().enumerate() {
