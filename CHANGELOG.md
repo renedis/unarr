@@ -26,6 +26,12 @@ an original (issue #9) is an entry of its own. How a version is cut:
   boundary, such as `(?<!\bweb[ ._-]?(dl|rip)?\b.*)-(EVO)\b`, matched when
   they should not, or did not when they should: the release got the wrong
   score. They match as in the originals.
+- The languages and flags an indexer names are read as each application reads
+  them. In Radarr, Arabic became Hindi and Brazilian Portuguese became
+  Persian, *Internal* became *PTP Golden* and *Scene* became *PTP Approved*,
+  so custom formats and profiles judged a release by the wrong ones.
+- `GET /release` gives no `indexerFlags` for a usenet release, as the
+  originals.
 
 ## 0.3.0 — 2026-12-24
 

@@ -66,7 +66,13 @@ fn feed(kind: IndexerKind, mock: &Mock) -> Vec<ReleaseInfo> {
         IndexerKind::Torznab => "torznab",
     };
     let xml = std::fs::read_to_string(fixtures_dir().join(format!("indexers/{dir}/rss.xml"))).unwrap();
-    let mut releases = parse_feed(&xml, kind, &format!("{}/{dir}/api", mock.url())).unwrap();
+    let mut releases = parse_feed(
+        &xml,
+        kind,
+        &format!("{}/{dir}/api", mock.url()),
+        unarr_core::Personality::Sonarr,
+    )
+    .unwrap();
     for r in &mut releases {
         r.indexer_id = if kind == IndexerKind::Newznab { 20 } else { 21 };
         r.indexer = format!("Mock {dir}");

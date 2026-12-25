@@ -18,7 +18,13 @@ fn fixture_db() -> Db {
 
 fn feed() -> Vec<ReleaseInfo> {
     let xml = std::fs::read_to_string(unarr_mock::fixtures_dir().join("indexers/newznab/rss.xml")).unwrap();
-    let mut releases = parse_feed(&xml, IndexerKind::Newznab, "http://127.0.0.1:18989/newznab/api").unwrap();
+    let mut releases = parse_feed(
+        &xml,
+        IndexerKind::Newznab,
+        "http://127.0.0.1:18989/newznab/api",
+        unarr_core::Personality::Sonarr,
+    )
+    .unwrap();
     for r in &mut releases {
         r.indexer_id = 20;
         r.indexer = "Mock Newznab".into();
