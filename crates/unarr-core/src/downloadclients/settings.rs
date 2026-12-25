@@ -583,7 +583,7 @@ fn valid_port(port: i64) -> Option<ValidationFailure> {
 }
 
 /// `ValidUrlBase`: a path, not a URL (`^(?!\/?https?://[-_a-z0-9.]+)`).
-fn valid_url_base(app: App, url_base: &str) -> Option<ValidationFailure> {
+pub(crate) fn valid_url_base(app: App, url_base: &str) -> Option<ValidationFailure> {
     if blank(url_base) {
         return None;
     }

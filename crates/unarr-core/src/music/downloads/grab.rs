@@ -12,7 +12,7 @@ use crate::downloadclients::{
     download_release, Client, ClientError, DownloadClientDefinition, DownloadError, GrabRequest,
 };
 use crate::downloads::failed::pascal;
-use crate::downloads::grab::{format_double, release_json};
+use crate::downloads::grab::{file_flag_names, format_double, release_json};
 use crate::downloads::{GrabError, Grabbed};
 use crate::indexers::{IndexerDefinition, IndexerService};
 use crate::model::{Protocol, ProviderKind};
@@ -291,7 +291,7 @@ pub fn grab_history_data(
         "downloadForced": if remote.download_allowed { "False" } else { "True" },
         "customFormatScore": remote.custom_format_score.to_string(),
         "releaseSource": pascal(remote.release_source.as_str()),
-        "indexerFlags": release.indexer_flags.to_string(),
+        "indexerFlags": file_flag_names(release.indexer_flags),
     });
     if let Some(hash) = remote
         .parsed

@@ -11,6 +11,26 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Before you upgrade**
+
+- *Email*, *Telegram* and *Emby / Jellyfin* connections run now. If you
+  imported one, it starts sending messages and updating the library after
+  this upgrade: turn the connection off first if you do not want that.
+
+**New**
+
+- Sonarr, Radarr, Lidarr and Prowlarr send email, for every event the
+  originals send one for, with the same subjects and texts. The server's
+  certificate is judged by *Certificate Validation*, as in the originals.
+- Sonarr, Radarr, Lidarr and Prowlarr send Telegram messages, for every event
+  the originals send one for, with the same texts, links, topic and silent
+  mode. *Test* says which setting Telegram refused.
+- Sonarr, Radarr and Lidarr update the library of Emby and Jellyfin after an
+  import, a rename and a deletion, path mapping included, and send Emby's
+  notifications. *Differs* from the originals: an item in the server's
+  library whose TVDb, TMDb or TVmaze id is not a number is passed over; the
+  originals stop there and update nothing.
+
 **Changed**
 
 - Answers to unusual requests match the originals': `page` and `pageSize`
@@ -123,6 +143,17 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Media info that is too old for `{MediaInfo VideoDynamicRangeType}` or
   `{MediaInfo VideoDynamicRange}` is read again before Sonarr previews or
   does a rename. The name had no dynamic range before.
+- Lidarr keeps a pending release of a better quality when a lesser one of
+  the same album is grabbed. All of them went before, so the better release
+  that waited for its delay never came.
+- A release that Lidarr's RSS sync rejects takes only itself out of the
+  pending ones, not the same title from another indexer.
+- A pending release that waits for a download client keeps that reason in
+  Lidarr's queue when a delay applies to it as well.
+- With *Completed Download Handling* off, a finished download leaves Lidarr's
+  queue.
+- Lidarr's history names the indexer flags (`Freeleech`), and reads the
+  names in an imported history. It wrote and read their number.
 
 ## 0.3.0 — 2026-12-24
 

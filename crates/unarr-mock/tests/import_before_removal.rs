@@ -715,3 +715,38 @@ async fn lidarrs_manual_import_deletes_the_folder_after_the_notifications() {
     assert_eq!(stage.lines("seen"), ["there"]);
     assert!(!folder.exists());
 }
+
+/// `DownloadIsTrackable`: with completed download handling off a finished
+/// download leaves the queue, in the three applications.
+#[tokio::test]
+async fn a_finished_download_leaves_the_queue_without_completed_download_handling() {
+    const TITLE: &str = "Some.Release.2026.1080p.WEB-DL.H264-GRP";
+    async fn queued(app: Personality, test: &str, handling: &'static str) -> usize {
+        let s = Stage::new(app, test).await;
+        s.completed("nzo_1", TITLE, &[]);
+        s.db.call(move |conn| store::config::set_config(conn, "enableCompletedDownloadHandling", handling))
+            .await
+            .unwrap();
+        match app {
+            Personality::Sonarr => {
+                let (_, downloads) = s.sonarr().await;
+                downloads.refresh(now()).await.unwrap();
+                downloads.queue().len()
+            }
+            Personality::Radarr => {
+                let (_, downloads) = s.radarr().await;
+                downloads.refresh(now()).await.unwrap();
+                downloads.queue().len()
+            }
+            _ => {
+                let (_, downloads) = s.lidarr().await;
+                downloads.refresh(now()).await.unwrap();
+                downloads.queue().len()
+            }
+        }
+    }
+    for app in [Personality::Sonarr, Personality::Radarr, Personality::Lidarr] {
+        assert_eq!(queued(app, "handling-on", "True").await, 1, "{app:?}");
+        assert_eq!(queued(app, "handling-off", "False").await, 0, "{app:?}");
+    }
+}
