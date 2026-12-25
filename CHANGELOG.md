@@ -38,6 +38,10 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Sonarr rejects a release that does not fit on the disk of a series whose
   folder is not made yet. Before, the check was skipped.
 - The reasons for which a release is rejected come in the originals' order.
+- Custom formats, release profiles and Prowlarr's definitions read a pattern
+  as .NET does. A `[` within brackets was refused, so formats such as TRaSH's
+  *Anime Dual Audio*, *Dual Audio Asian* and *Dubs Only* could not be saved;
+  `[a-z-[aeiou]]`, `[a&&b]`, `\<` and `x{,3}` matched something else.
 
 ## 0.3.0 — 2026-12-24
 

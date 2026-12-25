@@ -285,20 +285,26 @@ pub fn release_idle(max_idle: std::time::Duration) -> usize {
     released
 }
 
+/// A specification's pattern, written for .NET. The error is what a client
+/// gets that saves one it cannot compile.
+pub fn compile(pattern: &str) -> Result<fancy_regex::Regex, String> {
+    // Seek, as for the parser's patterns (`parser::netregex`): the
+    // conditions with lookarounds, a tenth of a library's, took two thirds
+    // of the matching time, mostly to reject titles they cannot match.
+    fancy_regex::RegexBuilder::new(&crate::parser::netregex::from_dotnet(pattern))
+        .case_insensitive(true)
+        .seek(true)
+        .build()
+        .map_err(|e| e.to_string())
+}
+
 fn compiled(pattern: &str) -> Option<Arc<fancy_regex::Regex>> {
     let cache = pattern_cache();
     *last_used().lock().recover() = Some(std::time::Instant::now());
     if let Some(hit) = cache.lock().recover().get(pattern) {
         return hit.clone();
     }
-    // Seek, as for the parser's patterns (`parser::netregex`): the
-    // conditions with lookarounds, a tenth of a library's, took two thirds
-    // of the matching time, mostly to reject titles they cannot match.
-    let built = match fancy_regex::RegexBuilder::new(pattern)
-        .case_insensitive(true)
-        .seek(true)
-        .build()
-    {
+    let built = match compile(pattern) {
         Ok(re) => Some(Arc::new(re)),
         Err(e) => {
             tracing::warn!(pattern, error = %e, "custom format regex rejected");
@@ -521,6 +527,23 @@ mod tests {
         assert!(matches(&x265, &hit));
         assert!(!matches(&x265, &miss));
         assert_eq!(evaluate(&[x265], &hit).len(), 1);
+    }
+
+    /// A guide's format with a bracket within a class, which .NET takes as
+    /// it stands.
+    #[test]
+    fn a_pattern_written_for_dotnet_matches() {
+        let dual = format(
+            "Dual",
+            json!([{"type": "ReleaseTitleSpecification", "body": {"value": "[([]dual[])]", "negate": false, "required": false}}]),
+        );
+        let input = |release_title| Input {
+            release_title,
+            ..Input::default()
+        };
+        assert!(matches(&dual, &input("[Group] A Show - 01 [Dual][1080p]")));
+        assert!(!matches(&dual, &input("[Group] A Show - 01 Dual 1080p")));
+        assert!(compile("[a").is_err());
     }
 
     #[test]
