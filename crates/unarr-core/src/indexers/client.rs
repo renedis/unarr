@@ -237,7 +237,7 @@ impl IndexerClient {
                 "Indexer responded with html content. Site is likely blocked or unavailable.".into(),
             ));
         }
-        let mut releases = parse_feed(&body, kind, url)?;
+        let mut releases = parse_feed(&body, kind, url, self.personality)?;
         // Radarr 7 decodes the HTML entities left in a title; Sonarr's pin
         // does not.
         if self.personality == Personality::Radarr {

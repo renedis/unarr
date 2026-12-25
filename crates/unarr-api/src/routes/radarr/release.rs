@@ -145,7 +145,7 @@ pub fn release_resource(decision: &MovieDecision, release_weight: i64, now: Date
         );
     }
     set("protocol", json!(release.protocol.as_str()));
-    set("indexerFlags", json!(indexer_flag_names(release.indexer_flags)));
+    set("indexerFlags", json!(indexer_flag_names(release.torrent_flags())));
     set("releaseWeight", json!(release_weight));
     Value::Object(m)
 }
