@@ -2642,7 +2642,7 @@ fn bad_regex(specs: &Value) -> Option<String> {
             .and_then(|f| f.iter().find(|f| f["name"] == "value"))
             .and_then(|f| f["value"].as_str())
             .unwrap_or("");
-        if let Err(e) = fancy_regex::Regex::new(value) {
+        if let Err(e) = unarr_core::customformat::compile(value) {
             return Some(format!("Invalid pattern '{value}': {e}"));
         }
     }

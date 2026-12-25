@@ -170,110 +170,6 @@ fn expand(caps: &NetCaptures<'_, '_>, replacement: &str, out: &mut String) {
     }
 }
 
-/// The .NET named blocks (`\p{IsCyrillic}`), which fancy-regex does not
-/// know, as ranges.
-const BLOCKS: &[(&str, &str)] = &[
-    ("IsBasicLatin", "\\x{0000}-\\x{007F}"),
-    ("IsLatin-1Supplement", "\\x{0080}-\\x{00FF}"),
-    ("IsLatinExtended-A", "\\x{0100}-\\x{017F}"),
-    ("IsLatinExtended-B", "\\x{0180}-\\x{024F}"),
-    ("IsGreek", "\\x{0370}-\\x{03FF}"),
-    ("IsGreekandCoptic", "\\x{0370}-\\x{03FF}"),
-    ("IsCyrillic", "\\x{0400}-\\x{04FF}"),
-    ("IsCyrillicSupplement", "\\x{0500}-\\x{052F}"),
-    ("IsArmenian", "\\x{0530}-\\x{058F}"),
-    ("IsHebrew", "\\x{0590}-\\x{05FF}"),
-    ("IsArabic", "\\x{0600}-\\x{06FF}"),
-    ("IsThai", "\\x{0E00}-\\x{0E7F}"),
-    ("IsHangulJamo", "\\x{1100}-\\x{11FF}"),
-    ("IsHiragana", "\\x{3040}-\\x{309F}"),
-    ("IsKatakana", "\\x{30A0}-\\x{30FF}"),
-    ("IsCJKSymbolsandPunctuation", "\\x{3000}-\\x{303F}"),
-    ("IsCJKUnifiedIdeographsExtensionA", "\\x{3400}-\\x{4DBF}"),
-    ("IsCJKUnifiedIdeographs", "\\x{4E00}-\\x{9FFF}"),
-    ("IsHangulSyllables", "\\x{AC00}-\\x{D7AF}"),
-    ("IsCJKCompatibilityIdeographs", "\\x{F900}-\\x{FAFF}"),
-    ("IsHalfwidthandFullwidthForms", "\\x{FF00}-\\x{FFEF}"),
-];
-
-/// A .NET pattern as fancy-regex reads it: the named blocks made ranges;
-/// inside a character class, a `[` and the doubled `&`, `-` and `~` (set
-/// operators in Rust's syntax, plain characters in .NET's) escaped.
-pub fn translate_dotnet(pattern: &str) -> String {
-    let chars: Vec<char> = pattern.chars().collect();
-    let mut out = String::with_capacity(pattern.len() + 8);
-    let mut in_class = false;
-    let mut class_start = false;
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c == '\\' && i + 1 < chars.len() {
-            let next = chars[i + 1];
-            if (next == 'p' || next == 'P') && chars.get(i + 2) == Some(&'{') {
-                if let Some(close) = chars[i + 3..].iter().position(|&c| c == '}') {
-                    let name: String = chars[i + 3..i + 3 + close].iter().collect();
-                    if let Some((_, range)) = BLOCKS.iter().find(|(n, _)| *n == name) {
-                        let negate = if next == 'P' { "^" } else { "" };
-                        out.push_str(&format!("[{negate}{range}]"));
-                        i += 4 + close;
-                        class_start = false;
-                        continue;
-                    }
-                }
-            }
-            out.push(c);
-            out.push(next);
-            i += 2;
-            class_start = false;
-            // .NET reads a `-` beside a class shorthand as a dash, where
-            // Rust would refuse the range.
-            if in_class
-                && matches!(next, 's' | 'S' | 'd' | 'D' | 'w' | 'W')
-                && chars.get(i) == Some(&'-')
-                && chars.get(i + 1) != Some(&']')
-            {
-                out.push_str("\\-");
-                i += 1;
-            }
-            continue;
-        }
-        if in_class {
-            if c == ']' && !class_start {
-                in_class = false;
-                out.push(c);
-            } else if c == '[' {
-                out.push_str("\\[");
-            } else if matches!(c, '&' | '-' | '~') && chars.get(i + 1) == Some(&c) {
-                out.push(c);
-                out.push('\\');
-                out.push(c);
-                i += 2;
-                class_start = false;
-                continue;
-            } else {
-                out.push(c);
-            }
-            class_start = class_start && c == '^';
-            i += 1;
-            continue;
-        }
-        if c == '[' {
-            in_class = true;
-            class_start = true;
-            out.push(c);
-            if chars.get(i + 1) == Some(&'^') {
-                out.push('^');
-                i += 1;
-            }
-            i += 1;
-            continue;
-        }
-        out.push(c);
-        i += 1;
-    }
-    out
-}
-
 /// .NET regexes the definitions write, compiled with fancy-regex.
 pub fn dotnet_regex(pattern: &str) -> Result<Arc<NetRegex>, String> {
     // The definitions' patterns are a few thousand texts, each matched
@@ -283,10 +179,9 @@ pub fn dotnet_regex(pattern: &str) -> Result<Arc<NetRegex>, String> {
     if let Some(re) = cache.lock().recover().get(pattern) {
         return Ok(re.clone());
     }
-    let translated = translate_dotnet(pattern);
     let re = Arc::new(
-        NetRegex::new(&translated, false)
-            .or_else(|_| NetRegex::verbatim(&translated))
+        NetRegex::new(pattern, false)
+            .or_else(|_| NetRegex::verbatim(pattern))
             .map_err(|e| format!("Invalid pattern '{pattern}': {e}"))?,
     );
     let mut held = cache.lock().recover();

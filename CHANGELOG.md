@@ -11,6 +11,13 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Custom formats, release profiles and Prowlarr's definitions read a pattern
+  as .NET does. A `[` within brackets was refused, so formats such as TRaSH's
+  *Anime Dual Audio*, *Dual Audio Asian* and *Dubs Only* could not be saved;
+  `[a-z-[aeiou]]`, `[a&&b]`, `\<` and `x{,3}` matched something else.
+
 ## 0.3.0 — 2026-12-24
 
 **Before you upgrade**
