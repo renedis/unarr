@@ -11,6 +11,8 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-25
+
 **Before you upgrade**
 
 - *Email*, *Telegram* and *Emby / Jellyfin* connections run now. If you

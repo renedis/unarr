@@ -5,10 +5,10 @@
 # Unarr
 
 [![Latest release](https://img.shields.io/github/v/release/unarr-hq/unarr?label=release&color=6f42c1)](https://github.com/unarr-hq/unarr/releases/latest)
-[![Sonarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fsonarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Sonarr&color=007d9e)](https://github.com/Sonarr/Sonarr/releases)
-[![Radarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fradarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Radarr&color=9a6c00)](https://github.com/Radarr/Radarr/releases)
-[![Lidarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Flidarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Lidarr&color=00804a)](https://github.com/Lidarr/Lidarr/releases)
-[![Prowlarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.3.0%2Fupstream%2Fprowlarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Prowlarr&color=c95500)](https://github.com/Prowlarr/Prowlarr/releases)<br>
+[![Sonarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.4.0%2Fupstream%2Fsonarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Sonarr&color=007d9e)](https://github.com/Sonarr/Sonarr/releases)
+[![Radarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.4.0%2Fupstream%2Fradarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Radarr&color=9a6c00)](https://github.com/Radarr/Radarr/releases)
+[![Lidarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.4.0%2Fupstream%2Flidarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Lidarr&color=00804a)](https://github.com/Lidarr/Lidarr/releases)
+[![Prowlarr](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Funarr-hq%2Funarr%2Fv0.4.0%2Fupstream%2Fprowlarr.pin&search=%5Eversion%20%3D%20%28.%2B%29%24&replace=%241&flags=m&label=Prowlarr&color=c95500)](https://github.com/Prowlarr/Prowlarr/releases)<br>
 [![CI](https://github.com/unarr-hq/unarr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/unarr-hq/unarr/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
@@ -48,7 +48,7 @@ The image is `ghcr.io/unarr-hq/unarr`, for amd64, arm64 and armv7.
 |---|---|
 | `latest` | Latest stable release (recommended) |
 | `latest-full` | The same, with the tools for custom scripts |
-| `x.y.z`, `x.y.z-full` | A specific release, e.g. `0.3.0` |
+| `x.y.z`, `x.y.z-full` | A specific release, e.g. `0.4.0` |
 | `main`, `main-full` | Development build |
 
 Choose a `-full` image if you run custom scripts: it adds `bash`, `curl`,
