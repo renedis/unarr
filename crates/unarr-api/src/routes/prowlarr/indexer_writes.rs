@@ -149,17 +149,24 @@ fn get_path<'a>(settings: &'a Value, name: &str) -> &'a Value {
 }
 
 /// `IndexerResourceMapper.ToModel`: the stored indexer a resource
-/// describes; a private field sent back masked keeps the stored value.
+/// describes; a private field sent back masked keeps the stored value. No
+/// fields at all is refused (`SchemaBuilder.ReadFromSchema`).
 fn to_model(
     body: &Value,
     id: i64,
     existing: Option<&Provider>,
     now: chrono::DateTime<chrono::Utc>,
-) -> Provider {
+) -> ApiResult<Provider> {
+    let Some(fields) = body["fields"].as_array() else {
+        return Err(ApiError::ServerException {
+            message: "Object reference not set to an instance of an object.".into(),
+            exception: "System.NullReferenceException".into(),
+        });
+    };
     // The settings are the fields alone: what is not a field (the site's
     // capabilities) is gone until the indexer is enabled and saved again.
     let mut settings = json!({});
-    if let (Value::Object(map), Some(fields)) = (&mut settings, body["fields"].as_array()) {
+    if let Value::Object(map) = &mut settings {
         for field in fields {
             let Some(name) = field["name"].as_str() else {
                 continue;
@@ -177,7 +184,7 @@ fn to_model(
     let added = existing
         .and_then(|e| e.attributes["added"].as_str().map(str::to_string))
         .unwrap_or_else(|| unarr_core::time::format_utc(now));
-    Provider {
+    Ok(Provider {
         kind: KIND,
         id,
         name: body["name"].as_str().unwrap_or("").to_string(),
@@ -196,7 +203,30 @@ fn to_model(
             "appProfileId": int("appProfileId", 1),
             "downloadClientId": int("downloadClientId", 0),
         }),
+    })
+}
+
+/// `GetCachedDefinition` of a file that is not named or that no definition
+/// has.
+fn no_definition() -> ApiError {
+    ApiError::ServerException {
+        message: "Value cannot be null. (Parameter 'fileKey')".into(),
+        exception: "System.ArgumentNullException".into(),
     }
+}
+
+/// `IndexerFactory.Create`/`Update` map a Cardigann indexer's definition
+/// before they store it: one that could not be read back is refused.
+async fn check_definition(state: &AppState, p: &Provider) -> ApiResult<()> {
+    if p.implementation != "Cardigann" {
+        return Ok(());
+    }
+    let (definitions, p) = (state.prowlarr_definitions(), p.clone());
+    tokio::task::spawn_blocking(move || definitions.resource_by_id(&p))
+        .await
+        .map_err(anyhow::Error::from)?
+        .map(|_| ())
+        .ok_or_else(no_definition)
 }
 
 /// `IndexerResourceMapper.ToModel` for a Cardigann indexer: the fields the
@@ -214,8 +244,8 @@ async fn with_definition_fields(state: &AppState, body: &Value, mut p: Provider)
     let definition = tokio::task::spawn_blocking(move || definitions.load(&file))
         .await
         .map_err(anyhow::Error::from)?
-        .ok();
-    let settings = definition.and_then(|d| d.settings).unwrap_or_default();
+        .map_err(|_| no_definition())?;
+    let settings = definition.settings.unwrap_or_default();
     let standard = |name: &str| {
         name == "definitionFile"
             || name == "baseUrl"
@@ -360,7 +390,7 @@ pub async fn create(State(state): State<AppState>, request: Request) -> ApiResul
     let (params, body) = body_of(request).await?;
     let force = params.bool("forceSave", false);
     validate_resource(&state, &body, 0, true).await?;
-    let model = to_model(&body, 0, None, state.now());
+    let model = to_model(&body, 0, None, state.now())?;
     let model = with_definition_fields(&state, &body, model).await?;
     let enable = model.attributes["enable"].as_bool().unwrap_or(false);
     if enable {
@@ -369,6 +399,7 @@ pub async fn create(State(state): State<AppState>, request: Request) -> ApiResul
         verify(failures, !force)?;
     }
     let mut model = with_capabilities(&state, model).await?;
+    check_definition(&state, &model).await?;
     let id = state
         .db()
         .call(move |c| {
@@ -399,7 +430,7 @@ pub async fn update(
     let id = body["id"].as_i64().filter(|i| *i > 0).unwrap_or(id);
     validate_resource(&state, &body, id, false).await?;
     let existing = find(&state, id).await?.ok_or_else(|| not_found(KIND, id))?;
-    let model = to_model(&body, id, Some(&existing), state.now());
+    let model = to_model(&body, id, Some(&existing), state.now())?;
     let model = with_definition_fields(&state, &body, model).await?;
     let enable = model.attributes["enable"].as_bool().unwrap_or(false);
     if enable {
@@ -410,6 +441,7 @@ pub async fn update(
         }
     }
     let model = with_capabilities(&state, model).await?;
+    check_definition(&state, &model).await?;
     state
         .db()
         .call(move |c| store::providers::update_provider(c, &model))
@@ -536,6 +568,7 @@ pub async fn bulk_update(State(state): State<AppState>, request: Request) -> Api
                 }
             }
         }
+        check_definition(&state, &p).await?;
         updated.push(p);
     }
     let saved = updated.clone();
@@ -574,7 +607,7 @@ pub async fn test(State(state): State<AppState>, request: Request) -> ApiResult<
     let force = params.bool("forceTest", false);
     let id = body["id"].as_i64().unwrap_or(0);
     let existing = if id > 0 { find(&state, id).await? } else { None };
-    let model = to_model(&body, id, existing.as_ref(), state.now());
+    let model = to_model(&body, id, existing.as_ref(), state.now())?;
     let model = with_definition_fields(&state, &body, model).await?;
     validate_definition(&model, !force)?;
     let failures = test_provider(&state, &model).await?;
@@ -593,7 +626,7 @@ pub async fn action(
     let (_, body) = body_of(request).await?;
     let id = body["id"].as_i64().unwrap_or(0);
     let existing = if id > 0 { find(&state, id).await? } else { None };
-    let model = to_model(&body, id, existing.as_ref(), state.now());
+    let model = to_model(&body, id, existing.as_ref(), state.now())?;
     if model.implementation != "Cardigann" {
         return Ok(Json(json!({})));
     }
