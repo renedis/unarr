@@ -1175,6 +1175,8 @@ def plant_library(stage: Stage) -> None:
         for ext in ("mp4", "avi", "webm", "ts", "m2ts", "iso", "img", "strm", "mkv.part", "mkv.!qB", "wmv", "ogm", "rmvb", "vob", "mk3d", "divx", "zz", "srt", "exe"):
             h = home(f"ending .{ext}")
             h.file(h.usual + h.name(1, ext))
+        h = home("ending .mk3d, in the library")
+        h.file(h.usual + h.name(1, "mk3d")).known()
         h = home("no ending")
         h.file(h.usual + h.name(1)[:-4])
     else:
