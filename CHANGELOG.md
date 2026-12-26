@@ -97,6 +97,15 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Sonarr and Radarr: the terms of a release profile can be one text with
   commas, as in the originals. They were lost.
 - Lidarr: the `profileId` sent with an album is not saved, as in the original.
+- Sonarr, Radarr, Lidarr and Prowlarr: the settings of an indexer, a download
+  client, a notification, an import list, a metadata consumer, an application
+  and a condition are read by their types too. A number for a host or a text
+  for a switch is refused and nothing is saved: it was saved as it was sent.
+  A number that cannot be read is 0, and a setting sent as null has its
+  default, as in the originals. *Differs* from the originals in the refusal:
+  400 with the setting's name, not 500.
+- Prowlarr: an indexer saved with some of its settings has the defaults of the
+  others, and a setting the indexer does not have is not saved.
 
 ## 0.4.0 — 2026-12-25
 

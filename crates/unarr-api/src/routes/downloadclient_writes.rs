@@ -121,7 +121,12 @@ fn to_model(
             "Unknown implementation {implementation:?}"
         )));
     };
-    let settings = schemas::read_fields(schema, schemas::sent_fields(body)?, existing.map(|e| &e.settings));
+    let settings = schemas::read_fields(
+        personality,
+        schema,
+        schemas::sent_fields(body)?,
+        existing.map(|e| &e.settings),
+    )?;
     let mut attributes = Map::new();
     for (name, default) in ATTRIBUTES {
         let value = body.get(*name).cloned().unwrap_or(Value::Null);

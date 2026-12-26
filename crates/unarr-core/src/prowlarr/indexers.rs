@@ -188,6 +188,44 @@ pub fn is_known_implementation(implementation: &str) -> bool {
 
 // ---------------------------------------------------------------------------
 
+/// The fields of the settings an implementation's indexers have, each with
+/// the value it has in new settings; none for one Prowlarr does not have.
+pub fn settings_fields(implementation: &str) -> Option<Vec<Value>> {
+    if implementation == CARDIGANN {
+        return Some(cardigann_fields());
+    }
+    native_base(&native_entries(), implementation).map(new_settings)
+}
+
+/// The fields of a schema entry as new settings have them: the address is the
+/// entry's own.
+fn new_settings(entry: &Value) -> Vec<Value> {
+    let mut fields = entry["fields"].as_array().cloned().unwrap_or_default();
+    for field in fields.iter_mut().filter(|f| f["name"] == "baseUrl") {
+        if let Some(field) = field.as_object_mut() {
+            field.remove("value");
+        }
+    }
+    fields
+}
+
+/// The schema entry an implementation's stored indexers start from: its
+/// generic entry, not a preset.
+fn native_base<'a>(native: &'a [Value], implementation: &str) -> Option<&'a Value> {
+    let mine: Vec<&Value> = native
+        .iter()
+        .filter(|e| str_of(e, "implementation") == implementation)
+        .collect();
+    mine.iter()
+        .find(|e| str_of(e, "name").starts_with("Generic "))
+        .or_else(|| {
+            mine.iter()
+                .find(|e| str_of(e, "name") == str_of(e, "implementationName"))
+        })
+        .or_else(|| mine.first())
+        .copied()
+}
+
 fn native_entries() -> Vec<Value> {
     match serde_json::from_str::<Value>(NATIVE_SCHEMA) {
         Ok(Value::Array(entries)) => entries,
@@ -472,16 +510,9 @@ fn lookup<'a>(settings: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 /// `SchemaBuilder.ToSchema` over stored settings: each field with the
-/// stored value, a secret masked; a value the row does not have is the
-/// type's default where that is a number or a boolean, else left out.
-///
-/// Apart from `unarr_api::schemas::render_fields` on purpose: that one
-/// leaves out every value a row lacks, which is what the Sonarr and Radarr
-/// goldens show of their providers; Prowlarr's goldens show the default of
-/// a number or boolean field the stored settings lack (a field the class
-/// gained after the row was written), and this crate cannot call the API's.
-/// One shared function would change the other originals' rule without a
-/// golden of theirs to say it should.
+/// stored value, a secret masked; one the row does not have has the value of
+/// new settings. `unarr_api::schemas::render_fields` does the same: this
+/// crate cannot call it.
 fn render_fields(fields: &[Value], settings: &Value) -> Vec<Value> {
     fields
         .iter()
@@ -494,20 +525,14 @@ fn render_fields(fields: &[Value], settings: &Value) -> Vec<Value> {
                     Some("apiKey" | "password")
                 );
                 match lookup(settings, &name) {
-                    Some(Value::Null) => {
-                        obj.remove("value");
-                    }
                     Some(v) if secret && v.as_str() != Some("") => {
                         obj.insert("value".into(), json!(PRIVATE_VALUE));
                     }
                     Some(v) => {
                         obj.insert("value".into(), v.clone());
                     }
-                    None => {
-                        if !matches!(obj.get("value"), Some(Value::Bool(_) | Value::Number(_))) {
-                            obj.remove("value");
-                        }
-                    }
+                    // Its default, which is what the field has.
+                    None | Some(Value::Null) => {}
                 }
             }
             field
@@ -526,24 +551,6 @@ impl<'a> Builder<'a> {
             defs,
             native: OnceLock::new(),
         }
-    }
-
-    /// The schema entry an implementation's stored indexers start from:
-    /// its generic entry, not a preset.
-    fn native_base(&self, implementation: &str) -> Option<&Value> {
-        let native = self.native.get_or_init(native_entries);
-        let mine: Vec<&Value> = native
-            .iter()
-            .filter(|e| str_of(e, "implementation") == implementation)
-            .collect();
-        mine.iter()
-            .find(|e| str_of(e, "name").starts_with("Generic "))
-            .or_else(|| {
-                mine.iter()
-                    .find(|e| str_of(e, "name") == str_of(e, "implementationName"))
-            })
-            .or_else(|| mine.first())
-            .copied()
     }
 
     fn build(&self, row: &IndexerRow, strict: bool) -> Option<Value> {
@@ -568,12 +575,11 @@ impl<'a> Builder<'a> {
     }
 
     fn native(&self, row: &IndexerRow) -> Option<Map<String, Value>> {
-        let base = self.native_base(&row.implementation)?;
+        let base = native_base(self.native.get_or_init(native_entries), &row.implementation)?;
         let mut entry = base.as_object()?.clone();
-        let fields = base["fields"].as_array().map(Vec::as_slice).unwrap_or(&[]);
         entry.insert(
             "fields".into(),
-            Value::Array(render_fields(fields, &row.settings)),
+            Value::Array(render_fields(&new_settings(base), &row.settings)),
         );
         if matches!(row.implementation.as_str(), "Newznab" | "Torznab") {
             // `GetBaseUrlFromSettings` and `GetCapabilitiesFromSettings`.

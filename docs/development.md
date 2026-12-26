@@ -89,8 +89,10 @@ another type is refused, a name is read in any case, a member that is left
 out has its default. Unarr does the same in one place
 (`crates/unarr-api/src/bodies.rs`), from a table for each application of the
 classes, their enums and the actions that read them
-(`crates/unarr-api/src/bodies/<app>.txt`). The tables are written from the
-original's sources, never by hand. After a new pin:
+(`crates/unarr-api/src/bodies/<app>.txt`). The table also has the type of each
+setting of a provider or a condition, which a save sends in `fields`. The
+tables are written from the original's sources and the recorded schemas, never
+by hand. After a new pin, and after the schemas are recorded again:
 
     python3 -I scripts/body-types.py --app sonarr --source ../Sonarr
 

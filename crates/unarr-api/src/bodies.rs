@@ -13,7 +13,7 @@
 
 use std::sync::LazyLock;
 
-use serde_json::{Map, Number, Value};
+use serde_json::{json, Map, Number, Value};
 use unarr_core::Personality;
 
 use crate::routes::importlist_writes::lower_first;
@@ -32,6 +32,8 @@ enum Type {
     Text,
     Date,
     Span,
+    /// `KeyValuePair<string, string>`: a header of a webhook.
+    Pair,
     /// `object`: whatever it is.
     Any,
     List(Box<Type>),
@@ -72,6 +74,8 @@ struct Action {
 pub(crate) struct Bodies {
     items: Vec<Item>,
     actions: Vec<Action>,
+    /// The fields of every kind of provider settings, and of condition.
+    settings: Vec<(&'static str, Vec<Member>)>,
     /// Prowlarr's `BooleanConverter` reads 1 and 0.
     numbers_are_bools: bool,
 }
@@ -110,16 +114,20 @@ impl Bodies {
     fn new(table: &'static str, numbers_are_bools: bool) -> Self {
         let names: Vec<&str> = table
             .lines()
-            .filter(|line| !line.starts_with("body "))
+            .filter(|line| line.starts_with("type ") || line.starts_with("enum "))
             .filter_map(|line| line.split(' ').nth(1))
             .collect();
         let kind_of = |text: &'static str| Type::new(text, &names);
         let mut items: Vec<Item> = Vec::with_capacity(names.len());
         let mut actions = Vec::new();
+        let mut settings = Vec::new();
         for line in table.lines() {
             let mut words = line.split(' ');
             let (what, name) = (words.next(), words.next().unwrap_or_default());
-            let full = words.next().unwrap_or_default();
+            let full = match what {
+                Some("fields") => "",
+                _ => words.next().unwrap_or_default(),
+            };
             match what {
                 Some("body") => actions.push(Action {
                     method: name,
@@ -155,13 +163,18 @@ impl Bodies {
                             })
                         })
                         .collect();
-                    items.push(Item::Class { full, members });
+                    if what == Some("fields") {
+                        settings.push((name, members));
+                    } else {
+                        items.push(Item::Class { full, members });
+                    }
                 }
             }
         }
         let mut bodies = Bodies {
             items,
             actions,
+            settings,
             numbers_are_bools,
         };
         for at in 0..bodies.items.len() {
@@ -223,14 +236,50 @@ impl Bodies {
     /// is not in the table.
     pub(crate) fn read(&self, method: &str, path: &str, text: &[u8]) -> Option<Result<Value, Refusal>> {
         let kind = &self.action(method, path)?.kind;
-        let mut reader = Reader {
-            bodies: self,
-            text,
-            at: 0,
-            path: "$".into(),
-            depth: 0,
+        Some(Reader::new(self, text).whole(kind))
+    }
+
+    /// `SchemaBuilder.GetValueConverter`: what a field of a provider's
+    /// settings, or of a condition, holds once `value` is sent for it. A
+    /// number is read from the text of whatever is sent, and is 0 when that
+    /// is none; the rest is of its type or refused, with the reason.
+    pub(crate) fn field(&self, settings: &str, name: &str, value: Value) -> Result<Value, String> {
+        let members = self.settings.iter().find(|(s, _)| *s == settings);
+        let Some(member) = members.and_then(|(_, m)| m.iter().find(|m| m.name == name)) else {
+            return Ok(value);
         };
-        Some(reader.whole(kind))
+        let kind = &member.kind;
+        let refused = || {
+            let kind = self.name(kind).replace(".List`1", ".IEnumerable`1");
+            format!("The JSON value could not be converted to {kind}.")
+        };
+        let strict = |of: &Type, value: &Value| {
+            let text = value.to_string();
+            Reader::new(self, text.as_bytes())
+                .whole(of)
+                .map_err(|_| refused())
+        };
+        match (kind, value) {
+            (Type::Int | Type::Real(_), value) => Ok(number_of(kind, &value).unwrap_or(0.into())),
+            (Type::Nullable(of), value) => Ok(number_of(of, &value).unwrap_or(Value::Null)),
+            (Type::List(_), Value::Null) => Ok(Value::Array(Vec::new())),
+            (Type::List(of), Value::Array(items)) => items
+                .iter()
+                // `GetInt32` reads no text.
+                .map(|item| match (&**of, item) {
+                    (Type::Int, Value::String(_)) => Err(refused()),
+                    _ => strict(of, item),
+                })
+                .collect(),
+            (Type::List(of), value) if **of != Type::Pair => text_of(&value)
+                .split(',')
+                .filter(|part| !part.is_empty())
+                .map(|part| strict(of, &part.trim().into()))
+                .collect(),
+            (Type::Bool, Value::Null) => Ok(false.into()),
+            (_, Value::Null) => Ok(Value::Null),
+            (_, value) => strict(kind, &value),
+        }
     }
 
     /// The type as .NET writes it in a message.
@@ -244,6 +293,7 @@ impl Bodies {
             Type::Text => "System.String".into(),
             Type::Date => "System.DateTime".into(),
             Type::Span => "System.TimeSpan".into(),
+            Type::Pair => "System.Collections.Generic.KeyValuePair`2[System.String,System.String]".into(),
             Type::Any => "System.Object".into(),
             Type::List(of) => format!("System.Collections.Generic.List`1[{}]", self.name(of)),
             Type::Set(of) => format!("System.Collections.Generic.HashSet`1[{}]", self.name(of)),
@@ -283,6 +333,7 @@ impl Type {
             "s" => Type::Text,
             "t" => Type::Date,
             "p" => Type::Span,
+            "k" => Type::Pair,
             "o" => Type::Any,
             name => names
                 .iter()
@@ -311,7 +362,17 @@ struct Reader<'a> {
 
 type Read = Result<Value, Refusal>;
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    fn new(bodies: &'a Bodies, text: &'a [u8]) -> Self {
+        Reader {
+            bodies,
+            text,
+            at: 0,
+            path: "$".into(),
+            depth: 0,
+        }
+    }
+
     fn whole(&mut self, kind: &Type) -> Read {
         let value = self.value(kind)?;
         self.space();
@@ -391,6 +452,7 @@ impl Reader<'_> {
             (b'[', Type::Any) => self.list(&Type::Any),
             (b'{', Type::Map(of)) => self.map(of, true),
             (b'{', Type::Any) => self.map(&Type::Any, false),
+            (b'{', Type::Pair) => self.pair(),
             (b'{', Type::Named(at)) => match &self.bodies.items[*at] {
                 Item::Class { members, .. } => self.class(members),
                 Item::Enum { .. } => Err(self.refuse(kind)),
@@ -456,6 +518,21 @@ impl Reader<'_> {
             Ok(())
         })?;
         Ok(Value::Object(out))
+    }
+
+    fn pair(&mut self) -> Read {
+        let sent = self.map(&Type::Any, false)?;
+        let part = |name: &str| {
+            let (_, part) = sent
+                .as_object()?
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(name))?;
+            (part.is_string() || part.is_null()).then(|| part.clone())
+        };
+        match (part("key"), part("value")) {
+            (Some(key), Some(value)) => Ok(json!({ "key": key, "value": value })),
+            _ => Err(self.refuse(&Type::Pair)),
+        }
     }
 
     fn class(&mut self, members: &[Member]) -> Read {
@@ -567,6 +644,33 @@ fn is_time_span(text: &str) -> bool {
         && number(fraction, 9_999_999)
 }
 
+/// `ToString()` of a JSON value.
+fn text_of(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        value => value.to_string(),
+    }
+}
+
+/// `ParseInt32` and `ParseDouble` of the originals: a comma is a point, and
+/// an exponent is no number.
+fn number_of(kind: &Type, value: &Value) -> Option<Value> {
+    let text = text_of(value).trim().replace(',', ".");
+    if *kind == Type::Int {
+        return text.parse::<i32>().ok().map(Value::from);
+    }
+    let plain = text.bytes().all(|b| b.is_ascii_digit() || b"+-.".contains(&b));
+    let number = text.parse::<f64>().ok().filter(|_| plain)?;
+    // .NET writes 2.0 as 2.
+    Some(if number.fract() == 0.0 && number.abs() < 1e15 {
+        (number as i64).into()
+    } else {
+        number.into()
+    })
+}
+
 /// A number without a fraction, or a text that is one.
 fn whole_number(value: &Value) -> Option<i64> {
     match value {
@@ -578,7 +682,6 @@ fn whole_number(value: &Value) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
     use unarr_core::Personality::{Lidarr, Prowlarr, Radarr, Sonarr};
 
     use super::*;
@@ -611,6 +714,11 @@ mod tests {
                 let kinds: Vec<&str> = match line.split(' ').next() {
                     Some("type") => words.filter_map(|w| w.split(':').nth(1)).collect(),
                     Some("body") => words.collect(),
+                    Some("fields") => line
+                        .split(' ')
+                        .skip(2)
+                        .filter_map(|w| w.split(':').nth(1))
+                        .collect(),
                     Some("enum") => continue,
                     other => panic!("{other:?}"),
                 };
@@ -788,6 +896,131 @@ mod tests {
                 "The supplied value is invalid.".into()
             ))
         );
+    }
+
+    /// The fields of a provider, as `SchemaBuilder.ReadFromSchema` sets them.
+    #[test]
+    fn every_field_of_the_recorded_schemas_has_its_type() {
+        use crate::schemas::{all, SchemaKind};
+        use unarr_core::model::ProviderKind::*;
+        for personality in ALL {
+            let providers = [
+                Indexer,
+                DownloadClient,
+                Notification,
+                ImportList,
+                Metadata,
+                Application,
+                IndexerProxy,
+            ];
+            let conditions = [
+                SchemaKind::CustomFormatSpecification,
+                SchemaKind::AutoTaggingSpecification,
+            ];
+            for kind in providers.map(SchemaKind::Provider).into_iter().chain(conditions) {
+                for schema in all(personality, kind) {
+                    let of_provider = schema["configContract"].as_str();
+                    let settings = of_provider.or(schema["implementation"].as_str()).unwrap();
+                    let known = of(personality).settings.iter().find(|(s, _)| *s == settings);
+                    let (_, known) = known.unwrap_or_else(|| panic!("{personality:?} {settings}"));
+                    for field in schema["fields"].as_array().unwrap() {
+                        assert!(
+                            known.iter().any(|m| field["name"] == m.name),
+                            "{settings} {field}"
+                        );
+                    }
+                }
+            }
+        }
+        for indexer in ["Cardigann", "Newznab", "Torznab", "FileList"] {
+            let settings = format!("{indexer}Settings");
+            let (_, known) = of(Prowlarr)
+                .settings
+                .iter()
+                .find(|(s, _)| *s == settings)
+                .unwrap();
+            for field in unarr_core::prowlarr::indexers::settings_fields(indexer).unwrap() {
+                assert!(
+                    known.iter().any(|m| field["name"] == m.name),
+                    "{settings} {field}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_field_is_read_by_the_type_of_its_setting() {
+        let field = |settings: &str, name: &str, value: Value| of(Sonarr).field(settings, name, value);
+        for (sent, held) in [
+            (json!(8080), json!(8080)),
+            (json!(" 8080 "), json!(8080)),
+            (json!("x"), json!(0)),
+            (json!(1.5), json!(0)),
+            (json!(3_000_000_000_i64), json!(0)),
+            (json!(true), json!(0)),
+            (json!({}), json!(0)),
+            (Value::Null, json!(0)),
+        ] {
+            assert_eq!(field("SabnzbdSettings", "port", sent.clone()), Ok(held), "{sent}");
+        }
+        for (sent, held) in [
+            (json!("1,5"), json!(1.5)),
+            (json!(2.0), json!(2)),
+            (json!("1e3"), Value::Null),
+            (json!(""), Value::Null),
+        ] {
+            assert_eq!(
+                field("TorznabSettings", "seedCriteria.seedRatio", sent.clone()),
+                Ok(held),
+                "{sent}"
+            );
+        }
+        for (sent, held) in [
+            (json!([5030, 5040]), json!([5030, 5040])),
+            (json!("5030, 5040,"), json!([5030, 5040])),
+            (json!(5030), json!([5030])),
+            (Value::Null, json!([])),
+        ] {
+            assert_eq!(
+                field("NewznabSettings", "categories", sent.clone()),
+                Ok(held),
+                "{sent}"
+            );
+        }
+        for sent in [
+            json!("x"),
+            json!(["5030"]),
+            json!([1.5]),
+            json!([null]),
+            json!({}),
+            json!(true),
+        ] {
+            let refused = field("NewznabSettings", "categories", sent.clone()).unwrap_err();
+            assert!(
+                refused.contains("IEnumerable`1[System.Int32]"),
+                "{sent}: {refused}"
+            );
+        }
+        assert_eq!(
+            field("NtfySettings", "topics", json!("a, b")),
+            Ok(json!(["a", "b"]))
+        );
+        assert!(field("NtfySettings", "topics", json!([1])).is_err());
+        assert_eq!(field("SabnzbdSettings", "host", Value::Null), Ok(Value::Null));
+        assert!(field("SabnzbdSettings", "host", json!(5)).is_err());
+        assert_eq!(field("SabnzbdSettings", "useSsl", Value::Null), Ok(json!(false)));
+        assert!(field("SabnzbdSettings", "useSsl", json!("true")).is_err());
+        assert_eq!(
+            of(Prowlarr).field("SabnzbdSettings", "useSsl", json!(1)),
+            Ok(json!(true))
+        );
+        let headers = |value: Value| field("WebhookSettings", "headers", value);
+        assert_eq!(
+            headers(json!([{"Key": "a", "value": "b"}])),
+            Ok(json!([{"key": "a", "value": "b"}]))
+        );
+        assert!(headers(json!([{"key": "a"}])).is_err());
+        assert!(headers(json!("a")).is_err());
     }
 
     #[test]

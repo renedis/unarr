@@ -9,13 +9,16 @@
 
 use std::sync::OnceLock;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
 use unarr_core::model::ProviderKind;
+use unarr_core::store::providers::without_nulls;
 use unarr_core::validation::ValidationFailure;
 use unarr_core::Personality;
 
+use crate::bodies;
 use crate::error::{ApiError, ApiResult};
+use crate::routes::settings_writes::upper_first;
 
 /// The recorded schema documents of one application; `[]` for a kind the
 /// application does not have.
@@ -154,13 +157,11 @@ pub fn render_fields(schema: &Value, settings: &Value) -> Vec<Value> {
                         let name = obj.get("name").and_then(Value::as_str).unwrap_or("").to_string();
                         let privacy = obj.get("privacy").and_then(Value::as_str).unwrap_or("normal");
                         match lookup_path(settings, &name) {
-                            Some(Value::Null) => {
-                                obj.remove("value");
-                            }
                             // A setting the stored document lacks is its
                             // class's default, which is what the schema
-                            // shows (a newer field, a row written before it).
-                            None => {}
+                            // shows (a newer field, a row written before it,
+                            // one sent as null).
+                            None | Some(Value::Null) => {}
                             Some(v)
                                 if matches!(privacy, "apiKey" | "password")
                                     && v.as_str().is_some_and(|s| !s.is_empty()) =>
@@ -191,15 +192,11 @@ pub fn sent_fields(resource: &Value) -> ApiResult<&Value> {
     }
 }
 
-/// `SchemaBuilder.ReadFromSchema`: settings from a `fields` list. Every
-/// schema field starts at its default (the value the schema endpoint shows),
-/// each field sent overrides it, converted to the default's JSON type as the
-/// originals convert by property type; a masked secret (`********`) keeps
-/// the existing value. Fields the schema does not know are ignored.
-pub fn read_fields(schema: &Value, fields: &Value, existing: Option<&Value>) -> Value {
+/// New settings: every field of the schema at its default, the value the
+/// schema endpoint shows, as they are stored.
+pub fn default_settings(schema: &Value) -> Map<String, Value> {
     let mut settings = Map::new();
-    let schema_fields = schema["fields"].as_array().cloned().unwrap_or_default();
-    for f in &schema_fields {
+    for f in schema["fields"].as_array().into_iter().flatten() {
         if let Some(name) = f["name"].as_str() {
             set_path(
                 &mut settings,
@@ -208,6 +205,30 @@ pub fn read_fields(schema: &Value, fields: &Value, existing: Option<&Value>) -> 
             );
         }
     }
+    match without_nulls(settings.into()) {
+        Value::Object(settings) => settings,
+        _ => Map::new(),
+    }
+}
+
+/// `SchemaBuilder.ReadFromSchema`: settings from a `fields` list. Every
+/// schema field starts at its default (the value the schema endpoint shows),
+/// each field sent overrides it, read by the type of the setting; a masked
+/// secret (`********`) keeps the existing value. Fields the schema does not
+/// know are ignored.
+pub fn read_fields(
+    personality: Personality,
+    schema: &Value,
+    fields: &Value,
+    existing: Option<&Value>,
+) -> ApiResult<Value> {
+    // A condition has no contract: its class holds its fields itself.
+    let contract = schema["configContract"]
+        .as_str()
+        .or_else(|| schema["implementation"].as_str())
+        .unwrap_or_default();
+    let mut settings = default_settings(schema);
+    let schema_fields = schema["fields"].as_array().map_or(&[][..], Vec::as_slice);
     let empty = Map::new();
     let existing = existing.and_then(Value::as_object).unwrap_or(&empty);
     for sent in fields.as_array().map(Vec::as_slice).unwrap_or(&[]) {
@@ -222,46 +243,20 @@ pub fn read_fields(schema: &Value, fields: &Value, existing: Option<&Value>) -> 
         let value = if matches!(privacy, "apiKey" | "password") && value.as_str() == Some("********") {
             lookup_path(existing, name).cloned().unwrap_or(Value::Null)
         } else {
-            convert_like(schema_field, value)
+            bodies::of(personality)
+                .field(contract, name, value.clone())
+                .map_err(|refused| {
+                    let property = upper_first(name);
+                    ApiError::Validation(vec![ValidationFailure::setting(&property, &refused, value)])
+                })?
         };
-        set_path(&mut settings, name, value);
-    }
-    Value::Object(settings)
-}
-
-/// Convert `value` to the type the schema field declares (`type`, `isFloat`
-/// and the default's JSON type), as the schema reader converts a field to
-/// its property type.
-fn convert_like(field: &Value, value: Value) -> Value {
-    let default = field.get("value").filter(|v| !v.is_null());
-    let kind = field["type"].as_str().unwrap_or("textbox");
-    let is_float = field["isFloat"].as_bool().unwrap_or(false)
-        || matches!(default, Some(Value::Number(n)) if n.is_f64());
-    let numeric = kind == "number" || matches!(default, Some(Value::Number(_)));
-    let boolean = kind == "checkbox" || matches!(default, Some(Value::Bool(_)));
-    let list = matches!(default, Some(Value::Array(_)));
-    match value {
-        Value::String(s) if numeric => {
-            let s = s.trim();
-            if s.is_empty() {
-                Value::Null
-            } else if is_float || s.contains('.') {
-                s.parse::<f64>().map(|f| json!(f)).unwrap_or(Value::Null)
-            } else {
-                s.parse::<i64>().map(|i| json!(i)).unwrap_or(Value::Null)
-            }
+        // A null in the place of a default is for the rules to see: it is not
+        // stored, and the default again when it is read.
+        if !value.is_null() || lookup_path(&settings, name).is_some() {
+            set_path(&mut settings, name, value);
         }
-        Value::Null if numeric && default.is_some() => json!(0),
-        Value::String(s) if boolean => json!(s.trim().eq_ignore_ascii_case("true")),
-        Value::Null if boolean => json!(false),
-        Value::String(s) if list => Value::Array(
-            s.split(',')
-                .filter_map(|p| p.trim().parse::<i64>().ok().map(|i| json!(i)))
-                .collect(),
-        ),
-        Value::Null if list => json!([]),
-        v => v,
     }
+    Ok(Value::Object(settings))
 }
 
 /// `seedCriteria.seedRatio` writes `settings.seedCriteria.seedRatio`.
@@ -293,6 +288,8 @@ fn lookup_path<'a>(settings: &'a Map<String, Value>, name: &str) -> Option<&'a V
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// Every kind of schema, in the order of their cells in [`all`].
@@ -429,6 +426,7 @@ mod tests {
         )
         .unwrap();
         let settings = read_fields(
+            Personality::Sonarr,
             torznab,
             &json!([
                 {"name": "baseUrl", "value": "http://127.0.0.1:18989/torznab"},
@@ -439,7 +437,8 @@ mod tests {
                 {"name": "unknownField", "value": 1},
             ]),
             Some(&json!({"apiKey": "kept"})),
-        );
+        )
+        .unwrap();
         assert_eq!(settings["baseUrl"], "http://127.0.0.1:18989/torznab");
         assert_eq!(settings["apiKey"], "kept");
         assert_eq!(settings["apiPath"], "/api");
@@ -454,7 +453,8 @@ mod tests {
             "Newznab",
         )
         .unwrap();
-        let fresh = read_fields(newznab, &json!([{"name": "apiKey", "value": "********"}]), None);
+        let masked = json!([{"name": "apiKey", "value": "********"}]);
+        let fresh = read_fields(Personality::Sonarr, newznab, &masked, None).unwrap();
         assert_eq!(fresh["apiKey"], Value::Null);
     }
 

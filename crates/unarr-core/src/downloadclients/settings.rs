@@ -534,10 +534,12 @@ fn blank(s: &str) -> bool {
     s.trim().is_empty()
 }
 
+/// A setting that is left out has its default. One that is null was just sent
+/// (none is stored), and is empty to the rules.
 fn text_or(v: &Value, key: &str, default: &str) -> String {
-    match &v[key] {
-        Value::Null => default.to_string(),
-        _ => text(v, key),
+    match v.get(key) {
+        None => default.to_string(),
+        Some(_) => text(v, key),
     }
 }
 

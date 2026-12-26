@@ -87,7 +87,12 @@ fn to_model(state: &AppState, body: &Value, id: i64, existing: Option<&Provider>
             exception: "System.ArgumentNullException".into(),
         });
     };
-    let settings = schemas::read_fields(schema, schemas::sent_fields(body)?, existing.map(|e| &e.settings));
+    let settings = schemas::read_fields(
+        state.personality(),
+        schema,
+        schemas::sent_fields(body)?,
+        existing.map(|e| &e.settings),
+    )?;
     let mut attributes = Map::new();
     attributes.insert("enable".into(), json!(body["enable"].as_bool().unwrap_or(false)));
     Ok(Provider {
@@ -229,7 +234,7 @@ pub fn insert_missing_consumers(
                 .to_string(),
             implementation: implementation.to_string(),
             config_contract: schema["configContract"].as_str().unwrap_or("").to_string(),
-            settings: schemas::read_fields(schema, &Value::Null, None),
+            settings: schemas::default_settings(schema).into(),
             tags: Vec::new(),
             attributes: json!({"enable": false}),
         };

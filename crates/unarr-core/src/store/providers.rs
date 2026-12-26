@@ -3,6 +3,7 @@
 
 use chrono::{DateTime, Utc};
 use rusqlite::{named_params, params, Connection, Row};
+use serde_json::Value;
 
 use super::{from_json, parse_enum, parse_ts_precise, to_json, ts_precise};
 use crate::model::{
@@ -11,12 +12,13 @@ use crate::model::{
 };
 
 pub fn insert_provider(conn: &Connection, p: &Provider) -> anyhow::Result<()> {
+    let settings = without_nulls(p.settings.clone());
     conn.execute(
         "INSERT INTO providers (kind, id, name, implementation, config_contract, settings, tags, attributes)
          VALUES (:kind, :id, :name, :implementation, :config_contract, :settings, :tags, :attributes)",
         named_params! {
             ":kind": p.kind.as_str(), ":id": p.id, ":name": p.name, ":implementation": p.implementation,
-            ":config_contract": p.config_contract, ":settings": to_json(&p.settings)?,
+            ":config_contract": p.config_contract, ":settings": to_json(&settings)?,
             ":tags": to_json(&p.tags)?, ":attributes": to_json(&p.attributes)?,
         },
     )?;
@@ -28,6 +30,19 @@ pub fn insert_provider(conn: &Connection, p: &Provider) -> anyhow::Result<()> {
         set_provider_sequence(conn, p.kind, p.id)?;
     }
     Ok(())
+}
+
+/// Settings as the originals write them (`JsonIgnoreCondition.WhenWritingNull`):
+/// one that is null is left out, and has its default when it is read again.
+pub fn without_nulls(settings: Value) -> Value {
+    match settings {
+        Value::Object(members) => members
+            .into_iter()
+            .filter(|(_, value)| !value.is_null())
+            .map(|(name, value)| (name, without_nulls(value)))
+            .collect(),
+        other => other,
+    }
 }
 
 /// The `meta` key holding the last id handed out for a provider kind.
@@ -57,13 +72,14 @@ pub fn set_provider_sequence(conn: &Connection, kind: ProviderKind, last_id: i64
 
 /// Replace every column of an existing provider; `false` when there is none.
 pub fn update_provider(conn: &Connection, p: &Provider) -> anyhow::Result<bool> {
+    let settings = without_nulls(p.settings.clone());
     let n = conn.execute(
         "UPDATE providers SET name = :name, implementation = :implementation, config_contract = :config_contract,
             settings = :settings, tags = :tags, attributes = :attributes
          WHERE kind = :kind AND id = :id",
         named_params! {
             ":kind": p.kind.as_str(), ":id": p.id, ":name": p.name, ":implementation": p.implementation,
-            ":config_contract": p.config_contract, ":settings": to_json(&p.settings)?,
+            ":config_contract": p.config_contract, ":settings": to_json(&settings)?,
             ":tags": to_json(&p.tags)?, ":attributes": to_json(&p.attributes)?,
         },
     )?;
@@ -91,7 +107,7 @@ fn provider_from_row(row: &Row) -> anyhow::Result<Provider> {
         name: row.get("name")?,
         implementation: row.get("implementation")?,
         config_contract: row.get("config_contract")?,
-        settings: from_json(row.get("settings")?)?,
+        settings: without_nulls(from_json(row.get("settings")?)?),
         tags: from_json::<Vec<i64>>(row.get("tags")?)?,
         attributes: from_json(row.get("attributes")?)?,
     })

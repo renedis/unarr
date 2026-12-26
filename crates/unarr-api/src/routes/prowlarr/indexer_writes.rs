@@ -7,20 +7,22 @@ use axum::extract::{Path, Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use unarr_core::model::{Provider, ProviderKind};
+use unarr_core::prowlarr::indexers::settings_fields;
 use unarr_core::prowlarr::service::NabIndexer;
 use unarr_core::store;
 use unarr_core::validation::{self, ValidationFailure};
+use unarr_core::Personality;
 
 use super::indexers::not_found;
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
 use crate::routes::limits;
+use crate::schemas;
 use crate::state::AppState;
 
 const KIND: ProviderKind = ProviderKind::Indexer;
-const PRIVATE_VALUE: &str = "********";
 
 async fn body_of(request: Request) -> ApiResult<(Params, Value)> {
     let params = Params::from_uri(request.uri());
@@ -98,28 +100,6 @@ async fn validate_resource(state: &AppState, body: &Value, id: i64, post: bool) 
     }
 }
 
-/// Set `value` at the dotted `name` of `settings`.
-fn set_path(settings: &mut Map<String, Value>, name: &str, value: Value) {
-    match name.split_once('.') {
-        Some((head, rest)) => {
-            let child = settings.entry(head.to_string()).or_insert_with(|| json!({}));
-            if !child.is_object() {
-                *child = json!({});
-            }
-            if let Value::Object(map) = child {
-                set_path(map, rest, value);
-            }
-        }
-        None => {
-            settings.insert(name.to_string(), value);
-        }
-    }
-}
-
-fn get_path<'a>(settings: &'a Value, name: &str) -> &'a Value {
-    name.split('.').fold(settings, |v, key| &v[key])
-}
-
 /// `IndexerResourceMapper.ToModel`: the stored indexer a resource
 /// describes; a private field sent back masked keeps the stored value. No
 /// fields at all is refused (`SchemaBuilder.ReadFromSchema`).
@@ -129,29 +109,19 @@ fn to_model(
     existing: Option<&Provider>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> ApiResult<Provider> {
-    let Some(fields) = body["fields"].as_array() else {
+    if !body["fields"].is_array() {
         return Err(ApiError::ServerException {
             message: "Object reference not set to an instance of an object.".into(),
             exception: "System.NullReferenceException".into(),
         });
-    };
+    }
     // The settings are the fields alone: what is not a field (the site's
     // capabilities) is gone until the indexer is enabled and saved again.
-    let mut settings = json!({});
-    if let Value::Object(map) = &mut settings {
-        for field in fields {
-            let Some(name) = field["name"].as_str() else {
-                continue;
-            };
-            let mut value = field.get("value").cloned().unwrap_or(Value::Null);
-            if value.as_str() == Some(PRIVATE_VALUE) {
-                value = existing
-                    .map(|e| get_path(&e.settings, name).clone())
-                    .unwrap_or(Value::Null);
-            }
-            set_path(map, name, value);
-        }
-    }
+    let implementation = body["implementation"].as_str().unwrap_or_default();
+    let fields = settings_fields(implementation).unwrap_or_default();
+    let schema = json!({"configContract": body["configContract"], "fields": fields});
+    let stored = existing.map(|e| &e.settings);
+    let settings = schemas::read_fields(Personality::Prowlarr, &schema, &body["fields"], stored)?;
     let int = |key: &str, default: i64| body[key].as_i64().unwrap_or(default);
     let added = existing
         .and_then(|e| e.attributes["added"].as_str().map(str::to_string))

@@ -15,13 +15,17 @@ The output, one item a line::
     enum <name> <full .NET name> <member>[=<number>] ...
     type <name> <full .NET name> <member>:<type>[=<value left out>] ...
     body <method> <path> <type> [json]
+    fields <settings or condition> <field>:<type> ...
 
 Types: ``b`` bool, ``i`` int, ``l`` long, ``u`` uint, ``d`` double, ``f`` float,
-``m`` decimal, ``s`` string, ``t`` DateTime, ``p`` TimeSpan, ``o`` object, a name of the file,
-``[..]`` List, ``<..>`` HashSet, ``{..}`` Dictionary; ``?`` can be null. The
-value left out is ``~`` when the original does not write the default either.
+``m`` decimal, ``s`` string, ``t`` DateTime, ``p`` TimeSpan, ``o`` object, ``k`` a
+pair of strings, a name of the file, ``[..]`` List, ``<..>`` HashSet, ``{..}``
+Dictionary; ``?`` can be null. The value left out is ``~`` when the original does
+not write the default either.
 With ``json`` the action answers a refusal as ``application/json`` too
-(``[Produces]``), not as ``application/problem+json``.
+(``[Produces]``), not as ``application/problem+json``. The ``fields`` are those of
+the recorded schemas (``crates/unarr-api/schemas``): the members with a
+``[FieldDefinition]``, those of settings within settings after a dot.
 """
 
 from __future__ import annotations
@@ -34,9 +38,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "crates/unarr-api/src/bodies"
+SCHEMAS = REPO / "crates/unarr-api/schemas"
+NATIVE = REPO / "crates/unarr-core/definitions/prowlarr-native-schema.json"
 CSHARP = {"bool": "b", "int": "i", "long": "l", "double": "d", "float": "f", "string": "s", "DateTime": "t",
           "TimeSpan": "p", "object": "o", "decimal": "m", "uint": "u", "dynamic": "o",
-          "ExpandoObject": "{o}"}
+          "ExpandoObject": "{o}", "KeyValuePair<string, string>": "k"}
 NUMBERS = {"b": "false", "i": "0", "l": "0", "u": "0", "m": "0", "d": "0", "f": "0"}
 # The body names the command, and the rest is read as that command's own
 # class: `routes/command.rs` does it.
@@ -135,6 +141,20 @@ class Sources:
         found = re.findall(r"JsonIgnoreCondition\.WhenWritingDefault\)\]\s*public [^;={(]*?(\w+)\s*\{", one[2])
         return {camel(n) for n in found}.union(*(self.unwritten(p) for p in self.parents(one[1])))
 
+    def fields(self, one, prefix: str = "") -> dict[str, str]:
+        """``SchemaBuilder.GetFieldMapping``: the fields, with their C# type."""
+        out: dict[str, str] = {}
+        for parent in self.parents(one[1]):
+            out |= self.fields(parent, prefix)
+        text = r'"(?:[^"\\]|\\.)*"'
+        for kind, name in re.findall(
+                rf"\[FieldDefinition\((?:[^\"\]]|{text})*\)\]\s*(?:\[[^\n]*\]\s*)*"
+                r"public (?:virtual |override |new )*([\w.<>?, ]+?) (\w+)\s*(?:\{|=>)", one[2]):
+            within = [c for c in self.classes.get(kind, ()) if "FieldDefinition(" in c[2]]
+            name = name[0].lower() + name[1:]  # not `JsonNamingPolicy`: `aPIKey`
+            out |= self.fields(within[0], f"{name}.") if within else {prefix + name: kind}
+        return out
+
     def values(self, one) -> dict[str, str]:
         """What a new object has, other than the defaults of the types."""
         out: dict[str, str] = {}
@@ -213,6 +233,32 @@ class Writer:
             words.append(f"{member}:{kind}" + (f"={value}" if value not in (None, NUMBERS.get(kind)) else ""))
         self.lines[name] = f"type {name} {one[0]} {' '.join(words)}"
 
+    def fields_line(self, name: str, fields: dict[str, str]) -> str:
+        return " ".join(["fields", name, *(f"{n}:{self.of(k)}" for n, k in fields.items())])
+
+    def settings(self, app: str) -> list[str]:
+        """The fields of every kind of settings and condition in the recorded schemas."""
+        lines: dict[str, str] = {}
+        paths = sorted((SCHEMAS / app).glob("*-schema.json"))
+        if app == "prowlarr":
+            paths.append(NATIVE)
+            # The one kind of indexer that is not in the recorded list.
+            cardigann = self.sources.fields(self.sources.classes["CardigannSettings"][0])
+            lines["CardigannSettings"] = self.fields_line("CardigannSettings", cardigann)
+        for path in paths:
+            entries = json.loads(path.read_text())
+            for entry in entries if isinstance(entries, list) else ():
+                name = entry.get("configContract") or entry["implementation"]
+                wanted = {field["name"] for field in entry["fields"]}
+                found = [self.sources.fields(c) for c in self.sources.classes.get(name, ())]
+                fields = next((f for f in found if f.keys() == wanted), None)
+                if fields is None:
+                    raise SystemExit(f"{name}: the fields are not those of {path.name}")
+                line = self.fields_line(name, fields)
+                if lines.setdefault(name, line) != line:
+                    raise SystemExit(f"{name}: two of that name")
+        return list(lines.values())
+
     def body(self, schema: dict) -> str:
         if schema.get("type") == "array":
             return f"[{self.body(schema['items'])}]"
@@ -237,8 +283,9 @@ def main() -> None:
                 plain = " json" if sources.plain(action["tags"][0], method.upper(), path) else ""
                 bodies.append(f"body {method.upper()} {path} {writer.body(body['schema'])}{plain}")
     OUT.mkdir(exist_ok=True)
-    (OUT / f"{args.app}.txt").write_text("\n".join(sorted(writer.lines.values()) + sorted(bodies)) + "\n")
-    print(f"{args.app}: {len(bodies)} bodies, {len(writer.lines)} types")
+    fields = writer.settings(args.app)
+    (OUT / f"{args.app}.txt").write_text("\n".join(sorted(writer.lines.values()) + sorted(bodies) + sorted(fields)) + "\n")
+    print(f"{args.app}: {len(bodies)} bodies, {len(writer.lines)} types, {len(fields)} settings and conditions")
 
 
 if __name__ == "__main__":

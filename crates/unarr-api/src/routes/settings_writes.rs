@@ -2451,30 +2451,33 @@ pub async fn exclusion_bulk_delete(
 
 /// API specifications to the stored `[{type, body}]`: the schema's fields
 /// read into the body, with the condition's own flags beside them.
-fn stored_specifications(personality: unarr_core::Personality, kind: SchemaKind, specs: &Value) -> Value {
+fn stored_specifications(
+    personality: unarr_core::Personality,
+    kind: SchemaKind,
+    specs: &Value,
+) -> ApiResult<Value> {
     let list = specs.as_array().cloned().unwrap_or_default();
-    Value::Array(
-        list.iter()
-            .map(|spec| {
-                let implementation = spec["implementation"].as_str().unwrap_or("");
-                let mut body = match schemas::lookup(personality, kind, implementation) {
-                    Some(schema) => {
-                        let mut b = schemas::read_fields(schema, &spec["fields"], None);
-                        b["implementationName"] = schema["implementationName"].clone();
-                        if schema.get("infoLink").is_some() {
-                            b["infoLink"] = schema["infoLink"].clone();
-                        }
-                        b
+    list.iter()
+        .map(|spec| {
+            let implementation = spec["implementation"].as_str().unwrap_or("");
+            let mut body = match schemas::lookup(personality, kind, implementation) {
+                Some(schema) => {
+                    let read = schemas::read_fields(personality, schema, &spec["fields"], None)?;
+                    let mut b = store::providers::without_nulls(read);
+                    b["implementationName"] = schema["implementationName"].clone();
+                    if schema.get("infoLink").is_some() {
+                        b["infoLink"] = schema["infoLink"].clone();
                     }
-                    None => json!({}),
-                };
-                body["name"] = spec["name"].clone();
-                body["negate"] = json!(spec["negate"].as_bool().unwrap_or(false));
-                body["required"] = json!(spec["required"].as_bool().unwrap_or(false));
-                json!({"type": implementation, "body": body})
-            })
-            .collect(),
-    )
+                    b
+                }
+                None => json!({}),
+            };
+            body["name"] = spec["name"].clone();
+            body["negate"] = json!(spec["negate"].as_bool().unwrap_or(false));
+            body["required"] = json!(spec["required"].as_bool().unwrap_or(false));
+            Ok(json!({"type": implementation, "body": body}))
+        })
+        .collect()
 }
 
 /// `Name` not empty and unique, then the rules the two controllers share.
@@ -2554,7 +2557,7 @@ fn auto_tagging_row(
             personality,
             SchemaKind::AutoTaggingSpecification,
             &body["specifications"],
-        ),
+        )?,
     })
 }
 
@@ -2680,7 +2683,7 @@ fn custom_format_row(personality: unarr_core::Personality, body: &Value, id: i64
             personality,
             SchemaKind::CustomFormatSpecification,
             &body["specifications"],
-        )
+        )?
         .into(),
     })
 }

@@ -427,7 +427,7 @@ pub(crate) fn check_specifications(
             Some(own) if own.is_empty() => &Value::Null,
             _ => schemas::sent_fields(spec)?,
         };
-        let settings = schemas::read_fields(schema, fields, None);
+        let settings = schemas::read_fields(personality, schema, fields, None)?;
         let failures: Vec<_> = demands(personality, kind, implementation)
             .iter()
             .filter_map(|demand| unmet(demand, schema, &settings))

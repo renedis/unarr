@@ -849,3 +849,155 @@ async fn a_row_is_not_saved_without_what_its_table_needs() {
     let (status, answer) = send(&state, "POST", "releaseprofile", &profile).await;
     assert_eq!(status, 400, "{answer}");
 }
+
+/// A field of a provider's settings, by the type it has there: the original
+/// reads a number out of anything, and fails on the rest.
+#[tokio::test]
+async fn a_field_of_another_type_stores_nothing() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let before = get(&state, "downloadclient").await;
+        let client = first(&before);
+        let url = format!("downloadclient/{}?forceSave=true", client["id"]);
+        let with = |name: &str, value: Value| {
+            let mut client = client.clone();
+            let fields = client["fields"].as_array_mut().unwrap();
+            let field = fields.iter_mut().find(|f| f["name"] == name).unwrap();
+            field["value"] = value;
+            client
+        };
+        for (name, value, kind) in [
+            ("host", json!(5), "System.String"),
+            ("host", json!(true), "System.String"),
+            ("useSsl", json!("true"), "System.Boolean"),
+            ("useSsl", json!({}), "System.Boolean"),
+        ] {
+            let (status, answer) = send(&state, "PUT", &url, &with(name, value.clone())).await;
+            let case = format!("{app} {name} {value}: {answer}");
+            assert_eq!(status, 400, "{case}");
+            assert!(
+                answer[0]["errorMessage"].as_str().unwrap().contains(kind),
+                "{case}"
+            );
+            assert_eq!(get(&state, "downloadclient").await, before, "{case}");
+        }
+        let (status, answer) = send(&state, "PUT", &url, &with("port", json!("8081"))).await;
+        assert_eq!(status, 202, "{app}: {answer}");
+        let after = first(&get(&state, "downloadclient").await);
+        let port = after["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == "port");
+        assert_eq!(port.unwrap()["value"], 8081, "{app}");
+        // A null breaks the rules of a client that is on. One that is off has
+        // none: no null is stored, it is the default when it is read again.
+        let before = get(&state, "downloadclient").await;
+        let mut client = with("host", Value::Null);
+        client["enable"] = json!(true);
+        let (status, answer) = send(&state, "PUT", &url, &client).await;
+        assert_eq!(status, 400, "{app}: {answer}");
+        assert_eq!(answer[0]["propertyName"], "Host", "{app}: {answer}");
+        assert_eq!(get(&state, "downloadclient").await, before, "{app}");
+        client["enable"] = json!(false);
+        let (status, answer) = send(&state, "PUT", &url, &client).await;
+        assert_eq!(status, 202, "{app}: {answer}");
+        client["name"] = json!("Another");
+        client["id"] = json!(0);
+        let (status, answer) = send(&state, "POST", "downloadclient?forceSave=true", &client).await;
+        assert_eq!(status, 201, "{app}: {answer}");
+        let fields = answer["fields"].as_array().unwrap();
+        let host = fields.iter().find(|f| f["name"] == "host");
+        assert_eq!(host.unwrap()["value"], "localhost", "{app}");
+        let after = first(&get(&state, "downloadclient").await);
+        let host = after["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == "host");
+        assert_eq!(host.unwrap()["value"], "localhost", "{app}");
+    }
+}
+
+/// Prowlarr's indexers, whose settings are not in the recorded schemas.
+#[tokio::test]
+async fn an_indexer_of_prowlarr_has_its_settings_by_type() {
+    let state = state(Prowlarr);
+    let before = get(&state, "indexer").await;
+    let indexer = first(&before);
+    let url = format!("indexer/{}?forceSave=true", indexer["id"]);
+    let with = |name: &str, value: Value| {
+        let mut indexer = indexer.clone();
+        let fields = indexer["fields"].as_array_mut().unwrap();
+        fields.retain(|f| f["name"] != name);
+        fields.push(json!({"name": name, "value": value}));
+        indexer
+    };
+    let (status, answer) = send(&state, "PUT", &url, &with("baseUrl", json!(5))).await;
+    assert_eq!(status, 400, "{answer}");
+    assert_eq!(answer[0]["propertyName"], "BaseUrl", "{answer}");
+    assert_eq!(get(&state, "indexer").await, before);
+    for (sent, held) in [
+        (json!("1"), json!(1)),
+        (json!("x"), json!(0)),
+        (Value::Null, json!(0)),
+    ] {
+        let (status, answer) = send(
+            &state,
+            "PUT",
+            &url,
+            &with("baseSettings.limitsUnit", sent.clone()),
+        )
+        .await;
+        assert_eq!(status, 202, "{sent}: {answer}");
+        let after = first(&get(&state, "indexer").await);
+        let unit = after["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == "baseSettings.limitsUnit");
+        assert_eq!(unit.unwrap()["value"], held, "{sent}");
+    }
+    // One of the application's own classes, sent without some of its fields.
+    let newznab = get(&state, "indexer").await;
+    let newznab = newznab.as_array().unwrap().iter();
+    let mut newznab = newznab
+        .clone()
+        .find(|i| i["implementation"] == "Newznab")
+        .unwrap()
+        .clone();
+    let fields = newznab["fields"].as_array_mut().unwrap();
+    fields.retain(|f| f["name"] != "apiPath" && f["name"] != "vipExpiration");
+    fields.push(json!({"name": "notASetting", "value": 1}));
+    let url = format!("indexer/{}?forceSave=true", newznab["id"]);
+    let (status, answer) = send(&state, "PUT", &url, &newznab).await;
+    assert_eq!(status, 202, "{answer}");
+    let value = |name: &str| {
+        let fields = answer["fields"].as_array().unwrap();
+        fields
+            .iter()
+            .find(|f| f["name"] == name)
+            .map(|f| f["value"].clone())
+    };
+    assert_eq!(value("apiPath"), Some(json!("/api")), "{answer}");
+    assert_eq!(value("vipExpiration"), Some(json!("")), "{answer}");
+    assert_eq!(value("notASetting"), None, "{answer}");
+    // One of the application's own classes, sent without some of its fields.
+    let all = get(&state, "indexer").await;
+    let mut all = all.as_array().unwrap().iter();
+    let mut newznab = all.find(|i| i["implementation"] == "Newznab").unwrap().clone();
+    let fields = newznab["fields"].as_array_mut().unwrap();
+    fields.retain(|f| f["name"] != "apiPath" && f["name"] != "vipExpiration");
+    fields.push(json!({"name": "notASetting", "value": 1}));
+    let url = format!("indexer/{}?forceSave=true", newznab["id"]);
+    let (status, answer) = send(&state, "PUT", &url, &newznab).await;
+    assert_eq!(status, 202, "{answer}");
+    let value = |name: &str| {
+        let mut fields = answer["fields"].as_array().unwrap().iter();
+        fields.find(|f| f["name"] == name).map(|f| &f["value"])
+    };
+    assert_eq!(value("apiPath"), Some(&json!("/api")), "{answer}");
+    assert_eq!(value("vipExpiration"), Some(&json!("")), "{answer}");
+    assert_eq!(value("notASetting"), None, "{answer}");
+}

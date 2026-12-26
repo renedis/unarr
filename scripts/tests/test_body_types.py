@@ -78,6 +78,40 @@ namespace App.Api.Things
     }
 }
 """
+SETTINGS = """
+namespace App.Core.Things
+{
+    public class LimitSettings
+    {
+        [FieldDefinition(0, Type = FieldType.Textbox, Label = "Ratio")]
+        public double? Ratio { get; set; }
+    }
+
+    public class BaseSettings
+    {
+        [FieldDefinition(0, Label = "Key", HelpLink = "http://a.example/[key]")]
+        public string APIKey { get; set; } // the key
+    }
+
+    public class ThingSettings : BaseSettings
+    {
+        [FieldDefinition(1, Label = "URL")]
+        [FieldToken(TokenField.HelpText, "URL", "url", "http://[host]/x")]
+        public string BaseUrl { get; set; }
+
+        [FieldDefinition(2)]
+        public LimitSettings Limits { get; set; } = new ();
+
+        [FieldDefinition(3, Type = FieldType.Tag)]
+        public IEnumerable<int> Tags { get; set; }
+
+        [FieldDefinition(4, Type = FieldType.KeyValueList)]
+        public IEnumerable<KeyValuePair<string, string>> Headers { get; set; }
+
+        public string NotAField { get; set; }
+    }
+}
+"""
 
 
 class BodyTypes(unittest.TestCase):
@@ -107,6 +141,16 @@ class BodyTypes(unittest.TestCase):
             self.assertEqual(sources.plain("Thing", method, path), plain, f"{method} {path}")
         with self.assertRaises(SystemExit):
             sources.plain("Thing", "DELETE", "/thing/bulk")
+
+    def test_the_fields_of_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Settings.cs").write_text(SETTINGS)
+            sources = body_types.Sources(Path(folder))
+        fields = sources.fields(sources.classes["ThingSettings"][0])
+        writer = body_types.Writer({"components": {"schemas": {}}}, sources)
+        self.assertEqual(
+            writer.fields_line("ThingSettings", fields),
+            "fields ThingSettings aPIKey:s baseUrl:s limits.ratio:d? tags:[i] headers:[k]")
 
     def test_names_as_dotnet_writes_them(self):
         for name, written in (("Title", "title"), ("TVRageId", "tvRageId"), ("IMDb", "imDb"), ("ID", "id")):

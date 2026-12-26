@@ -163,3 +163,87 @@ body PUT /remotepathmapping/{id} RemotePathMappingResource
 body PUT /series/editor SeriesEditorResource
 body PUT /series/{id} SeriesResource json
 body PUT /tag/{id} TagResource
+fields AniListSettings accessToken:s refreshToken:s expires:t signIn:s username:s importCurrent:b importPlanning:b importCompleted:b importDropped:b importPaused:b importRepeating:b importFinished:b importReleasing:b importUnreleased:b importCancelled:b importHiatus:b
+fields AppriseSettings serverUrl:s configurationKey:s statelessUrls:s notificationType:i tags:[s] authUsername:s authPassword:s
+fields Aria2Settings host:s port:i rpcPath:s useSsl:b secretToken:s directory:s
+fields BroadcastheNetSettings baseUrl:s apiKey:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields CustomScriptSettings path:s arguments:s
+fields CustomSettings baseUrl:s
+fields DelugeSettings host:s port:i useSsl:b urlBase:s password:s tvCategory:s tvImportedCategory:s recentTvPriority:i olderTvPriority:i addPaused:b downloadDirectory:s completedDirectory:s
+fields DiscordSettings webHookUrl:s username:s avatar:s author:s grabFields:[i] importFields:[i] manualInteractionFields:[i]
+fields DownloadStationSettings host:s port:i useSsl:b username:s password:s tvCategory:s tvDirectory:s
+fields EmailSettings server:s port:i useEncryption:i username:s password:s from:s to:[s] cc:[s] bcc:[s]
+fields FanzubSettings baseUrl:s animeStandardFormatSearch:b multiLanguages:[i] failDownloads:[i]
+fields FileListSettings username:s passkey:s multiLanguages:[i] baseUrl:s categories:[i] animeCategories:[i] minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b failDownloads:[i]
+fields FloodSettings host:s port:i useSsl:b urlBase:s username:s password:s destination:s tags:[s] postImportTags:[s] additionalTags:[i] startOnAdd:b
+fields FreeboxDownloadSettings host:s port:i useSsl:b apiUrl:s appId:s appToken:s destinationDirectory:s category:s recentPriority:i olderPriority:i addPaused:b
+fields GenreSpecification value:[s]
+fields GotifySettings server:s appToken:s priority:i includeSeriesPoster:b metadataLinks:[i] preferredMetadataLink:i
+fields HDBitsSettings baseUrl:s username:s apiKey:s categories:[i] codecs:[i] mediums:[i] minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields HadoukenSettings host:s port:i useSsl:b urlBase:s username:s password:s category:s
+fields IPTorrentsSettings baseUrl:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields ImdbListSettings listId:s
+fields IndexerFlagSpecification value:i
+fields JoinSettings apiKey:s deviceIds:s deviceNames:s priority:i
+fields KometaMetadataSettings deprecated:b
+fields LanguageSpecification value:i exceptLanguage:b
+fields MailgunSettings apiKey:s useEuEndpoint:b from:s senderDomain:s recipients:[s]
+fields MediaBrowserSettings host:s port:i useSsl:b urlBase:s apiKey:s notify:b updateLibrary:b mapFrom:s mapTo:s
+fields MonitoredSpecification
+fields MyAnimeListSettings listStatus:i accessToken:s refreshToken:s expires:t signIn:s
+fields NewznabSettings baseUrl:s apiPath:s apiKey:s categories:[i] animeCategories:[i] animeStandardFormatSearch:b additionalParameters:s multiLanguages:[i] failDownloads:[i]
+fields NotifiarrSettings apiKey:s
+fields NtfySettings serverUrl:s accessToken:s userName:s password:s priority:i topics:[s] tags:[s] clickUrl:s
+fields NyaaSettings baseUrl:s animeStandardFormatSearch:b additionalParameters:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields NzbVortexSettings host:s port:i urlBase:s apiKey:s tvCategory:s recentTvPriority:i olderTvPriority:i
+fields NzbgetSettings host:s port:i useSsl:b urlBase:s username:s password:s tvCategory:s recentTvPriority:i olderTvPriority:i addPaused:b
+fields OriginalLanguageSpecification value:i
+fields PlexListSettings accessToken:s signIn:s
+fields PlexMetadataSettings seriesPlexMatchFile:b episodeMappings:b
+fields PlexRssImportSettings url:s
+fields PlexServerSettings server:s host:s port:i useSsl:b urlBase:s authToken:s signIn:s updateLibrary:b mapFrom:s mapTo:s
+fields PneumaticSettings nzbFolder:s strmFolder:s
+fields ProwlSettings apiKey:s priority:i
+fields PushBulletSettings apiKey:s deviceIds:[s] channelTags:[s] senderId:s
+fields PushcutSettings notificationName:s apiKey:s timeSensitive:b
+fields PushoverSettings apiKey:s userKey:s devices:[s] priority:i retry:i expire:i sound:s
+fields QBittorrentSettings host:s port:i useSsl:b urlBase:s apiKey:s username:s password:s tvCategory:s tvImportedCategory:s recentTvPriority:i olderTvPriority:i initialState:i sequentialOrder:b firstAndLast:b contentLayout:i
+fields QualityProfileSpecification value:i
+fields RTorrentSettings host:s port:i useSsl:b urlBase:s username:s password:s tvCategory:s tvImportedCategory:s tvDirectory:s recentTvPriority:i olderTvPriority:i addStopped:b
+fields ReleaseGroupSpecification value:s
+fields ReleaseTitleSpecification value:s
+fields ReleaseTypeSpecification value:i
+fields ResolutionSpecification value:i
+fields RoksboxMetadataSettings episodeMetadata:b seriesImages:b seasonImages:b episodeImages:b
+fields RootFolderSpecification value:s
+fields SabnzbdSettings host:s port:i useSsl:b urlBase:s apiKey:s username:s password:s tvCategory:s recentTvPriority:i olderTvPriority:i
+fields SendGridSettings apiKey:s from:s recipients:[s]
+fields SeriesTypeSpecification value:i
+fields SignalSettings host:s port:i useSsl:b senderNumber:s receiverId:s authUsername:s authPassword:s
+fields SimklUserSettings accessToken:s refreshToken:s expires:t authUser:s signIn:s listType:i showType:i
+fields SimplepushSettings key:s event:s
+fields SizeSpecification min:d max:d
+fields SlackSettings webHookUrl:s username:s icon:s channel:s
+fields SonarrSettings baseUrl:s apiKey:s syncSeasonMonitoring:b profileIds:[i] tagIds:[i] rootFolderPaths:[s] languageProfileIds:[i]
+fields SourceSpecification value:i
+fields StatusSpecification status:i
+fields SynologyIndexerSettings updateLibrary:b
+fields TagSpecification value:i
+fields TelegramSettings botToken:s chatId:s topicId:i? sendSilently:b includeAppNameInTitle:b includeInstanceNameInTitle:b metadataLinks:[i]
+fields TorrentBlackholeSettings torrentFolder:s watchFolder:s saveMagnetFiles:b magnetFileExtension:s readOnly:b
+fields TorrentRssIndexerSettings baseUrl:s cookie:s allowZeroSize:b minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields TorrentleechSettings baseUrl:s apiKey:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i]
+fields TorznabSettings baseUrl:s apiPath:s apiKey:s categories:[i] animeCategories:[i] animeStandardFormatSearch:b additionalParameters:s multiLanguages:[i] failDownloads:[i] minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? seedCriteria.seasonPackSeedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b
+fields TraktListSettings accessToken:s refreshToken:s expires:t authUser:s limit:i traktAdditionalParameters:s signIn:s username:s listname:s
+fields TraktPopularSettings accessToken:s refreshToken:s expires:t authUser:s limit:i traktAdditionalParameters:s signIn:s traktListType:i rating:s genres:s years:s
+fields TraktSettings accessToken:s refreshToken:s expires:t authUser:s signIn:s
+fields TraktUserSettings accessToken:s refreshToken:s expires:t authUser:s limit:i traktAdditionalParameters:s signIn:s traktListType:i traktWatchedListType:i traktWatchSorting:i username:s
+fields TransmissionSettings host:s port:i useSsl:b urlBase:s username:s password:s tvCategory:s tvImportedCategory:s tvDirectory:s recentTvPriority:i olderTvPriority:i addPaused:b
+fields TwitterSettings consumerKey:s consumerSecret:s accessToken:s accessTokenSecret:s mention:s directMessage:b authorizeNotification:s
+fields UTorrentSettings host:s port:i useSsl:b urlBase:s username:s password:s tvCategory:s tvImportedCategory:s recentTvPriority:i olderTvPriority:i intialState:i
+fields UsenetBlackholeSettings nzbFolder:s watchFolder:s
+fields WdtvMetadataSettings episodeMetadata:b seriesImages:b seasonImages:b episodeImages:b
+fields WebhookSettings url:s method:i username:s password:s headers:[k]
+fields XbmcMetadataSettings seriesMetadata:b seriesMetadataEpisodeGuide:b seriesMetadataUrl:b episodeMetadata:b episodeImageThumb:b seriesImages:b seasonImages:b episodeImages:b
+fields XbmcSettings host:s port:i useSsl:b urlBase:s username:s password:s displayTime:i notify:b updateLibrary:b cleanLibrary:b alwaysUpdate:b
+fields YearSpecification min:i max:i

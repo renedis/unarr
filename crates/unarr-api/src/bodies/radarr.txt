@@ -164,3 +164,99 @@ body PUT /qualityprofile/{id} QualityProfileResource
 body PUT /releaseprofile/{id} ReleaseProfileResource
 body PUT /remotepathmapping/{id} RemotePathMappingResource json
 body PUT /tag/{id} TagResource
+fields AppriseSettings serverUrl:s configurationKey:s statelessUrls:s notificationType:i tags:[s] includePoster:b authUsername:s authPassword:s
+fields Aria2Settings host:s port:i rpcPath:s useSsl:b secretToken:s directory:s
+fields CouchPotatoSettings link:s port:i urlBase:s apiKey:s onlyActive:b
+fields CustomScriptSettings path:s arguments:s
+fields DelugeSettings host:s port:i useSsl:b urlBase:s password:s movieCategory:s movieImportedCategory:s recentMoviePriority:i olderMoviePriority:i addPaused:b downloadDirectory:s completedDirectory:s
+fields DiscordSettings webHookUrl:s username:s avatar:s author:s grabFields:[i] importFields:[i] manualInteractionFields:[i]
+fields DownloadStationSettings host:s port:i useSsl:b username:s password:s tvCategory:s tvDirectory:s
+fields EditionSpecification value:s
+fields EmailSettings server:s port:i useEncryption:i username:s password:s from:s to:[s] cc:[s] bcc:[s]
+fields FileListSettings username:s passkey:s baseUrl:s categories:[i] minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields FloodSettings host:s port:i useSsl:b urlBase:s username:s password:s destination:s tags:[s] postImportTags:[s] additionalTags:[i] addPaused:b
+fields FreeboxDownloadSettings host:s port:i useSsl:b apiUrl:s appId:s appToken:s destinationDirectory:s category:s recentPriority:i olderPriority:i addPaused:b
+fields GenreSpecification value:[s]
+fields GotifySettings server:s appToken:s priority:i includeMoviePoster:b metadataLinks:[i] preferredMetadataLink:i
+fields HDBitsSettings baseUrl:s username:s apiKey:s categories:[i] codecs:[i] mediums:[i] minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields HadoukenSettings host:s port:i useSsl:b urlBase:s username:s password:s category:s
+fields IMDbListSettings listId:s
+fields IPTorrentsSettings baseUrl:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields IndexerFlagSpecification value:i
+fields JoinSettings apiKey:s deviceIds:s deviceNames:s priority:i
+fields KeywordSpecification value:[s]
+fields LanguageSpecification value:i exceptLanguage:b
+fields MailgunSettings apiKey:s useEuEndpoint:b from:s senderDomain:s recipients:[s]
+fields MediaBrowserMetadataSettings movieMetadata:b
+fields MediaBrowserSettings host:s port:i useSsl:b urlBase:s apiKey:s notify:b updateLibrary:b mapFrom:s mapTo:s
+fields MonitoredSpecification
+fields NewznabSettings baseUrl:s apiPath:s apiKey:s categories:[i] additionalParameters:s multiLanguages:[i] failDownloads:[i] removeYear:b
+fields NotifiarrSettings aPIKey:s
+fields NtfySettings serverUrl:s accessToken:s userName:s password:s priority:i topics:[s] tags:[s] clickUrl:s headers:[k]
+fields NyaaSettings baseUrl:s additionalParameters:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields NzbVortexSettings host:s port:i urlBase:s apiKey:s tvCategory:s recentMoviePriority:i olderMoviePriority:i
+fields NzbgetSettings host:s port:i useSsl:b urlBase:s username:s password:s movieCategory:s recentMoviePriority:i olderMoviePriority:i addPaused:b
+fields OriginalLanguageSpecification value:i
+fields PassThePopcornSettings baseUrl:s aPIUser:s aPIKey:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields PlexListSettings accessToken:s signIn:s
+fields PlexRssImportSettings url:s
+fields PlexServerSettings server:s host:s port:i useSsl:b urlBase:s authToken:s signIn:s updateLibrary:b mapFrom:s mapTo:s
+fields PneumaticSettings nzbFolder:s strmFolder:s
+fields ProwlSettings apiKey:s priority:i
+fields PushBulletSettings apiKey:s deviceIds:[s] channelTags:[s] senderId:s
+fields PushcutSettings notificationName:s apiKey:s timeSensitive:b includePoster:b metadataLinks:[i]
+fields PushoverSettings apiKey:s userKey:s devices:[s] priority:i retry:i expire:i ttl:i sound:s
+fields PushsaferSettings apiKey:s deviceIds:[s] priority:i retry:i expire:i sound:s vibration:s icon:s iconColor:s
+fields QBittorrentSettings host:s port:i useSsl:b urlBase:s apiKey:s username:s password:s movieCategory:s movieImportedCategory:s recentMoviePriority:i olderMoviePriority:i initialState:i sequentialOrder:b firstAndLast:b contentLayout:i
+fields QualityModifierSpecification value:i
+fields QualityProfileSpecification value:i
+fields RQbitSettings host:s port:i useSsl:b urlBase:s
+fields RSSImportSettings link:s
+fields RTorrentSettings host:s port:i useSsl:b urlBase:s username:s password:s movieCategory:s movieImportedCategory:s movieDirectory:s recentMoviePriority:i olderMoviePriority:i addStopped:b
+fields RadarrListSettings url:s
+fields RadarrSettings baseUrl:s apiKey:s profileIds:[i] tagIds:[i] rootFolderPaths:[s]
+fields ReleaseGroupSpecification value:s
+fields ReleaseTitleSpecification value:s
+fields ResolutionSpecification value:i
+fields RoksboxMetadataSettings movieMetadata:b movieImages:b
+fields RootFolderSpecification value:s
+fields RuntimeSpecification min:i max:i
+fields SabnzbdSettings host:s port:i useSsl:b urlBase:s apiKey:s username:s password:s movieCategory:s recentMoviePriority:i olderMoviePriority:i
+fields SendGridSettings apiKey:s from:s recipients:[s]
+fields SignalSettings host:s port:i useSsl:b senderNumber:s receiverId:s authUsername:s authPassword:s
+fields SimklUserSettings accessToken:s refreshToken:s expires:t authUser:s signIn:s movieType:i listType:i
+fields SimplepushSettings key:s event:s
+fields SizeSpecification min:d max:d
+fields SlackSettings webHookUrl:s username:s icon:s channel:s
+fields SourceSpecification value:i
+fields StatusSpecification status:i
+fields StevenLu2Settings source:i minScore:i
+fields StevenLuSettings link:s
+fields StudioSpecification value:[s]
+fields SynologyIndexerSettings updateLibrary:b
+fields TMDbCompanySettings companyId:s
+fields TMDbKeywordSettings keywordId:s
+fields TMDbListSettings listId:s
+fields TMDbPersonSettings personId:s personCast:b personCastDirector:b personCastProducer:b personCastSound:b personCastWriting:b
+fields TMDbPopularSettings tMDbListType:i filterCriteria.minVoteAverage:s filterCriteria.minVotes:s filterCriteria.certification:s filterCriteria.includeGenreIds:s filterCriteria.excludeGenreIds:s filterCriteria.includeCompanyIds:s filterCriteria.excludeCompanyIds:s filterCriteria.languageCode:i?
+fields TMDbUserSettings accountId:s accessToken:s listType:i signIn:s
+fields TagSpecification value:i
+fields TelegramSettings botToken:s chatId:s topicId:i? sendSilently:b includeAppNameInTitle:b includeInstanceNameInTitle:b metadataLinks:[i]
+fields TorrentBlackholeSettings torrentFolder:s watchFolder:s saveMagnetFiles:b magnetFileExtension:s readOnly:b
+fields TorrentPotatoSettings baseUrl:s user:s passkey:s minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields TorrentRssIndexerSettings baseUrl:s cookie:s allowZeroSize:b minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b multiLanguages:[i] failDownloads:[i] requiredFlags:[i]
+fields TorznabSettings baseUrl:s apiPath:s apiKey:s categories:[i] additionalParameters:s multiLanguages:[i] failDownloads:[i] removeYear:b minimumSeeders:i seedCriteria.seedRatio:d? seedCriteria.seedTime:i? rejectBlocklistedTorrentHashesWhileGrabbing:b requiredFlags:[i]
+fields TraktListSettings accessToken:s refreshToken:s expires:t authUser:s limit:i signIn:s username:s listname:s
+fields TraktPopularSettings accessToken:s refreshToken:s expires:t authUser:s limit:i signIn:s traktListType:i rating:s certification:s genres:s years:s traktAdditionalParameters:s
+fields TraktSettings accessToken:s refreshToken:s expires:t authUser:s signIn:s
+fields TraktSmartListSettings accessToken:s refreshToken:s expires:t authUser:s limit:i signIn:s smartListId:s
+fields TraktUserSettings accessToken:s refreshToken:s expires:t authUser:s limit:i signIn:s traktListType:i traktWatchSorting:i username:s
+fields TransmissionSettings host:s port:i useSsl:b urlBase:s username:s password:s movieCategory:s movieImportedCategory:s movieDirectory:s recentMoviePriority:i olderMoviePriority:i addPaused:b
+fields TwitterSettings consumerKey:s consumerSecret:s accessToken:s accessTokenSecret:s mention:s directMessage:b authorizeNotification:s
+fields UTorrentSettings host:s port:i useSsl:b urlBase:s username:s password:s movieCategory:s movieImportedCategory:s recentMoviePriority:i olderMoviePriority:i intialState:i
+fields UsenetBlackholeSettings nzbFolder:s watchFolder:s
+fields WdtvMetadataSettings movieMetadata:b movieImages:b
+fields WebhookSettings url:s method:i username:s password:s headers:[k]
+fields XbmcMetadataSettings movieMetadata:b useMovieNfo:b movieMetadataLanguage:i movieMetadataURL:b addCollectionName:b movieImages:b
+fields XbmcSettings host:s port:i useSsl:b urlBase:s username:s password:s displayTime:i notify:b updateLibrary:b cleanLibrary:b alwaysUpdate:b
+fields YearSpecification min:i max:i
