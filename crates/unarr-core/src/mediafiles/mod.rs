@@ -62,7 +62,7 @@ pub fn relative_path<'a>(parent: &str, child: &'a str) -> &'a str {
 /// `Path.GetFullPath` does: no link is followed, and `..` at the root
 /// stays at the root. Borrowed when there is nothing to resolve.
 /// Repeated slashes collapse too (`//lib` is `/lib`), as they do there.
-fn resolve_dots(path: &str) -> std::borrow::Cow<'_, str> {
+pub(crate) fn resolve_dots(path: &str) -> std::borrow::Cow<'_, str> {
     let collapses = path.trim_end_matches('/').contains("//");
     if !collapses && !path.split('/').any(|segment| segment == "." || segment == "..") {
         return std::borrow::Cow::Borrowed(path);

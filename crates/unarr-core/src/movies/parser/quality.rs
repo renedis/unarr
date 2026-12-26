@@ -101,6 +101,11 @@ pub fn quality_for_extension(ext: &str) -> i64 {
     }
 }
 
+/// Radarr's `MediaFileExtensions.Extensions`: Sonarr's, and `.mk3d`.
+pub fn is_media_extension(ext: &str) -> bool {
+    crate::parser::media_extensions::is_media_extension(ext) || ext.eq_ignore_ascii_case(".mk3d")
+}
+
 /// `StringExtensions.GetPathExtension`: from the last dot, wherever it is.
 fn name_extension(name: &str) -> &str {
     match name.rfind('.') {

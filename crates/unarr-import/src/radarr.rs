@@ -18,8 +18,8 @@ use unarr_core::store::provider_status::ProviderStatus;
 use unarr_core::{time, Db};
 
 use crate::legacy::{
-    legacy_release, open_legacy, protocol, provider_row as provider, quality_model, read_statuses,
-    read_table, skipped_tables, ImportReport, LegacyRow,
+    legacy_release, open_legacy, protocol, provider_row as provider, quality_model, read_library,
+    read_statuses, read_table, skipped_tables, write_row, ImportReport, LegacyRow,
 };
 use crate::shared::{provider_sequences, SharedTables};
 
@@ -168,7 +168,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             min_upgrade_format_score: r.or("MinUpgradeFormatScore", 1)?,
         })
     })?;
-    let metadata = read_table(&legacy, "MovieMetadata", |r| {
+    let metadata = read_library(&legacy, "MovieMetadata", |r| {
         Ok(MovieMetadata {
             id: r.req("Id")?,
             tmdb_id: r.req("TmdbId")?,
@@ -205,7 +205,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
     let by_metadata: std::collections::HashMap<i64, &MovieMetadata> =
         metadata.iter().map(|m| (m.id, m)).collect();
     let mut orphans = 0;
-    let all_movies = read_table(&legacy, "Movies", |r| {
+    let all_movies = read_library(&legacy, "Movies", |r| {
         let metadata_id: i64 = r.req("MovieMetadataId")?;
         let Some(md) = by_metadata.get(&metadata_id) else {
             orphans += 1;
@@ -249,7 +249,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             m
         })
         .collect();
-    let movie_files = read_table(&legacy, "MovieFiles", |r| {
+    let movie_files = read_library(&legacy, "MovieFiles", |r| {
         Ok(MovieFile {
             id: r.req("Id")?,
             movie_id: r.req("MovieId")?,
@@ -260,13 +260,15 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             scene_name: r.opt::<String>("SceneName")?,
             release_group: r.opt::<String>("ReleaseGroup")?,
             edition: r.opt::<String>("Edition")?,
-            quality: quality_model(r.json_opt("Quality")?),
+            // Taken as unknown, the first better release would replace the
+            // file; left out, a rescan reads it back from the disk.
+            quality: quality_model(r.strict().json_opt("Quality")?),
             languages: r.json("Languages")?,
             media_info: r.json_opt("MediaInfo")?,
             indexer_flags: r.or("IndexerFlags", 0)?,
         })
     })?;
-    let alternative_titles = read_table(&legacy, "AlternativeTitles", |r| {
+    let alternative_titles = read_library(&legacy, "AlternativeTitles", |r| {
         Ok(AlternativeTitle {
             id: r.req("Id")?,
             movie_metadata_id: r.req("MovieMetadataId")?,
@@ -282,7 +284,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             .to_string(),
         })
     })?;
-    let translations = read_table(&legacy, "MovieTranslations", |r| {
+    let translations = read_library(&legacy, "MovieTranslations", |r| {
         Ok(MovieTranslation {
             id: r.req("Id")?,
             movie_metadata_id: r.req("MovieMetadataId")?,
@@ -292,7 +294,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             overview: r.opt::<String>("Overview")?,
         })
     })?;
-    let credits = read_table(&legacy, "Credits", |r| {
+    let credits = read_library(&legacy, "Credits", |r| {
         Ok(Credit {
             id: r.req("Id")?,
             movie_metadata_id: r.req("MovieMetadataId")?,
@@ -307,7 +309,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             credit_type: if r.or("Type", 0)? == 1 { "crew" } else { "cast" }.to_string(),
         })
     })?;
-    let collections = read_table(&legacy, "Collections", |r| {
+    let collections = read_library(&legacy, "Collections", |r| {
         Ok(Collection {
             id: r.req("Id")?,
             tmdb_id: r.req("TmdbId")?,
@@ -341,7 +343,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             r.req::<i64>("MovieMetadataId")?,
         ))
     })?;
-    let history = read_table(&legacy, "History", |r| {
+    let history = read_library(&legacy, "History", |r| {
         Ok(MovieHistoryEntry {
             id: r.req("Id")?,
             movie_id: r.or("MovieId", 0)?,
@@ -372,7 +374,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             indexer_flags: r.or("IndexerFlags", 0)?,
         })
     })?;
-    let download_history = read_table(&legacy, "DownloadHistory", |r| {
+    let download_history = read_library(&legacy, "DownloadHistory", |r| {
         Ok(MovieDownloadHistoryEntry {
             id: r.req("Id")?,
             event_type: r.or("EventType", 0)?,
@@ -430,9 +432,9 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             })
         }
     };
-    let subtitle_files = read_table(&legacy, "SubtitleFiles", extra(ExtraKind::Subtitle))?;
-    let metadata_files = read_table(&legacy, "MetadataFiles", extra(ExtraKind::Metadata))?;
-    let other_extra_files = read_table(&legacy, "ExtraFiles", extra(ExtraKind::Other))?;
+    let subtitle_files = read_library(&legacy, "SubtitleFiles", extra(ExtraKind::Subtitle))?;
+    let metadata_files = read_library(&legacy, "MetadataFiles", extra(ExtraKind::Metadata))?;
+    let other_extra_files = read_library(&legacy, "ExtraFiles", extra(ExtraKind::Other))?;
 
     let mut providers = read_table(&legacy, "Indexers", |r| {
         let attributes = json!({
@@ -531,7 +533,7 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
     .filter(|(id, _, _)| provider_exists(ProviderKind::ImportList, *id))
     .collect();
 
-    let naming = read_table(&legacy, "NamingConfig", |r| {
+    let naming = read_library(&legacy, "NamingConfig", |r| {
         let d = MovieNamingConfig::default();
         Ok(MovieNamingConfig {
             rename_movies: r.flag("RenameMovies", d.rename_movies)?,
@@ -600,47 +602,74 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
         let tx = conn.transaction()?;
         shared.write(&tx)?;
         for p in &quality_profiles {
-            store::catalog::insert_quality_profile(&tx, p)?;
+            write_row(&tx, format_args!("QualityProfiles {}", p.id), |tx| {
+                store::catalog::insert_quality_profile(tx, p)
+            })?;
         }
         for (id, language) in &profile_languages {
             movies::set_profile_language(&tx, *id, *language)?;
         }
         for m in &metadata {
-            movies::insert_metadata(&tx, m)
-                .with_context(|| format!("movie metadata {} ({})", m.id, m.title))?;
+            write_row(&tx, format_args!("MovieMetadata {} ({})", m.id, m.title), |tx| {
+                movies::insert_metadata(tx, m)
+            })?;
         }
         for m in &all_movies {
-            movies::insert_movie(&tx, m).with_context(|| format!("movie {} ({})", m.id, m.metadata.title))?;
+            write_row(
+                &tx,
+                format_args!("Movies {} ({})", m.id, m.metadata.title),
+                |tx| movies::insert_movie(tx, m),
+            )?;
         }
         for f in &movie_files {
-            movies::insert_movie_file(&tx, f).with_context(|| format!("movie file {}", f.id))?;
+            write_row(&tx, format_args!("MovieFiles {}", f.id), |tx| {
+                movies::insert_movie_file(tx, f)
+            })?;
         }
         for t in &alternative_titles {
-            movies::insert_alternative_title(&tx, t)?;
+            write_row(&tx, format_args!("AlternativeTitles {}", t.id), |tx| {
+                movies::insert_alternative_title(tx, t)
+            })?;
         }
         for t in &translations {
-            movies::insert_translation(&tx, t)?;
+            write_row(&tx, format_args!("MovieTranslations {}", t.id), |tx| {
+                movies::insert_translation(tx, t)
+            })?;
         }
         for c in &credits {
-            movies::insert_credit(&tx, c)?;
+            write_row(&tx, format_args!("Credits {}", c.id), |tx| {
+                movies::insert_credit(tx, c)
+            })?;
         }
         for c in &collections {
-            movies::insert_collection(&tx, c).with_context(|| format!("collection {}", c.id))?;
+            write_row(&tx, format_args!("Collections {}", c.id), |tx| {
+                movies::insert_collection(tx, c)
+            })?;
         }
         for e in &exclusions {
-            movies::insert_import_exclusion(&tx, e)?;
+            write_row(&tx, format_args!("ImportExclusions {}", e.id), |tx| {
+                movies::insert_import_exclusion(tx, e)
+            })?;
         }
         for (id, list, metadata_id) in &import_list_movies {
-            movies::insert_import_list_movie(&tx, *id, *list, *metadata_id)?;
+            write_row(&tx, format_args!("ImportListMovies {id}"), |tx| {
+                movies::insert_import_list_movie(tx, *id, *list, *metadata_id)
+            })?;
         }
         for h in &history {
-            movies::insert_history(&tx, h).with_context(|| format!("history {}", h.id))?;
+            write_row(&tx, format_args!("History {}", h.id), |tx| {
+                movies::insert_history(tx, h)
+            })?;
         }
         for b in &blocklist {
-            movies::insert_blocklist(&tx, b)?;
+            write_row(&tx, format_args!("Blocklist {}", b.id), |tx| {
+                movies::insert_blocklist(tx, b)
+            })?;
         }
         for h in &download_history {
-            movies::insert_download_history(&tx, h)?;
+            write_row(&tx, format_args!("DownloadHistory {}", h.id), |tx| {
+                movies::insert_download_history(tx, h)
+            })?;
         }
         for p in &pending_releases {
             tx.execute(
@@ -663,7 +692,11 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             .chain(&metadata_files)
             .chain(&other_extra_files)
         {
-            movies::insert_extra_file(&tx, e)?;
+            write_row(
+                &tx,
+                format_args!("{} extra file {}", e.kind.as_str(), e.id),
+                |tx| movies::insert_extra_file(tx, e),
+            )?;
         }
         // The originals never reuse an id once its row is deleted; the
         // counters continue where theirs stopped.
@@ -716,7 +749,9 @@ pub fn import(legacy_db: &std::path::Path, db: &Db) -> anyhow::Result<ImportRepo
             }
         }
         for p in &providers {
-            store::providers::insert_provider(&tx, p)?;
+            write_row(&tx, format_args!("{} {}", p.kind, p.id), |tx| {
+                store::providers::insert_provider(tx, p)
+            })?;
         }
         for (id, status) in &indexer_statuses {
             store::provider_status::upsert_provider_status(&tx, ProviderKind::Indexer, *id, status)?;

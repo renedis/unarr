@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
+use anyhow::Context;
 use chrono::{DateTime, Utc};
 use fancy_regex::Regex;
 use rusqlite::Connection;
@@ -18,9 +19,10 @@ use crate::db::Db;
 use crate::mediafiles::approve::best_root_folder_path;
 use crate::mediafiles::decide::Probes;
 use crate::mediafiles::local::{DeleteReason, ImportMode};
-use crate::mediafiles::scan::{non_video_files, video_files};
-use crate::mediafiles::{file_name, join, mediainfo, path_equals, relative_path, transfer};
+use crate::mediafiles::scan::files_in;
+use crate::mediafiles::{extension, file_name, join, mediainfo, path_equals, relative_path, transfer};
 use crate::movies::model::{Movie, MovieFile};
+use crate::movies::parser::quality::is_media_extension;
 use crate::movies::store;
 
 macro_rules! regex {
@@ -50,6 +52,21 @@ regex!(excluded_files, r"(?i)^\.(_|unmanic|DS_Store$)|^Thumbs\.db$");
 
 fn matches(re: &Regex, s: &str) -> bool {
     re.is_match(s).unwrap_or(false)
+}
+
+/// `GetVideoFiles(path, allDirectories)`.
+pub fn video_files(path: &str, all_directories: bool) -> Vec<String> {
+    let mut files = files_in(path, all_directories);
+    files.retain(|f| is_media_extension(extension(f)));
+    tracing::debug!("{} video files were found in {path}", files.len());
+    files
+}
+
+/// `GetNonVideoFiles(path, allDirectories)`.
+pub fn non_video_files(path: &str, all_directories: bool) -> Vec<String> {
+    let mut files = files_in(path, all_directories);
+    files.retain(|f| !is_media_extension(extension(f)));
+    files
 }
 
 /// `FilterPaths(basePath, paths, filterExtras)`.
@@ -198,7 +215,9 @@ pub fn scan(
             events.push(MovieImportEvent::ScanSkipped { movie_id: movie.id });
             return Ok(events);
         }
-        if transfer::folder_empty(Path::new(&root_folder)) {
+        if transfer::folder_empty(Path::new(&root_folder))
+            .with_context(|| format!("Movie's root folder ({root_folder}) cannot be read"))?
+        {
             tracing::warn!(
                 "Movie's root folder ({root_folder}) is empty. Rescan will not update movies as a failsafe."
             );
@@ -285,7 +304,7 @@ pub fn scan(
     // `RemoveEmptyMovieFolder`, then the extras of a folder still there.
     if env.config.delete_empty_folders {
         transfer::remove_empty_subfolders(Path::new(&movie.path));
-        if transfer::folder_empty(Path::new(&movie.path)) {
+        if transfer::folder_empty(Path::new(&movie.path)).unwrap_or(false) {
             if let Err(e) = std::fs::remove_dir_all(&movie.path) {
                 tracing::debug!(error = %e, "unable to delete the empty movie folder {}", movie.path);
             }
@@ -419,6 +438,31 @@ mod tests {
             assert!(files.is_empty());
             assert_eq!(scanned(&events), [&Vec::<String>::new()]);
             assert!(!Path::new(&lib.movie.path).exists());
+        }
+
+        #[test]
+        fn a_mk3d_movie_stays_in_the_library() {
+            let lib = library("mk3d", true);
+            std::fs::write(
+                Path::new(&lib.movie.path).join("Movie Title (2022).mk3d"),
+                b"video",
+            )
+            .unwrap();
+            lib.db
+                .call_blocking(|conn| {
+                    conn.execute(
+                        "UPDATE movie_files SET relative_path = 'Movie Title (2022).mk3d'",
+                        [],
+                    )?;
+                    Ok(())
+                })
+                .unwrap();
+            let events = scan_with_delete_empty_folders(&lib);
+            assert!(!events
+                .0
+                .iter()
+                .any(|e| matches!(e, MovieImportEvent::FileDeleted(_))));
+            assert_eq!(scanned(&events), [&Vec::<String>::new()], "nor is it an extra");
         }
 
         /// The empty movie folder goes before the extras are listed, and

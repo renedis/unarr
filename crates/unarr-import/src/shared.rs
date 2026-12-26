@@ -8,7 +8,7 @@ use serde_json::json;
 use unarr_core::model::*;
 use unarr_core::store;
 
-use crate::legacy::{protocol, read_table, LegacyRow};
+use crate::legacy::{protocol, read_table, write_row, LegacyRow};
 
 pub(crate) struct SharedTables {
     pub tags: Vec<Tag>,
@@ -149,40 +149,62 @@ impl SharedTables {
     /// Write the rows into the target, inside the import's transaction.
     pub(crate) fn write(&self, tx: &Transaction) -> anyhow::Result<()> {
         for t in &self.tags {
-            store::catalog::insert_tag(tx, t)?;
+            write_row(tx, format_args!("Tags {}", t.id), |tx| {
+                store::catalog::insert_tag(tx, t)
+            })?;
         }
         for r in &self.root_folders {
-            store::catalog::insert_root_folder(tx, r)?;
+            write_row(tx, format_args!("RootFolders {}", r.id), |tx| {
+                store::catalog::insert_root_folder(tx, r)
+            })?;
         }
         for d in &self.quality_definitions {
-            store::catalog::insert_quality_definition(tx, d)?;
+            write_row(tx, format_args!("QualityDefinitions {}", d.id), |tx| {
+                store::catalog::insert_quality_definition(tx, d)
+            })?;
         }
         for c in &self.custom_formats {
-            store::catalog::insert_custom_format(tx, c)?;
+            write_row(tx, format_args!("CustomFormats {}", c.id), |tx| {
+                store::catalog::insert_custom_format(tx, c)
+            })?;
         }
         for d in &self.delay_profiles {
-            store::providers::insert_delay_profile(tx, d)?;
+            write_row(tx, format_args!("DelayProfiles {}", d.id), |tx| {
+                store::providers::insert_delay_profile(tx, d)
+            })?;
         }
         for r in &self.release_profiles {
-            store::providers::insert_release_profile(tx, r)?;
+            write_row(tx, format_args!("ReleaseProfiles {}", r.id), |tx| {
+                store::providers::insert_release_profile(tx, r)
+            })?;
         }
         for m in &self.remote_path_mappings {
-            store::providers::insert_remote_path_mapping(tx, m)?;
+            write_row(tx, format_args!("RemotePathMappings {}", m.id), |tx| {
+                store::providers::insert_remote_path_mapping(tx, m)
+            })?;
         }
         for f in &self.custom_filters {
-            store::providers::insert_custom_filter(tx, f)?;
+            write_row(tx, format_args!("CustomFilters {}", f.id), |tx| {
+                store::providers::insert_custom_filter(tx, f)
+            })?;
         }
         for a in &self.auto_tagging {
-            store::providers::insert_auto_tagging(tx, a)?;
+            write_row(tx, format_args!("AutoTagging {}", a.id), |tx| {
+                store::providers::insert_auto_tagging(tx, a)
+            })?;
         }
         for u in &self.users {
-            store::providers::insert_user(tx, u)?;
+            write_row(tx, format_args!("Users {}", u.id), |tx| {
+                store::providers::insert_user(tx, u)
+            })?;
         }
         // A blank first start seeds the default tasks with ids of its own;
         // the original's rows, last runs included, take their place.
         tx.execute("DELETE FROM scheduled_tasks", [])?;
         for t in &self.scheduled_tasks {
-            store::providers::insert_scheduled_task(tx, t)?;
+            write_row(tx, format_args!("ScheduledTasks {}", t.id), |tx| {
+                store::providers::insert_scheduled_task(tx, t)
+            })?;
         }
         for (k, v) in &self.config {
             store::config::set_config(tx, k, v)?;

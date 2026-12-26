@@ -37,7 +37,7 @@ fn id_number(v: &Value) -> i64 {
 pub fn parse(body: &[u8]) -> Result<Vec<ListMovie>, String> {
     let json: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     let mut movies = Vec::new();
-    for entry in json["anime"].as_array().into_iter().flatten() {
+    for entry in simkl::entries(&json, "anime")? {
         let show = &entry["show"];
         let tmdb_id = id_number(&show["ids"]["tmdb"]);
         let film = entry["anime_type"]
@@ -56,7 +56,7 @@ pub fn parse(body: &[u8]) -> Result<Vec<ListMovie>, String> {
             );
         }
     }
-    for entry in json["movies"].as_array().into_iter().flatten() {
+    for entry in simkl::entries(&json, "movies")? {
         let movie = &entry["movie"];
         movies.push(ListMovie {
             title: movie["title"].as_str().unwrap_or("").to_string(),

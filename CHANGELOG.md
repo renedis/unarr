@@ -13,6 +13,39 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 **Fixed**
 
+- Sonarr, Radarr, Lidarr and Prowlarr: a row of the original's database that
+  cannot be read no longer stops the start (a series without the date it was
+  added, a tag twice on a series, a pending release that is no JSON). Its bad
+  value is read as empty or, if it cannot do without, the row is left out; the
+  log names it.
+- Sonarr, Radarr, Lidarr and Prowlarr: an original's database that lacks a
+  column Unarr needs, as a later version's may, stops the import with the
+  reason. In Lidarr the column's name was taken as the value of every row.
+  So does a library in which no series or movie can be read.
+- Sonarr, Radarr and Lidarr: when the root folder cannot be read, a rescan
+  fails and keeps the files in the library. It forgot them.
+- Sonarr, Radarr and Lidarr: moving an item to another disk moves its links
+  and leaves alone what they lead to. The files of a linked folder were moved
+  too. *Differs* from the originals, where the move fails on some links.
+- Sonarr and Radarr: a path with a step up (`/tv/x/../Show`) no longer loses
+  its files at a rescan.
+- Sonarr and Radarr: *Clean Library* does nothing after an answer of an import
+  list (Simkl, TMDb) that is not the one expected. It took it for an empty
+  list. *Differs* from Radarr's original when `sync/activities` of Simkl is
+  the one that cannot be read: nothing is cleaned even if other lists worked.
+- Sonarr: a manual import that finds another file in its place has the series
+  rescanned, so that this file enters the library.
+- Radarr: `.mk3d` files are movies in a scan too. A rescan forgot them.
+- Lidarr: an artist's path with two slashes, a dot step or a slash at the end
+  no longer loses its files at a rescan. *Differs* from the original, which
+  adds the same file twice.
+- Lidarr: a rescan of all keeps the files of an artist whose folder is there
+  but holds no music, and any rescan those in a folder that cannot be read.
+  *Differs* from the original, which forgets the first unless it fails.
+- Lidarr: a rescan of a folder with `_` or `%` in its name leaves the files of
+  similar names alone. *Differs* from the original.
+- Lidarr: *Manual Import* gives one file to all the tracks chosen, not to the
+  first alone.
 - Lidarr: *Unmapped Files, Add missing* and the scheduled scan add the artists and albums the library does not have.
 - Prowlarr: a tag can be deleted. Every delete answered that the tag did not
   exist and kept it. A tag still used by an indexer, a notification, an

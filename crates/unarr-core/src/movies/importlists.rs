@@ -458,8 +458,16 @@ impl MovieImportLists {
             let settings = simkl_settings(&list.settings);
             let prepared =
                 simkl::prepare(&self.db, &self.client, &self.upstreams, list.id, settings, now).await?;
-            let Some(settings) = prepared else {
-                return Ok(Fetched::Unchanged);
+            let settings = match prepared {
+                Ok(Some(settings)) => settings,
+                Ok(None) => return Ok(Fetched::Unchanged),
+                Err(f) => {
+                    return Ok(Fetched::Failed {
+                        message: f.message,
+                        minimum_back_off: f.minimum_back_off,
+                        connection: f.connection,
+                    })
+                }
             };
             return Ok(
                 match movie_simkl::fetch_items(&self.client, &self.upstreams, &settings).await {

@@ -23,8 +23,8 @@ use unarr_core::store::provider_status::ProviderStatus;
 use unarr_core::{time, Db};
 
 use crate::legacy::{
-    open_legacy, provider_row as provider, read_only_uri, read_statuses, read_table, skipped_tables,
-    ImportReport,
+    open_legacy, provider_row as provider, read_library, read_only_uri, read_statuses, read_table,
+    skipped_tables, write_row, ImportReport,
 };
 use crate::shared::{provider_sequences, SharedTables};
 
@@ -84,7 +84,7 @@ const HANDLED_TABLES: &[&str] = &[
 /// The original's timestamp spelling (`2026-03-28 09:00:00Z`, with up to
 /// seven decimals) as Unarr's (`2026-03-28T09:00:00Z`, the decimals kept).
 fn ts(column: &str) -> String {
-    format!("replace(\"{column}\", ' ', 'T')")
+    format!("replace([{column}], ' ', 'T')")
 }
 
 /// The music tables, each copied whole: Unarr's table, its columns, and the
@@ -94,7 +94,8 @@ fn ts(column: &str) -> String {
 type TableCopy = (&'static str, &'static str, Vec<(&'static str, String)>);
 
 fn music_copies() -> Vec<TableCopy> {
-    let c = |s: &str| format!("\"{s}\"");
+    // Not in double quotes: SQLite reads those as text when no column has the name.
+    let c = |s: &str| format!("[{s}]");
     vec![
         (
             "MetadataProfiles",
@@ -106,7 +107,7 @@ fn music_copies() -> Vec<TableCopy> {
                 ("secondary_album_types", c("SecondaryAlbumTypes")),
                 (
                     "release_statuses",
-                    "coalesce(nullif(\"ReleaseStatuses\", ''), '[]')".into(),
+                    "coalesce(nullif([ReleaseStatuses], ''), '[]')".into(),
                 ),
             ],
         ),
@@ -141,9 +142,9 @@ fn music_copies() -> Vec<TableCopy> {
                 ("path", c("Path")),
                 ("monitored", c("Monitored")),
                 ("monitor_new_items", c("MonitorNewItems")),
-                ("quality_profile_id", "coalesce(\"QualityProfileId\", 0)".into()),
+                ("quality_profile_id", "coalesce([QualityProfileId], 0)".into()),
                 ("metadata_profile_id", c("MetadataProfileId")),
-                ("tags", "coalesce(\"Tags\", '[]')".into()),
+                ("tags", "coalesce([Tags], '[]')".into()),
                 ("added", ts("Added")),
                 ("add_options", c("AddOptions")),
                 ("last_info_sync", ts("LastInfoSync")),
@@ -208,7 +209,7 @@ fn music_copies() -> Vec<TableCopy> {
                 ("artist_metadata_id", c("ArtistMetadataId")),
                 ("title", c("Title")),
                 ("explicit", c("Explicit")),
-                ("track_file_id", "coalesce(\"TrackFileId\", 0)".into()),
+                ("track_file_id", "coalesce([TrackFileId], 0)".into()),
                 ("ratings", c("Ratings")),
                 ("duration", c("Duration")),
                 ("medium_number", c("MediumNumber")),
@@ -419,7 +420,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             r.json_opt("Items")?.unwrap_or(json!([])),
         ))
     })?;
-    let root_folder_extras = read_table(&legacy, "RootFolders", |r| {
+    let root_folder_extras = read_library(&legacy, "RootFolders", |r| {
         Ok((
             r.req::<i64>("Id")?,
             r.opt::<String>("Name")?,
@@ -430,7 +431,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             r.json_opt("DefaultTags")?.unwrap_or(json!([])),
         ))
     })?;
-    let naming = read_table(&legacy, "NamingConfig", |r| {
+    let naming = read_library(&legacy, "NamingConfig", |r| {
         Ok((
             r.flag("RenameTracks", false)?,
             r.flag("ReplaceIllegalCharacters", true)?,
@@ -599,7 +600,9 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
         let copied = copy_all(conn, |tx| {
             shared.write(tx)?;
             for p in &quality_profiles {
-                store::catalog::insert_quality_profile(tx, p)?;
+                write_row(tx, format_args!("QualityProfiles {}", p.id), |tx| {
+                    store::catalog::insert_quality_profile(tx, p)
+                })?;
             }
             for (id, name, items) in &delay_profile_extras {
                 tx.execute(
@@ -624,7 +627,9 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
                 )?;
             }
             for p in &providers {
-                store::providers::insert_provider(tx, p)?;
+                write_row(tx, format_args!("{} {}", p.kind, p.id), |tx| {
+                    store::providers::insert_provider(tx, p)
+                })?;
             }
             for (kind, id, status) in &statuses {
                 store::provider_status::upsert_provider_status(tx, *kind, *id, status)?;

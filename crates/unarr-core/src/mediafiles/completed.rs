@@ -262,9 +262,6 @@ pub fn import(db: &Db, env: &Environment, t: &mut TrackedDownload, now: DateTime
         now,
     );
     events.extend(imported.events);
-    for series_id in imported.rescan_series {
-        events.push(ImportEvent::RescanRequested { series_id });
-    }
     let results = imported.results;
     if verify_import(db, t, &results, now, &mut events) {
         return events;

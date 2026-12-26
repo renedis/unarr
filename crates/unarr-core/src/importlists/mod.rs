@@ -222,11 +222,20 @@ impl ImportLists {
     async fn fetch(&self, list: &Definition, now: DateTime<Utc>) -> anyhow::Result<Option<Vec<ListItem>>> {
         let settings = simkl::Settings::from_json(&list.settings);
         let id = list.id;
-        let Some(settings) =
-            simkl::prepare(&self.db, &self.client, &self.upstreams, id, settings, now).await?
-        else {
-            return Ok(None);
-        };
+        let settings =
+            match simkl::prepare(&self.db, &self.client, &self.upstreams, id, settings, now).await? {
+                Ok(Some(settings)) => settings,
+                Ok(None) => return Ok(None),
+                Err(failure) => {
+                    // As the original: logged, and the list's status as it was.
+                    tracing::error!(
+                        "Error during Import List Sync of {}: {}",
+                        list.name,
+                        failure.message
+                    );
+                    return Ok(None);
+                }
+            };
         match simkl::fetch_items(&self.client, &self.upstreams, &settings).await {
             Ok(items) => {
                 self.record_success(id).await?;

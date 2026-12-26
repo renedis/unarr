@@ -24,7 +24,8 @@ use unarr_core::store::prowlarr::{
 use unarr_core::{time, Db};
 
 use crate::legacy::{
-    open_legacy, provider_row as provider, read_statuses, read_table, skipped_tables, ImportReport,
+    open_legacy, provider_row as provider, read_library, read_statuses, read_table, skipped_tables,
+    write_row, ImportReport,
 };
 use crate::shared::SharedTables;
 
@@ -218,7 +219,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             last_updated: r.timestamp("LastUpdated")?,
         })
     })?;
-    let history = read_table(&legacy, "History", |r| {
+    let history = read_library(&legacy, "History", |r| {
         let id: i64 = r.req("Id")?;
         let date: String = r.req("Date")?;
         let data: BTreeMap<String, String> = match r.json_opt("Data")? {
@@ -296,11 +297,14 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
         // take its place.
         tx.execute("DELETE FROM app_sync_profiles", [])?;
         for p in &app_sync_profiles {
-            store::prowlarr::insert_app_sync_profile(&tx, p)?;
+            write_row(&tx, format_args!("AppSyncProfiles {}", p.id), |tx| {
+                store::prowlarr::insert_app_sync_profile(tx, p)
+            })?;
         }
         for p in &providers {
-            store::providers::insert_provider(&tx, p)
-                .with_context(|| format!("{} {} ({})", p.kind, p.id, p.name))?;
+            write_row(&tx, format_args!("{} {} ({})", p.kind, p.id, p.name), |tx| {
+                store::providers::insert_provider(tx, p)
+            })?;
         }
         for (id, status, cookies, expiration) in &indexer_statuses {
             store::provider_status::upsert_provider_status(&tx, ProviderKind::Indexer, *id, status)?;
@@ -311,13 +315,19 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             store::provider_status::upsert_provider_status(&tx, *kind, *id, status)?;
         }
         for m in &mappings {
-            store::prowlarr::insert_indexer_mapping(&tx, m)?;
+            write_row(&tx, format_args!("ApplicationIndexerMapping {}", m.id), |tx| {
+                store::prowlarr::insert_indexer_mapping(tx, m)
+            })?;
         }
         for v in &definition_versions {
-            store::prowlarr::insert_definition_version(&tx, v)?;
+            write_row(&tx, format_args!("IndexerDefinitionVersions {}", v.id), |tx| {
+                store::prowlarr::insert_definition_version(tx, v)
+            })?;
         }
         for h in &history {
-            store::prowlarr::insert_history(&tx, h).with_context(|| format!("history {}", h.id))?;
+            write_row(&tx, format_args!("History {}", h.id), |tx| {
+                store::prowlarr::insert_history(tx, h)
+            })?;
         }
         // The originals never reuse an id once its row is deleted; the
         // counters continue where theirs stopped.

@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use anyhow::Context;
 use chrono::{DateTime, Utc};
 use rusqlite::Connection;
 
@@ -62,14 +63,6 @@ pub fn video_files(path: &str, all_directories: bool) -> Vec<String> {
     tracing::trace!("{} files were found in {path}", files.len());
     tracing::debug!("{} video files were found in {path}", video.len());
     video
-}
-
-/// `GetNonVideoFiles(path, allDirectories)`.
-pub fn non_video_files(path: &str, all_directories: bool) -> Vec<String> {
-    files_in(path, all_directories)
-        .into_iter()
-        .filter(|f| !is_media_extension(super::extension(f)))
-        .collect()
 }
 
 /// The files under `path`, sorted, as forward-slash strings.
@@ -226,6 +219,11 @@ pub fn scan(
     now: DateTime<Utc>,
     progress: &mut dyn FnMut(String),
 ) -> anyhow::Result<Events> {
+    // `x/../Show` is there without `x`, as .NET resolves it.
+    let series = &Series {
+        path: super::resolve_dots(&series.path).into_owned(),
+        ..series.clone()
+    };
     let mut events = Events::default();
     let root_folders = db.call_blocking(|conn| store::catalog::list_root_folders(conn))?;
     let root_folder = approve::best_root_folder_path(&root_folders, &series.path);
@@ -236,7 +234,9 @@ pub fn scan(
             events.push(ImportEvent::SeriesScanSkipped { series_id: series.id });
             return Ok(events);
         }
-        if transfer::folder_empty(Path::new(&root_folder)) {
+        if transfer::folder_empty(Path::new(&root_folder))
+            .with_context(|| format!("Series' root folder ({root_folder}) cannot be read"))?
+        {
             tracing::warn!("Series' root folder ({root_folder}) is empty.");
             events.push(ImportEvent::SeriesScanSkipped { series_id: series.id });
             return Ok(events);
@@ -345,7 +345,7 @@ pub fn scan(
     update_file_dates(db, &env.config, series)?;
     if env.config.delete_empty_folders {
         transfer::remove_empty_subfolders(Path::new(&series.path));
-        if transfer::folder_empty(Path::new(&series.path)) {
+        if transfer::folder_empty(Path::new(&series.path)).unwrap_or(false) {
             let _ = std::fs::remove_dir_all(&series.path);
         }
     }

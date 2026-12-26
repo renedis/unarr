@@ -10,7 +10,6 @@ pub mod quality;
 pub mod release_group;
 
 use crate::net_regex;
-use crate::parser::media_extensions::is_media_extension;
 use crate::parser::netregex::{Lazy, NetCaptures};
 use crate::parser::quality::ParsedQuality;
 use crate::parser::title::remove_accent;
@@ -172,11 +171,11 @@ pub(crate) static CLEAN_TORRENT_SUFFIX_RE: Lazy = net_regex!(r"\[(?:ettv|rartv|r
 /// seconds on the database thread. Not in the original.
 const MAX_TITLE_LEN: usize = 512; // characters: a Chinese one is three bytes
 
-/// Radarr's `FileExtensions.RemoveFileExtension`: Sonarr's, plus `.mk3d`.
+/// Radarr's `FileExtensions.RemoveFileExtension`.
 pub fn remove_file_extension(title: &str) -> String {
     FILE_EXTENSION_RE.replace_all_with(title, |m| {
         let ext = m.whole().to_lowercase();
-        if is_media_extension(&ext) || ext == ".mk3d" || ext == ".par2" || ext == ".nzb" {
+        if quality::is_media_extension(&ext) || ext == ".par2" || ext == ".nzb" {
             String::new()
         } else {
             m.whole().to_string()
