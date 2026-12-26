@@ -27,29 +27,146 @@ const LISTS: [(Method, &str); 9] = [
     (Method::POST, "/search/bulk"),
 ];
 
-/// The numbers that are no `int` read from the originals' resources: the
-/// `long`, `double` and `decimal` properties, those without a setter
-/// (Sonarr's `languageProfileId`, Lidarr's `mediumCount`) and what a track
-/// file's tags hold, whose year is a `uint`. `value` is an `object`.
-const WIDE: [&str; 18] = [
-    "agehours",
-    "ageminutes",
-    "audiobitrate",
-    "audiotags",
-    "bitrate",
-    "freespace",
-    "languageprofileid",
-    "maxsize",
-    "mediumcount",
-    "minsize",
-    "popularity",
-    "preferredsize",
-    "seedratio",
-    "size",
-    "sizeleft",
-    "sizeondisk",
-    "totalspace",
-    "videobitrate",
+/// The members of the originals' resources that are an `int`, a list of
+/// them included, in lower case. The originals pass over a member they do
+/// not know, however large its number, so only these are looked at: one
+/// that is missing here is accepted.
+const INTS: [&str; 135] = [
+    "absoluteepisodenumber",
+    "absoluteepisodenumbers",
+    "absolutetracknumber",
+    "albumcount",
+    "albumid",
+    "albumids",
+    "albumreleaseid",
+    "applicationids",
+    "appprofileid",
+    "artistid",
+    "artistids",
+    "artistmetadataid",
+    "autotagids",
+    "availabilitydelay",
+    "backupinterval",
+    "backupretention",
+    "categories",
+    "checkforfinisheddownloadinterval",
+    "collectionids",
+    "colonreplacementformat",
+    "customformatscore",
+    "cutoff",
+    "cutoffformatscore",
+    "defaultmetadataprofileid",
+    "defaultqualityprofileid",
+    "defaulttags",
+    "delay",
+    "delayprofileids",
+    "disccount",
+    "discnumber",
+    "discogsid",
+    "downloadclientid",
+    "downloadclientids",
+    "duration",
+    "episodecount",
+    "episodefilecount",
+    "episodefileid",
+    "episodefileids",
+    "episodeid",
+    "episodeids",
+    "episodenumber",
+    "episodenumbers",
+    "firstdayofweek",
+    "format",
+    "historycleanupdays",
+    "id",
+    "ids",
+    "imdbid",
+    "importlistids",
+    "indexerflags",
+    "indexerid",
+    "indexerids",
+    "indexerproxyids",
+    "languageweight",
+    "listorder",
+    "listsynctag",
+    "logrotate",
+    "logsizelimit",
+    "mappedabsoluteepisodenumbers",
+    "mappedepisodenumbers",
+    "mappedmovieid",
+    "mappedseasonnumber",
+    "mappedseriesid",
+    "maximumsize",
+    "mediumnumber",
+    "metadataprofileid",
+    "minformatscore",
+    "minimumage",
+    "minimumcustomformatscore",
+    "minimumfreespacewhenimporting",
+    "minimumseeders",
+    "minupgradeformatscore",
+    "moviefilecount",
+    "moviefileid",
+    "moviefileids",
+    "movieid",
+    "movieids",
+    "movieinfolanguage",
+    "moviemetadataid",
+    "movieyear",
+    "multiepisodestyle",
+    "notificationids",
+    "order",
+    "packseedtime",
+    "port",
+    "priority",
+    "profileid",
+    "proxyport",
+    "qualityprofileid",
+    "qualityweight",
+    "real",
+    "recyclebincleanupdays",
+    "releaseprofileids",
+    "resolution",
+    "restrictionids",
+    "retention",
+    "rsssyncinterval",
+    "runtime",
+    "sceneabsoluteepisodenumber",
+    "sceneepisodenumber",
+    "sceneseasonnumber",
+    "score",
+    "seasoncount",
+    "seasonnumber",
+    "seasonsearchmaximumsingleepisodeage",
+    "secondaryyear",
+    "secondaryyearsourceid",
+    "seedtime",
+    "seriesid",
+    "seriesids",
+    "sslport",
+    "tadbid",
+    "tags",
+    "tmdbid",
+    "torrentdelay",
+    "totalcount",
+    "totalepisodecount",
+    "totaltrackcount",
+    "trackcount",
+    "trackfilecount",
+    "trackfileid",
+    "trackfileids",
+    "trackhasfilecount",
+    "trackid",
+    "trackids",
+    "tracknumbers",
+    "tvdbid",
+    "tvmazeid",
+    "tvrageid",
+    "uilanguage",
+    "usenetdelay",
+    "version",
+    "votes",
+    "weight",
+    "year",
 ];
 
 /// Whether the action reads no body, so that none is looked at.
@@ -155,27 +272,35 @@ fn unreadable(bytes: &Bytes, list: bool) -> Option<(String, String)> {
     Some((path, message))
 }
 
-/// The path of the first integer an `int` cannot hold.
+/// The path of the first number an `int` member cannot hold. The tags of a
+/// track file have a year that is a `uint`: they are passed over.
 fn too_large(value: &Value, path: String) -> Option<String> {
     match value {
-        Value::Number(n) if n.is_i64() || n.is_u64() => n
-            .as_i64()
-            .and_then(|n| i32::try_from(n).ok())
-            .is_none()
-            .then_some(path),
         Value::Array(items) => items
             .iter()
             .enumerate()
             .find_map(|(i, v)| too_large(v, format!("{path}[{i}]"))),
-        Value::Object(members) => members
-            .iter()
-            .filter(|(name, _)| {
-                let name = name.to_ascii_lowercase();
-                name != "value" && !WIDE.contains(&name.as_str())
-            })
-            .find_map(|(name, v)| too_large(v, format!("{path}.{name}"))),
+        Value::Object(members) => members.iter().find_map(|(name, v)| {
+            let path = format!("{path}.{name}");
+            let name = name.to_ascii_lowercase();
+            if name == "audiotags" {
+                return None;
+            }
+            let int = INTS.binary_search(&name.as_str()).is_ok();
+            match v {
+                Value::Number(_) => (int && past_an_int(v)).then_some(path),
+                Value::Array(items) if int => {
+                    items.iter().position(past_an_int).map(|i| format!("{path}[{i}]"))
+                }
+                _ => too_large(v, path),
+            }
+        }),
         _ => None,
     }
+}
+
+fn past_an_int(v: &Value) -> bool {
+    (v.is_i64() || v.is_u64()) && v.as_i64().and_then(|n| i32::try_from(n).ok()).is_none()
 }
 
 #[cfg(test)]
@@ -202,6 +327,11 @@ mod tests {
     }
 
     #[test]
+    fn the_int_members_are_in_order() {
+        assert!(INTS.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
     fn a_body_of_another_type_is_refused() {
         for (body, list, field) in [
             ("null", false, Some("")),
@@ -219,6 +349,18 @@ mod tests {
             (r#"{"id": 2147483648}"#, false, Some("$.id")),
             (r#"{"id": -2147483649}"#, false, Some("$.id")),
             (r#"[{"tags": [1, 3000000000]}]"#, true, Some("$[0].tags[1]")),
+            (r#"{"Priority": 3000000000}"#, false, Some("$.Priority")),
+            (
+                r#"{"cutoff": 1, "items": [{"id": 3000000000}]}"#,
+                false,
+                Some("$.items[0].id"),
+            ),
+            // A member the originals do not have is passed over.
+            (
+                r#"{"savedAt": 1735000000000, "mine": [1735000000000]}"#,
+                false,
+                None,
+            ),
             // A `long`, a `double`, an `object`, a text.
             (
                 r#"{"sizeOnDisk": 3000000000, "minSize": 3000000000}"#,

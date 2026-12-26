@@ -563,3 +563,19 @@ async fn the_delete_of_an_id_no_row_has_is_refused() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_large_number_is_refused_only_where_the_original_reads_an_int() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let mut tag = json!({ "label": "large", "savedAt": 1_735_000_000_000_i64 });
+        let (status, answer) = send(&state, "POST", "tag", &tag).await;
+        assert_eq!(status, 201, "{app}: {answer}");
+        tag["label"] = json!("larger");
+        tag["id"] = json!(3_000_000_000_i64);
+        let (status, answer) = send(&state, "POST", "tag", &tag).await;
+        assert_eq!(status, 400, "{app}: {answer}");
+        assert!(answer["errors"]["$.id"].is_array(), "{app}: {answer}");
+    }
+}
