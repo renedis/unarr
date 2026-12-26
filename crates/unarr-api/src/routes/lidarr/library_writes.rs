@@ -18,6 +18,7 @@ use unarr_core::validation::ValidationFailure;
 use super::resources::{self as res, AlbumContext};
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::routes::settings_writes::{accepted, rule};
 use crate::state::AppState;
 
@@ -792,7 +793,7 @@ async fn add_artist(state: &AppState, body: &Value, do_refresh: bool) -> ApiResu
         monitor_new_items: manage::new_item_monitor(body["monitorNewItems"].as_str().unwrap_or("all")),
         quality_profile_id: body["qualityProfileId"].as_i64().unwrap_or(0),
         metadata_profile_id: metadata_profile,
-        tags: ints(&body["tags"]),
+        tags: limits::tags_of(&body["tags"]),
         add_options: options,
     };
     let root = body["rootFolderPath"].as_str().unwrap_or("").to_string();
@@ -909,7 +910,7 @@ pub async fn artist_update(
                     manage::new_item_monitor(b["monitorNewItems"].as_str().unwrap_or("all")),
                     b["qualityProfileId"].as_i64().unwrap_or(0),
                     b["metadataProfileId"].as_i64().unwrap_or(0),
-                    json!(ints(&b["tags"])).to_string(),
+                    json!(limits::tags_of(&b["tags"])).to_string(),
                 ],
             )?;
             Ok(())
@@ -1132,7 +1133,7 @@ pub async fn artist_editor(State(state): State<AppState>, Json(body): Json<Value
                     moves.push((*id, a.path.clone()));
                 }
                 if b["tags"].is_array() {
-                    let sent = ints(&b["tags"]);
+                    let sent = limits::tags_of(&b["tags"]);
                     let mut tags = a.tags.clone();
                     match b["applyTags"]
                         .as_str()
@@ -1664,6 +1665,7 @@ pub async fn track_file_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
+    limits::check_file_qualities(state.personality(), std::slice::from_ref(&body))?;
     let quality = body.get("quality").and_then(stored_quality);
     let group = body
         .get("releaseGroup")
@@ -1702,6 +1704,7 @@ pub async fn track_file_editor(
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(Value::as_i64).collect())
         .unwrap_or_default();
+    limits::check_file_qualities(state.personality(), std::slice::from_ref(&body))?;
     let quality = body.get("quality").and_then(stored_quality);
     let group = body
         .get("releaseGroup")

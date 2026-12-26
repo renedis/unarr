@@ -19,6 +19,7 @@ use unarr_core::store;
 use unarr_core::validation::ValidationFailure;
 
 use crate::error::{ApiError, ApiResult};
+use crate::routes::limits;
 use crate::routes::providers::provider_resource;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -97,10 +98,7 @@ fn to_model(state: &AppState, body: &Value, id: i64, existing: Option<&Provider>
         implementation,
         config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
         settings,
-        tags: body["tags"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default(),
+        tags: limits::tags_of(&body["tags"]),
         attributes: Value::Object(attributes),
     })
 }

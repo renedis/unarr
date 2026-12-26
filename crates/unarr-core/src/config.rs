@@ -202,6 +202,9 @@ pub struct HostConfig {
     pub trusted_networks: String,
     pub branch: String,
     pub log_level: String,
+    /// `LogSizeLimit`: the size in MB above which a log file is archived
+    /// (see [`HostConfig::log_size_limit`]).
+    pub log_size_limit: i64,
     pub ssl_cert_path: String,
     pub ssl_cert_password: String,
     /// `SslKeyPath` (Radarr 7): the private key of a PEM certificate. Unarr
@@ -227,6 +230,11 @@ pub struct HostConfig {
 }
 
 impl HostConfig {
+    /// `ConfigFileProvider.LogSizeLimit`: from 0 to 10, whatever is stored.
+    pub fn log_size_limit(&self) -> u64 {
+        self.log_size_limit.clamp(0, 10) as u64
+    }
+
     /// The originals' environment overrides (`Sonarr__Server__Port`,
     /// `Sonarr__Auth__ApiKey`, `Sonarr__Log__Level`, ...): each wins over
     /// what `config.xml` and the saved settings say, for as long as the
@@ -299,6 +307,10 @@ impl HostConfig {
                     None => unusable = true,
                 },
                 "log__level" => self.log_level = value.trim().to_ascii_lowercase(),
+                "log__sizelimit" => match value.trim().parse() {
+                    Ok(limit) => self.log_size_limit = limit,
+                    Err(_) => unusable = true,
+                },
                 "log__consolelevel" => self.console_log_level = value.clone(),
                 // `Enum.TryParse`: with regard to case; a value it does
                 // not read leaves the file's.
@@ -388,6 +400,7 @@ mod environment_tests {
             trusted_networks: String::new(),
             branch: "main".into(),
             log_level: "info".into(),
+            log_size_limit: 1,
             ssl_cert_path: String::new(),
             ssl_cert_password: String::new(),
             ssl_key_path: String::new(),

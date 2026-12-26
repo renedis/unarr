@@ -1477,9 +1477,9 @@ been 20 MB since 20 November 2026 (section 21.11).
   `GET /log`, the daemon writes log files where the originals keep theirs
   and under their names: `<data>/sonarr/logs/sonarr.txt` in the originals'
   layout (`date|Level|logger|message`), info and above, rolled into
-  `sonarr.0.txt`, `sonarr.1.txt`... above one megabyte, fifty archives
-  kept (`LogSizeLimit` and `LogRotate`'s defaults; neither is a setting
-  yet); `sonarr.debug.txt` and `sonarr.trace.txt` exist when the process
+  `sonarr.0.txt`, `sonarr.1.txt`... above the Log Size Limit of the
+  settings (one megabyte unless changed), fifty archives kept
+  (`LogRotate`'s default, not a setting yet); `sonarr.debug.txt` and `sonarr.trace.txt` exist when the process
   logs at those levels (the saved Log Level, or `RUST_LOG` when set). The names follow the personality, so
   what reads `sonarr.txt` today finds it, and Radarr's and Lidarr's will
   be `radarr.txt` and `lidarr.txt` in their own folders. A data folder

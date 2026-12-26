@@ -22,6 +22,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
 use crate::resources::{languages, series_resource_plain};
 use crate::routes::episodes::{episode_file_resource, episode_resource, Catalog, Include};
+use crate::routes::limits;
 use crate::state::AppState;
 
 async fn environment(state: &AppState) -> ApiResult<Environment> {
@@ -364,6 +365,7 @@ pub async fn update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
+    limits::check_file_qualities(state.personality(), std::slice::from_ref(&body))?;
     let body2 = body.clone();
     let found = state
         .db()
@@ -389,6 +391,7 @@ pub async fn update(
 
 /// `PUT /episodefile/editor`.
 pub async fn editor(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
+    limits::check_file_qualities(state.personality(), std::slice::from_ref(&body))?;
     let ids: Vec<i64> = body["episodeFileIds"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_i64).collect())
@@ -410,6 +413,7 @@ pub async fn editor(State(state): State<AppState>, Json(body): Json<Value>) -> A
 /// `PUT /episodefile/bulk`: `SetPropertiesBulk`.
 pub async fn bulk_update(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     let items = body.as_array().cloned().unwrap_or_default();
+    limits::check_file_qualities(state.personality(), &items)?;
     let ids: Vec<i64> = items.iter().filter_map(|i| i["id"].as_i64()).collect();
     let (ids2, items2) = (ids.clone(), items.clone());
     state

@@ -200,7 +200,10 @@ async fn a_body_that_is_not_an_object_is_a_bad_request() {
             let (status, answer) = send(&app, "PUT", path, body.clone()).await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{path} with {body}: {answer}");
             assert!(
-                answer["message"].as_str().unwrap_or("").starts_with("BadRequest"),
+                answer["errors"]["$"][0]
+                    .as_str()
+                    .unwrap_or("")
+                    .starts_with("The JSON value could not be converted"),
                 "{answer}"
             );
         }

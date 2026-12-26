@@ -26,6 +26,7 @@ use crate::resources::{
     SeriesStatisticsResource,
 };
 use crate::routes::episodes::{episode_resource, Catalog, Include};
+use crate::routes::limits;
 use crate::state::AppState;
 
 fn write_error(e: WriteError) -> ApiError {
@@ -320,7 +321,7 @@ fn new_series(body: &Value) -> NewSeries {
         monitored: body.get("monitored").and_then(Value::as_bool).unwrap_or(false),
         monitor_new_items: monitor_new_items(body),
         series_type: series_type(body.get("seriesType")).unwrap_or(SeriesType::Standard),
-        tags: ints(body.get("tags")),
+        tags: limits::tags_of(&body["tags"]),
         seasons: seasons(body),
         add_options: add_options(body.get("addOptions")),
     }
@@ -404,7 +405,7 @@ pub async fn update(
         monitored: body.get("monitored").and_then(Value::as_bool).unwrap_or(false),
         monitor_new_items: monitor_new_items(&body),
         series_type: series_type(body.get("seriesType")).unwrap_or(SeriesType::Standard),
-        tags: ints(body.get("tags")),
+        tags: limits::tags_of(&body["tags"]),
         seasons: seasons(&body),
     };
     let check = edit.clone();
@@ -518,7 +519,7 @@ pub async fn editor_update(State(state): State<AppState>, Json(body): Json<Value
         series_type: series_type(body.get("seriesType")),
         season_folder: body.get("seasonFolder").and_then(Value::as_bool),
         root_folder_path: str_field(&body, "rootFolderPath"),
-        tags: body.get("tags").filter(|t| t.is_array()).map(|t| ints(Some(t))),
+        tags: body.get("tags").filter(|t| t.is_array()).map(limits::tags_of),
         apply_tags: str_field(&body, "applyTags").unwrap_or_else(|| "add".into()),
         move_files: body.get("moveFiles").and_then(Value::as_bool).unwrap_or(false),
     };

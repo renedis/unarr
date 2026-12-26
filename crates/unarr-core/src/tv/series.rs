@@ -815,12 +815,23 @@ mod add_many_tests {
     async fn a_series_that_cannot_be_written_leaves_nothing_behind() {
         let db = library().await;
         let now = Utc::now();
-        // The second names a tag that does not exist.
-        let request = |tags: Vec<i64>| vec![new(1001, "/tv/Show 1", vec![1]), new(1002, "/tv/Show 2", tags)];
-        let refused = add_many(&db, &Known, request(vec![999]), now).await;
+        db.call(|conn| {
+            conn.execute_batch(
+                "CREATE TRIGGER refused BEFORE INSERT ON series WHEN NEW.tvdb_id = 1002
+                 BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        let request = || vec![new(1001, "/tv/Show 1", vec![1]), new(1002, "/tv/Show 2", vec![1])];
+        let refused = add_many(&db, &Known, request(), now).await;
         assert!(matches!(refused, Err(WriteError::Other(_))), "{refused:?}");
         assert!(titles(&db).await.is_empty());
-        let added = add_many(&db, &Known, request(vec![1]), now).await.unwrap();
+        db.call(|conn| Ok(conn.execute_batch("DROP TRIGGER refused")?))
+            .await
+            .unwrap();
+        let added = add_many(&db, &Known, request(), now).await.unwrap();
         assert_eq!(added.len(), 2);
         assert_eq!(titles(&db).await.len(), 2);
     }
