@@ -10,7 +10,7 @@ use std::time::{Duration as StdDuration, Instant};
 use chrono::{DateTime, Months, Utc};
 use serde_json::{json, Value};
 
-use crate::importlists::simkl::Failure;
+use crate::importlists::simkl::{self, Failure};
 use crate::indexers::request::escape_data_string;
 use crate::metadata::Upstreams;
 use crate::movies::simkl::ListMovie;
@@ -390,13 +390,19 @@ impl Settings {
             title: m["title"].as_str().unwrap_or("").to_string(),
             imdb_id: None,
         };
-        let entries = |key: &str| json[key].as_array().cloned().unwrap_or_default();
+        // Left out, it is a failure too: the originals enumerate it unchecked.
+        let entries = |key: &str| match &json {
+            Value::Object(answer) if answer.get(key).is_none_or(Value::is_null) => {
+                Err(format!("The answer has no list of {key}"))
+            }
+            _ => simkl::entries(&json, key),
+        };
         let mut movies: Vec<ListMovie> = match self.kind {
             // `TMDbParser`: every result.
-            Kind::Popular | Kind::User => entries("results").iter().map(movie).collect(),
+            Kind::Popular | Kind::User => entries("results")?.iter().map(movie).collect(),
             // "Movies with no Year Fix".
-            Kind::Company | Kind::Keyword => entries("results").iter().filter(dated).map(movie).collect(),
-            Kind::List => entries("results")
+            Kind::Company | Kind::Keyword => entries("results")?.iter().filter(dated).map(movie).collect(),
+            Kind::List => entries("results")?
                 .iter()
                 .filter(|m| m["media_type"] == "movie")
                 .filter(dated)
@@ -410,7 +416,7 @@ impl Settings {
                 };
                 let mut found: Vec<ListMovie> = Vec::new();
                 if self.flag("personCast") {
-                    found.extend(entries("cast").iter().filter(dated).map(by_id));
+                    found.extend(entries("cast")?.iter().filter(dated).map(by_id));
                 }
                 let departments: Vec<&str> = [
                     ("personCastDirector", "Directing"),
@@ -422,13 +428,15 @@ impl Settings {
                 .filter(|(key, _)| self.flag(key))
                 .map(|(_, d)| d)
                 .collect();
-                found.extend(
-                    entries("crew")
-                        .iter()
-                        .filter(dated)
-                        .filter(|m| m["department"].as_str().is_some_and(|d| departments.contains(&d)))
-                        .map(by_id),
-                );
+                if !departments.is_empty() {
+                    found.extend(
+                        entries("crew")?
+                            .iter()
+                            .filter(dated)
+                            .filter(|m| m["department"].as_str().is_some_and(|d| departments.contains(&d)))
+                            .map(by_id),
+                    );
+                }
                 found
             }
         };
@@ -892,6 +900,16 @@ mod tests {
             [20]
         );
         assert!(ids("TMDbPopularImport", json!({}), b"null").is_empty());
-        assert!(settings("TMDbPopularImport", json!({})).parse(b"<html>").is_err());
+        for body in [
+            "<html>",
+            "[]",
+            "{}",
+            r#"{"results": null}"#,
+            r#"{"results": {}}"#,
+            r#"{"results": ["x"]}"#,
+        ] {
+            let read = settings("TMDbPopularImport", json!({})).parse(body.as_bytes());
+            assert!(read.is_err(), "{body} is no empty list");
+        }
     }
 }

@@ -1749,7 +1749,7 @@ impl Runtime {
                 };
                 let (events, message) =
                     tokio::task::spawn_blocking(move || crate::music::import::scan::scan(&env, &options))
-                        .await?;
+                        .await??;
                 self.emit_music_import_events(side, events).await;
                 progress(message);
                 // `ArtistScannedHandler`: what an add asked for.
@@ -2296,7 +2296,9 @@ impl Runtime {
             })
             .await?;
         let mut imported = false;
-        for movie in movies {
+        for mut movie in movies {
+            // `x/../Movie` is there without `x`, as .NET resolves it.
+            movie.path = crate::mediafiles::resolve_dots(&movie.path).into_owned();
             let (db, env2) = (self.db.clone(), env.clone());
             let (messages, events) = tokio::task::spawn_blocking(move || {
                 let mut messages = Vec::new();
@@ -3452,9 +3454,6 @@ impl Runtime {
             results = imported.results;
             let mut events = imported.events;
             events.extend(verify_events);
-            for series_id in imported.rescan_series {
-                events.push(ImportEvent::RescanRequested { series_id });
-            }
             let events = events.into_vec();
             let imported = imports_an_episode(&events);
             self.emit_import_events(events).await;

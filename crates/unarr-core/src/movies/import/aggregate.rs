@@ -16,10 +16,10 @@ use crate::movies::downloads::tracked::download_event;
 use crate::movies::model::{MovieFile, MovieHistoryEntry, MovieHistoryEvent};
 use crate::movies::naming::language_by_iso_code;
 use crate::movies::parser::language::lang;
+use crate::movies::parser::quality::is_media_extension;
 use crate::movies::parser::{self, quality as quality_parser};
 use crate::movies::quality::{modifier_number, parse_indexer_flags, MovieQuality, RADARR_LANGUAGES};
 use crate::movies::store;
-use crate::parser::media_extensions::is_media_extension;
 use crate::parser::quality::{Detection, ParsedQuality};
 use crate::parser::subtitles::{self, LanguageLookup, SubtitleTitleInfo};
 

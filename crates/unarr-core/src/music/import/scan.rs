@@ -6,6 +6,8 @@
 
 use std::path::Path;
 
+use anyhow::Context;
+
 use super::approve::{self, delete_track_file, insert_track_file};
 use super::decide::{self, DecisionConfig, DecisionEnv, DecisionOverrides, FilterFiles};
 use super::events::{DeleteReason, MusicImportEvent};
@@ -29,8 +31,9 @@ pub fn parse_filter(name: &str) -> FilterFiles {
     }
 }
 
-/// A path as `path_equals` compares it, for sets and maps.
+/// A path as the originals compare it, for sets and maps.
 fn path_key(path: &str) -> String {
+    let path = crate::mediafiles::resolve_dots(path);
     let path = path.trim_end_matches('/');
     if cfg!(windows) {
         path.to_ascii_lowercase()
@@ -41,42 +44,96 @@ fn path_key(path: &str) -> String {
 
 /// `MediaFileService.GetFilesWithBasePath`.
 fn files_with_base_path(env: &DecisionEnv, folder: &str) -> Vec<TrackFile> {
-    let like = format!("{}/%", folder.trim_end_matches('/'));
+    // Not `LIKE`: `_` in a folder's name would take in another's files.
+    let prefix = format!("{}/", folder.trim_end_matches('/'));
     env.db
         .call_blocking(move |conn| {
-            store::track_files_where(conn, "WHERE f.path LIKE ?1 ORDER BY f.id", [like])
+            store::track_files_where(
+                conn,
+                "WHERE substr(f.path, 1, length(?1)) = ?1 ORDER BY f.id",
+                [prefix],
+            )
         })
         .unwrap_or_default()
 }
 
-/// The library's artist id of an album, 0 for none.
-fn artist_of_album(env: &DecisionEnv, album_id: i64) -> i64 {
+/// The rows below `folder` written with `//`, `.` or `..`, given the path
+/// the disk lists, so that one file has one row. A row whose plain path is
+/// another's stays as it is.
+fn resolve_rows(env: &DecisionEnv, folder: &str) {
+    for f in files_with_base_path(env, folder) {
+        let plain = crate::mediafiles::resolve_dots(&f.path).into_owned();
+        if plain == f.path {
+            continue;
+        }
+        let written = env.db.call_blocking(move |conn| {
+            conn.execute(
+                "UPDATE track_files SET path = ?2
+                  WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM track_files WHERE path = ?2)",
+                rusqlite::params![f.id, plain],
+            )?;
+            Ok(())
+        });
+        if let Err(e) = written {
+            tracing::warn!(error = %e, "Unable to resolve the paths of the files in {folder}");
+        }
+    }
+}
+
+/// Whether the disk cannot say if the file is there: its folder may not be
+/// listed, or not entered.
+fn out_of_sight(path: &str) -> bool {
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    let refused = |e: std::io::Error| !matches!(e.kind(), NotFound | NotADirectory);
+    let folder = crate::mediafiles::parent_path(path).unwrap_or("/");
+    std::fs::symlink_metadata(path).is_err_and(refused) || std::fs::read_dir(folder).is_err_and(refused)
+}
+
+/// The library's artist of an album: the id, 0 for none, and the folder.
+fn artist_of_album(env: &DecisionEnv, album_id: i64) -> (i64, String) {
     env.db
-        .call_blocking(move |conn| Ok(store::get_album(conn, album_id)?.map_or(0, |a| a.artist_id)))
-        .unwrap_or(0)
+        .call_blocking(move |conn| {
+            let id = store::get_album(conn, album_id)?.map_or(0, |a| a.artist_id);
+            Ok((id, store::get_artist(conn, id)?.map_or(String::new(), |a| a.path)))
+        })
+        .unwrap_or_default()
 }
 
 /// `MediaFileTableCleanupService.Clean`: the rows of the folder's files
 /// that are not on the disk dropped. Their tracks are unlinked first, so
 /// no history is written for them, as the recording shows. Returns
 /// whether a track lost its file.
+///
+/// Not in Lidarr: a file out of sight keeps its row, and so do those of an
+/// artist whose folder is there without a single audio file, as when that
+/// folder is scanned alone ("Scan folder is empty").
 fn clean(env: &DecisionEnv, folder: &str, on_disk: &[String], events: &mut Vec<MusicImportEvent>) -> bool {
     let mut unlinked = false;
     let on_disk: std::collections::HashSet<String> = on_disk.iter().map(|p| path_key(p)).collect();
-    let missing: Vec<TrackFile> = files_with_base_path(env, folder)
+    let mut empty: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
+    let missing: Vec<(TrackFile, i64)> = files_with_base_path(env, folder)
         .into_iter()
-        .filter(|f| !on_disk.contains(&path_key(&f.path)))
+        .filter(|f| !on_disk.contains(&path_key(&f.path)) && !out_of_sight(&f.path))
+        .filter_map(|f| {
+            let (artist_id, artist_path) = artist_of_album(env, f.album_id);
+            let artist_folder = path_key(&artist_path);
+            let kept = !artist_folder.is_empty()
+                && *empty.entry(artist_folder).or_insert_with_key(|artist_folder| {
+                    let below = format!("{artist_folder}/");
+                    Path::new(artist_folder).is_dir() && !on_disk.iter().any(|p| p.starts_with(&below))
+                });
+            (!kept).then_some((f, artist_id))
+        })
         .collect();
     tracing::debug!(
         "The following files no longer exist on disk, removing from db:\n{}",
         missing
             .iter()
-            .map(|f| f.path.as_str())
+            .map(|(f, _)| f.path.as_str())
             .collect::<Vec<_>>()
             .join("\n")
     );
-    for f in missing {
-        let artist_id = artist_of_album(env, f.album_id);
+    for (f, artist_id) in missing {
         let (file, now) = (f.clone(), env.now);
         let deleted = env.db.call_blocking(move |conn| {
             let tracks = conn.execute(
@@ -101,7 +158,7 @@ fn clean(env: &DecisionEnv, folder: &str, on_disk: &[String], events: &mut Vec<M
 
 /// `Scan(folders, filter, addNewArtists, artistIds)`. Returns the events
 /// and the command's last message.
-pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> (Vec<MusicImportEvent>, String) {
+pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<MusicImportEvent>, String)> {
     let mut events = Vec::new();
     let folders: Vec<String> = match &options.folders {
         Some(f) => f.clone(),
@@ -114,6 +171,14 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> (Vec<MusicImportEvent>,
             })
             .unwrap_or_default(),
     };
+    // Before the disk is read: `x/../Artist` is there without `x`.
+    let folders: Vec<String> = folders
+        .iter()
+        .map(|folder| {
+            resolve_rows(env, folder);
+            crate::mediafiles::resolve_dots(folder).into_owned()
+        })
+        .collect();
     let mut message = String::new();
     let mut media_files: Vec<String> = Vec::new();
     let mut unlinked = false;
@@ -127,17 +192,19 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> (Vec<MusicImportEvent>,
         };
         let Some(root) = root else {
             tracing::error!("Not scanning {folder}, it's not a subdirectory of a defined root folder");
-            return (events, message);
+            return Ok((events, message));
         };
         let exists = Path::new(folder).is_dir();
         if !exists {
             if !Path::new(&root).is_dir() {
                 tracing::warn!("Artists' root folder ({root}) doesn't exist.");
-                return (events, message);
+                return Ok((events, message));
             }
-            if crate::mediafiles::transfer::folder_empty(Path::new(&root)) {
+            if crate::mediafiles::transfer::folder_empty(Path::new(&root))
+                .with_context(|| format!("Artists' root folder ({root}) cannot be read"))?
+            {
                 tracing::warn!("Artists' root folder ({root}) is empty.");
-                return (events, message);
+                return Ok((events, message));
             }
             tracing::debug!("Specified scan folder ({folder}) doesn't exist.");
             unlinked |= clean(env, folder, &[], &mut events);
@@ -150,7 +217,8 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> (Vec<MusicImportEvent>,
             continue;
         }
         unlinked |= clean(env, folder, &files, &mut events);
-        media_files.extend(files);
+        // One that cannot be looked at would be read as empty, of no quality.
+        media_files.extend(files.into_iter().filter(|f| std::fs::metadata(f).is_ok()));
     }
     // Not in Lidarr: once a track lost its file, the files of the library
     // with no track are read again too, so that a copy left of the file
@@ -251,5 +319,5 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> (Vec<MusicImportEvent>,
             artist_id: *artist_id,
         });
     }
-    (events, message)
+    Ok((events, message))
 }

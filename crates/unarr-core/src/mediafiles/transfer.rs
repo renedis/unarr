@@ -162,12 +162,16 @@ fn relink(source: &Path, target: &Path) -> io::Result<()> {
         Some(folder) if target.parent() != Some(folder) => folder.join(points_to),
         _ => points_to,
     };
+    symlink(&points_to, target)
+}
+
+fn symlink(points_to: &Path, target: &Path) -> io::Result<()> {
     #[cfg(unix)]
     return std::os::unix::fs::symlink(points_to, target);
     #[cfg(not(unix))]
     return Err(io::Error::other(format!(
-        "{} is a link to {}",
-        source.display(),
+        "{} would be a link to {}",
+        target.display(),
         points_to.display()
     )));
 }
@@ -399,11 +403,10 @@ pub fn directories_under(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// `FolderEmpty`.
-pub fn folder_empty(path: &Path) -> bool {
-    fs::read_dir(path)
-        .map(|mut rd| rd.next().is_none())
-        .unwrap_or(false)
+/// `FolderEmpty`. A folder that cannot be read is an error: a scan that took
+/// it for "not empty" would forget every file below it.
+pub fn folder_empty(path: &Path) -> io::Result<bool> {
+    Ok(fs::read_dir(path)?.next().transpose()?.is_none())
 }
 
 /// `RemoveEmptySubfolders`: every empty folder below `path`, deepest first.
@@ -425,7 +428,7 @@ pub fn remove_empty_subfolders(path: &Path) {
     }
     dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
     for d in dirs {
-        if folder_empty(&d) {
+        if folder_empty(&d).unwrap_or(false) {
             let _ = if d.is_symlink() {
                 fs::remove_file(&d)
             } else {
@@ -571,6 +574,24 @@ pub fn move_folder(source: &Path, destination: &Path) -> io::Result<()> {
     move_into(source, destination)
 }
 
+/// The link at `source` moved to `target` with the item it is in. What it
+/// leads to stays where it is, unless it is moved along with it: then a
+/// relative link leads there still.
+/// shortcut: a relative link up and into another folder of the item keeps
+/// leading to the old place; resolve it from the item's folder if someone
+/// has such links.
+fn move_link(source: &Path, target: &Path) -> io::Result<()> {
+    let text = fs::read_link(source)?;
+    let beside = source.parent().and_then(|folder| fs::canonicalize(folder).ok());
+    match fs::canonicalize(source) {
+        Ok(leads_to) if text.is_relative() && !beside.is_some_and(|folder| leads_to.starts_with(folder)) => {
+            symlink(&leads_to, target)?
+        }
+        _ => symlink(&text, target)?,
+    }
+    fs::remove_file(source)
+}
+
 fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
     if source == destination || (!only_case_differs(source, destination) && same_file(source, destination)) {
         return Err(io::Error::other(format!(
@@ -595,6 +616,9 @@ fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {}
             done => return done,
         }
+        if source.is_symlink() {
+            return move_link(source, destination);
+        }
         fs::create_dir(destination)?;
         if let Ok(like) = fs::metadata(source) {
             let _ = fs::set_permissions(destination, like.permissions());
@@ -606,7 +630,9 @@ fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
             .unwrap_or_default()
     };
     for folder in directories_under(source) {
-        if !name(&folder).starts_with(".nfs") {
+        if folder.is_symlink() {
+            move_link(&folder, &destination.join(name(&folder)))?;
+        } else if !name(&folder).starts_with(".nfs") {
             move_into(&folder, &destination.join(name(&folder)))?;
         }
     }
@@ -630,7 +656,11 @@ fn move_into(source: &Path, destination: &Path) -> io::Result<()> {
         if target.is_symlink() || target.exists() {
             fs::remove_file(&target)?;
         }
-        transfer_file(&file, &target, TransferMode::Move).map_err(io::Error::other)?;
+        if file.is_symlink() {
+            move_link(&file, &target)?;
+        } else {
+            transfer_file(&file, &target, TransferMode::Move).map_err(io::Error::other)?;
+        }
     }
     let left: u64 = files()?
         .iter()
@@ -746,6 +776,49 @@ mod tests {
             fs::read_link(dir.join("renamed.mkv")).unwrap(),
             Path::new("real.mkv")
         );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The destination is there, so the item is merged into it file by file,
+    /// as between two disks.
+    #[cfg(unix)]
+    #[test]
+    fn a_moved_item_takes_its_links_and_not_what_they_lead_to() {
+        use std::os::unix::fs::symlink;
+        let dir = temp();
+        let (item, moved, away) = (dir.join("item"), dir.join("moved"), dir.join("away"));
+        for folder in [&item, &moved, &away] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        fs::write(away.join("x.mkv"), b"v").unwrap();
+        fs::write(item.join("notes.txt"), b"n").unwrap();
+        for (name, leads_to) in [
+            ("absolute", away.to_str().unwrap()),
+            ("relative", "../away"),
+            ("file", "../away/x.mkv"),
+            ("inside", "notes.txt"),
+            ("broken", "/nowhere"),
+        ] {
+            symlink(leads_to, item.join(name)).unwrap();
+        }
+        move_folder(&item, &moved).unwrap();
+        assert!(!item.exists());
+        assert!(away.join("x.mkv").is_file(), "the linked folder keeps its files");
+        for link in ["absolute", "relative", "file", "inside", "broken"] {
+            assert!(moved.join(link).is_symlink(), "{link}");
+            assert_eq!(moved.join(link).exists(), link != "broken", "{link}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A file stands for a folder that cannot be read: tests run as root.
+    #[test]
+    fn a_folder_that_cannot_be_read_is_not_known_to_be_empty() {
+        let dir = temp();
+        assert!(folder_empty(&dir).unwrap());
+        fs::write(dir.join("a"), b"").unwrap();
+        assert!(!folder_empty(&dir).unwrap());
+        assert!(folder_empty(&dir.join("a")).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
 

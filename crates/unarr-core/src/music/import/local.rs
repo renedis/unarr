@@ -16,6 +16,8 @@ use crate::music::store::Artist;
 #[derive(Debug, Clone, Default)]
 pub struct MusicLocalTrack {
     pub local: LocalTrack,
+    /// The tracks beyond `local.track` the user gave the file by hand.
+    pub more_tracks: Vec<TrackInfo>,
     pub modified: Option<DateTime<Utc>>,
     pub folder_album_info: Option<ParsedAlbumInfo>,
     pub download_client_album_info: Option<ParsedAlbumInfo>,
@@ -42,9 +44,10 @@ impl MusicLocalTrack {
         self.release().map_or(0, |r| r.album_id)
     }
 
-    /// `Tracks`: the track the file was assigned to, when one was.
+    /// `Tracks`: the track the file was assigned to, when one was; more
+    /// than one only from a manual import.
     pub fn tracks(&self) -> Vec<&TrackInfo> {
-        self.local.track.iter().collect()
+        self.local.track.iter().chain(&self.more_tracks).collect()
     }
 }
 

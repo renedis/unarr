@@ -26,10 +26,11 @@ use super::aggregate::{self, MOVIE_SUBTITLE_LANGUAGES};
 use super::events::MovieImportEvent;
 use super::local::LocalMovie;
 use super::sample;
+use super::scan::video_files;
 use crate::db::Db;
 use crate::mediafiles::local::DeleteReason;
 use crate::mediafiles::sample::DetectSampleResult;
-use crate::mediafiles::scan::{files_in, video_files};
+use crate::mediafiles::scan::files_in;
 use crate::mediafiles::transfer::{self, TransferError, TransferMode};
 use crate::mediafiles::{
     extension, file_name, file_stem, join, mediainfo, parent_path, path_equals, relative_path,
@@ -1273,7 +1274,7 @@ mod tests {
         /// The files of the movie's folder that are not videos, as a scan
         /// lists them.
         fn possible_extra_files(&self) -> Vec<String> {
-            crate::mediafiles::scan::non_video_files(&self.movie.path, true)
+            super::super::scan::non_video_files(&self.movie.path, true)
         }
 
         fn scan(&self, movie: &Movie) -> anyhow::Result<Vec<String>> {

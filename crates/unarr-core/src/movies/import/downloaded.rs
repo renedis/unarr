@@ -18,13 +18,14 @@ use crate::mediafiles::decide::Probes;
 use crate::mediafiles::downloaded::{ARCHIVE_EXTENSIONS, DANGEROUS_EXTENSIONS, EXECUTABLE_EXTENSIONS};
 use crate::mediafiles::local::{ImportMode, ImportResultType};
 use crate::mediafiles::sample::DetectSampleResult;
-use crate::mediafiles::{extension, file_name, file_stem, scan};
+use crate::mediafiles::scan::files_in;
+use crate::mediafiles::{extension, file_name, file_stem};
 use crate::movies::decision::StoreMovieLookup;
 use crate::movies::downloads::monitor::movie_for_title;
 use crate::movies::model::Movie;
 use crate::movies::parser::parse_movie_title;
+use crate::movies::parser::quality::is_media_extension;
 use crate::movies::store;
-use crate::parser::media_extensions::is_media_extension;
 
 fn has_extension(list: &[&str], path: &str) -> bool {
     let ext = extension(path);
@@ -90,7 +91,7 @@ pub fn process_root_folder(
         out.results.extend(done.results);
         out.events.extend(done.events);
     }
-    for file in scan::video_files(path, false) {
+    for file in super::scan::video_files(path, false) {
         let done = process_file(db, env, &file, ImportMode::Auto, None, None, None, now);
         out.results.extend(done.results);
         out.events.extend(done.events);
@@ -128,8 +129,8 @@ pub fn process_path(
 /// `ShouldDeleteFolder`: nothing left in it but samples and small
 /// archives.
 pub fn should_delete_folder(folder: &str, movie: &Movie) -> bool {
-    let video_files = scan::video_files(folder, true);
-    let rar_files: Vec<String> = scan::files_in(folder, true)
+    let video_files = super::scan::video_files(folder, true);
+    let rar_files: Vec<String> = files_in(folder, true)
         .into_iter()
         .filter(|f| extension(f).eq_ignore_ascii_case(".rar"))
         .collect();
@@ -172,7 +173,7 @@ pub async fn delete_imported_folder(folder: String, movie: Box<Movie>) {
 
 /// `CheckEmptyResultForIssue`: why a folder gave nothing to import.
 fn check_empty_result_for_issue(folder: &str) -> Option<MovieImportResult> {
-    let files = scan::files_in(folder, true);
+    let files = files_in(folder, true);
     if files.iter().any(|f| has_extension(DANGEROUS_EXTENSIONS, f)) {
         return Some(rejection_result(
             None,
@@ -275,7 +276,7 @@ fn process_folder(
             "Import path is mapped to a movie folder",
         ));
     }
-    let video_files = super::scan::filter_paths(folder, &scan::video_files(folder, true), true);
+    let video_files = super::scan::filter_paths(folder, &super::scan::video_files(folder, true), true);
     let mut imported = decide_and_import(
         db,
         env,

@@ -15,13 +15,12 @@ use super::events::{self, MovieDownloadCompleted, MovieEvents, MovieImportEvent}
 use super::local::{
     LocalMovie, MovieImportDecision, MovieImportRejection, MovieImportResult, MovieRejectionReason,
 };
-use super::scan::filter_paths;
+use super::scan::{filter_paths, video_files};
 use super::specs::StoreImportSources;
 use crate::db::Db;
 use crate::downloads::TrackedDownloadState;
 use crate::mediafiles::decide::Probes;
 use crate::mediafiles::local::{ImportMode, ImportResultType};
-use crate::mediafiles::scan::video_files;
 use crate::mediafiles::transfer::directories_under;
 use crate::mediafiles::{
     file_name, file_stem, is_parent_path, join, parent_path, path_equals, relative_path,

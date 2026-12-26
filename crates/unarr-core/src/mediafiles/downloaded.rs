@@ -73,7 +73,6 @@ pub fn process_root_folder(db: &Db, env: &Environment, path: &str, now: DateTime
 fn merge(into: &mut Imported, from: Imported) {
     into.results.extend(from.results);
     into.events.extend(from.events);
-    into.rescan_series.extend(from.rescan_series);
 }
 
 /// `ProcessPath(path, importMode, series, downloadClientItem)`.

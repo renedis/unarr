@@ -246,15 +246,45 @@ fn file_uri(path: &Path) -> anyhow::Result<String> {
 }
 
 /// Row with column lookup by name that tolerates absent columns.
+#[derive(Clone, Copy)]
 pub(crate) struct LegacyRow<'a> {
     row: &'a Row<'a>,
     names: &'a [String],
     table: &'static str,
+    /// An optional cell that cannot be read counts as empty, instead of
+    /// leaving out the row ([`read_library`]).
+    lenient: bool,
 }
 
 impl LegacyRow<'_> {
     fn index(&self, name: &str) -> Option<usize> {
         self.names.iter().position(|n| n == name)
+    }
+
+    /// The row with every cell needed: where an empty value would mean
+    /// something else than "not known".
+    pub(crate) fn strict(&self) -> Self {
+        LegacyRow {
+            lenient: false,
+            ..*self
+        }
+    }
+
+    /// What an optional cell that cannot be read counts as.
+    fn unreadable<T: Default>(&self, name: &str, e: anyhow::Error) -> anyhow::Result<T> {
+        if !self.lenient {
+            return Err(e);
+        }
+        tracing::warn!("{} {}: {name} taken as empty: {e:#}", self.table, self.id());
+        Ok(T::default())
+    }
+
+    /// The row's id, for the log.
+    fn id(&self) -> String {
+        match self.index("Id").map(|i| self.row.get::<_, SqlValue>(i)) {
+            Some(Ok(SqlValue::Integer(id))) => id.to_string(),
+            _ => "without an id".into(),
+        }
     }
 
     /// Required column.
@@ -274,7 +304,8 @@ impl LegacyRow<'_> {
             Some(i) => self
                 .row
                 .get::<_, Option<T>>(i)
-                .with_context(|| format!("{}.{name}", self.table)),
+                .with_context(|| format!("{}.{name}", self.table))
+                .or_else(|e| self.unreadable(name, e)),
         }
     }
 
@@ -295,18 +326,19 @@ impl LegacyRow<'_> {
 
     pub(crate) fn json<T: DeserializeOwned + Default>(&self, name: &str) -> anyhow::Result<T> {
         match self.opt::<String>(name)? {
-            Some(s) if !s.trim().is_empty() => {
-                serde_json::from_str(&s).with_context(|| format!("{}.{name} JSON", self.table))
-            }
+            Some(s) if !s.trim().is_empty() => serde_json::from_str(&s)
+                .with_context(|| format!("{}.{name} JSON", self.table))
+                .or_else(|e| self.unreadable(name, e)),
             _ => Ok(T::default()),
         }
     }
 
     pub(crate) fn json_opt(&self, name: &str) -> anyhow::Result<Option<Value>> {
         match self.opt::<String>(name)? {
-            Some(s) if !s.trim().is_empty() => Ok(Some(
-                serde_json::from_str(&s).with_context(|| format!("{}.{name} JSON", self.table))?,
-            )),
+            Some(s) if !s.trim().is_empty() => serde_json::from_str(&s)
+                .map(Some)
+                .with_context(|| format!("{}.{name} JSON", self.table))
+                .or_else(|e| self.unreadable(name, e)),
             _ => Ok(None),
         }
     }
@@ -316,14 +348,24 @@ impl LegacyRow<'_> {
             None | Some(SqlValue::Null) => Ok(None),
             Some(SqlValue::Text(s)) => time::parse_utc(&s)
                 .map(Some)
-                .ok_or_else(|| anyhow::anyhow!("{}.{name}: bad timestamp {s:?}", self.table)),
-            Some(other) => anyhow::bail!("{}.{name}: unexpected {other:?}", self.table),
+                .ok_or_else(|| anyhow::anyhow!("{}.{name}: bad timestamp {s:?}", self.table))
+                .or_else(|e| self.unreadable(name, e)),
+            Some(other) => self.unreadable(
+                name,
+                anyhow::anyhow!("{}.{name}: unexpected {other:?}", self.table),
+            ),
         }
     }
 
+    /// A date the originals hold as a `DateTime`: a NULL reads as the first
+    /// day of the year 1 there.
     pub(crate) fn timestamp_req(&self, name: &str) -> anyhow::Result<DateTime<Utc>> {
-        self.timestamp(name)?
-            .ok_or_else(|| anyhow::anyhow!("{}.{name} is NULL", self.table))
+        Ok(self.timestamp(name)?.unwrap_or_else(|| {
+            NaiveDate::from_ymd_opt(1, 1, 1)
+                .expect("a constant date")
+                .and_time(chrono::NaiveTime::MIN)
+                .and_utc()
+        }))
     }
 
     pub(crate) fn date(&self, name: &str) -> anyhow::Result<Option<NaiveDate>> {
@@ -331,15 +373,38 @@ impl LegacyRow<'_> {
             None => Ok(None),
             Some(s) => time::parse_date(&s)
                 .map(Some)
-                .ok_or_else(|| anyhow::anyhow!("{}.{name}: bad date {s:?}", self.table)),
+                .ok_or_else(|| anyhow::anyhow!("{}.{name}: bad date {s:?}", self.table))
+                .or_else(|e| self.unreadable(name, e)),
         }
     }
 }
 
-/// Run `SELECT * FROM table` and map every row.
+/// Run `SELECT * FROM table` and map every row. A row that cannot be read
+/// is left out with a warning: the originals start on such a database, and
+/// so does Unarr.
 pub(crate) fn read_table<T>(
     legacy: &Connection,
     table: &'static str,
+    map: impl FnMut(&LegacyRow) -> anyhow::Result<T>,
+) -> anyhow::Result<Vec<T>> {
+    read_rows(legacy, table, false, map)
+}
+
+/// [`read_table`] for the library and its history, where a row is worth more
+/// than a cell of it: an optional cell that cannot be read is taken as empty.
+/// Not for a setting, which could then apply to more than it was made for.
+pub(crate) fn read_library<T>(
+    legacy: &Connection,
+    table: &'static str,
+    map: impl FnMut(&LegacyRow) -> anyhow::Result<T>,
+) -> anyhow::Result<Vec<T>> {
+    read_rows(legacy, table, true, map)
+}
+
+fn read_rows<T>(
+    legacy: &Connection,
+    table: &'static str,
+    lenient: bool,
     mut map: impl FnMut(&LegacyRow) -> anyhow::Result<T>,
 ) -> anyhow::Result<Vec<T>> {
     let exists: i64 = legacy.query_row(
@@ -356,13 +421,47 @@ pub(crate) fn read_table<T>(
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
-        out.push(map(&LegacyRow {
+        let row = LegacyRow {
             row,
             names: &names,
             table,
-        })?);
+            lenient,
+        };
+        match map(&row) {
+            Ok(read) => out.push(read),
+            Err(e) => tracing::warn!("{table} {}: row left out of the import: {e:#}", row.id()),
+        }
     }
     Ok(out)
+}
+
+/// Write one row. The originals have fewer constraints than Unarr, so a row
+/// may be there twice or belong to something that is gone: it is left out
+/// with a warning. Any other error (a full disk) still stops the import.
+pub(crate) fn write_row(
+    tx: &Connection,
+    what: impl std::fmt::Display,
+    insert: impl FnOnce(&Connection) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    tx.execute_batch("SAVEPOINT import_row")?;
+    let written = insert(tx);
+    match written {
+        Err(e) if is_constraint(&e) => {
+            tx.execute_batch("ROLLBACK TO import_row; RELEASE import_row")?;
+            tracing::warn!("{what}: row left out of the import: {e:#}");
+            Ok(())
+        }
+        Err(e) => Err(e.context(what.to_string())),
+        Ok(()) => Ok(tx.execute_batch("RELEASE import_row")?),
+    }
+}
+
+fn is_constraint(e: &anyhow::Error) -> bool {
+    e.chain().any(|c| {
+        c.downcast_ref::<rusqlite::Error>()
+            .and_then(rusqlite::Error::sqlite_error_code)
+            == Some(rusqlite::ErrorCode::ConstraintViolation)
+    })
 }
 
 /// `{"quality": 7, "revision": {"version": 1, "real": 0, "isRepack": false}}`
@@ -587,5 +686,99 @@ mod tests {
     fn set_mode(dir: &Path, mode: u32) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// Rows the originals start on, whatever their pages answer: none stops
+    /// the import, and the library's keep what can be read of them.
+    #[test]
+    fn a_bad_row_never_stops_the_import() {
+        let odd: [&[&str]; 4] = [
+            &[
+                "UPDATE Series SET Added = NULL, Tags = '[1, 1]', Actors = 'no json' WHERE Id = 1",
+                "UPDATE Series SET Seasons = '[{\"seasonNumber\":1,\"monitored\":true},{\"seasonNumber\":1,\"monitored\":false}]' WHERE Id = 22",
+                "UPDATE Episodes SET AirDate = 'soon' WHERE SeriesId = 1",
+                "UPDATE EpisodeFiles SET DateAdded = 'then', MediaInfo = '{' WHERE Id = 361",
+                "UPDATE EpisodeFiles SET Quality = '{' WHERE Id = (SELECT min(Id) FROM EpisodeFiles)",
+                "INSERT INTO PendingReleases (SeriesId, Title, Added, ParsedEpisodeInfo, Release, Reason) VALUES (1, 'x', '2026-03-06 07:48:20Z', '{}', 'no json', 1)",
+                "UPDATE DownloadHistory SET EventType = 99 WHERE Id = (SELECT min(Id) FROM DownloadHistory)",
+                "UPDATE History SET Data = '{', Date = 'x' WHERE Id = (SELECT min(Id) FROM History)",
+                "UPDATE Blocklist SET Date = 'x' WHERE Id = (SELECT min(Id) FROM Blocklist)",
+            ],
+            &[
+                "UPDATE Movies SET Tags = '[', Added = 'x' WHERE Id = (SELECT min(Id) FROM Movies)",
+                "UPDATE MovieMetadata SET Images = '[', InCinemas = 'x' WHERE Id = (SELECT min(Id) FROM MovieMetadata)",
+                "UPDATE MovieFiles SET MediaInfo = '{' WHERE Id = (SELECT min(Id) FROM MovieFiles)",
+                "INSERT INTO PendingReleases (MovieId, Title, Added, ParsedMovieInfo, Release, Reason) VALUES (1, 'x', '2026-03-06 07:48:20Z', '{}', 'no json', 1)",
+            ],
+            &["UPDATE History SET Date = 'x', Data = '{' WHERE Id = (SELECT min(Id) FROM History)"],
+            &[
+                "UPDATE Artists SET Added = NULL, Tags = '[1, 1]' WHERE Id = (SELECT min(Id) FROM Artists)",
+                "UPDATE QualityProfiles SET Items = '[' WHERE Id = (SELECT max(Id) FROM QualityProfiles)",
+            ],
+        ];
+        // What every original has: a row of each that no longer reads.
+        let shared = [
+            "INSERT INTO CustomFilters (Type, Label, Filters) VALUES ('x', 'x', '[')",
+            "UPDATE ScheduledTasks SET LastExecution = 'x' WHERE Id = (SELECT min(Id) FROM ScheduledTasks)",
+            "UPDATE Indexers SET Settings = '{' WHERE Id = (SELECT min(Id) FROM Indexers)",
+        ];
+        let mut imported = Vec::new();
+        for ((rel, personality, import), odd) in FIXTURES.into_iter().zip(odd) {
+            let dir = temp_dir("bad-row");
+            let copy = wal_copy(rel, &dir);
+            let conn = Connection::open(&copy).unwrap();
+            for sql in odd.iter().chain(&shared) {
+                assert!(conn.execute(sql, []).unwrap() > 0, "{rel}: {sql}");
+            }
+            drop(conn);
+            let db = Db::open_in_memory_for(personality).unwrap();
+            let report = import(&copy, &db).unwrap_or_else(|e| panic!("{rel}: {e:#}"));
+            imported.push((report, db));
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        let (report, db) = &imported[0];
+        assert_eq!(report.counts["Series"], 38);
+        assert_eq!(report.counts["Episodes"], 1012);
+        assert_eq!(
+            report.counts["EpisodeFiles"], 345,
+            "without the unreadable quality"
+        );
+        assert_eq!(report.counts["PendingReleases"], 0);
+        assert_eq!(report.counts["History"], 1998);
+        assert_eq!(report.counts["Blocklist"], 219);
+        assert_eq!(imported[1].0.counts["PendingReleases"], 0);
+        db.call_blocking(|conn| {
+            let pitt = unarr_core::store::series::get(conn, 1)?.unwrap();
+            assert_eq!(time::format_utc(pitt.added), "0001-01-01T00:00:00Z");
+            assert_eq!((pitt.tags, pitt.quality_profile_id), (vec![1], 10));
+            let seasons = unarr_core::store::series::get(conn, 22)?.unwrap().seasons;
+            assert_eq!(seasons.len(), 1);
+            assert!(seasons[0].monitored);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    /// A row Unarr's constraints refuse is left out whole; the others stay.
+    #[test]
+    fn a_row_the_schema_refuses_is_left_out() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE b (id INTEGER PRIMARY KEY)",
+        )
+        .unwrap();
+        for (a, b) in [(1, 1), (2, 1), (3, 3)] {
+            write_row(&conn, format_args!("a {a}"), |tx| {
+                tx.execute("INSERT INTO a VALUES (?1)", [a])?;
+                tx.execute("INSERT INTO b VALUES (?1)", [b])?;
+                Ok(())
+            })
+            .unwrap();
+        }
+        let ids: String = conn
+            .query_row("SELECT group_concat(id) FROM a", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ids, "1,3");
+        assert!(write_row(&conn, "a 9", |_| anyhow::bail!("disk full")).is_err());
     }
 }

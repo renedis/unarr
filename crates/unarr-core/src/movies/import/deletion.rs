@@ -69,7 +69,7 @@ pub fn clean_folders(config: &crate::store::config::MediaManagementConfig, ev: &
         folder = parent_path(&f).map(str::to_string);
     }
     transfer::remove_empty_subfolders(Path::new(movie_path));
-    if transfer::folder_empty(Path::new(movie_path)) {
+    if transfer::folder_empty(Path::new(movie_path)).unwrap_or(false) {
         if let Err(e) = std::fs::remove_dir_all(movie_path) {
             tracing::debug!(error = %e, "unable to delete the empty movie folder {movie_path}");
         }

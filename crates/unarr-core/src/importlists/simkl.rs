@@ -230,12 +230,23 @@ fn id_number(v: &Value) -> i64 {
         .map_or(0, i64::from)
 }
 
+/// A list's array in an answer: empty when the answer is `null` or leaves
+/// it out, an error when it has another shape. The error is what keeps
+/// *Clean Library* from taking such an answer for an empty list.
+pub fn entries<'a>(json: &'a Value, key: &str) -> Result<&'a [Value], String> {
+    match (json, json.get(key)) {
+        (Value::Null, _) | (Value::Object(_), None | Some(Value::Null)) => Ok(&[]),
+        (_, Some(Value::Array(entries))) if entries.iter().all(Value::is_object) => Ok(entries),
+        _ => Err(format!("The answer has no list of {key}")),
+    }
+}
+
 /// `SimklParser.ParseResponse`, then `IsValidItem`: the anime entries
 /// first (series only, and only with a TVDB id), then the shows.
 pub fn parse(body: &[u8]) -> Result<Vec<ListItem>, String> {
     let json: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     let mut items = Vec::new();
-    for entry in json["anime"].as_array().into_iter().flatten() {
+    for entry in entries(&json, "anime")? {
         let show = &entry["show"];
         let tvdb_id = id_number(&show["ids"]["tvdb"]);
         let series = matches!(
@@ -261,7 +272,7 @@ pub fn parse(body: &[u8]) -> Result<Vec<ListItem>, String> {
             );
         }
     }
-    for entry in json["shows"].as_array().into_iter().flatten() {
+    for entry in entries(&json, "shows")? {
         let show = &entry["show"];
         items.push(ListItem {
             title: show["title"].as_str().unwrap_or("").to_string(),
@@ -294,34 +305,48 @@ pub async fn fetch_items(
 
 /// `GetLastActivity`: when the user's shows (Sonarr) or the kind of
 /// movies the list names (Radarr) last changed; `now` when Simkl does not
-/// say.
+/// answer, an error when its answer cannot be read.
 pub async fn last_activity(
     client: &reqwest::Client,
     upstreams: &Upstreams,
     settings: &Settings,
     now: DateTime<Utc>,
-) -> DateTime<Utc> {
+) -> Result<DateTime<Utc>, String> {
     let url = format!("{}/sync/activities", settings.base_url);
     let body = match get(client, upstreams, settings, &url).await {
         Ok(body) => body,
         Err(_) => {
             tracing::warn!("Error fetching user activity");
-            return now;
+            return Ok(now);
         }
     };
-    serde_json::from_slice::<Value>(&body)
-        .ok()
-        .and_then(|v| {
-            let section = if settings.app.anime_activity && settings.media_type == 1 {
-                "anime"
-            } else {
-                settings.app.activity
-            };
-            v[section]["all"]
-                .as_str()
-                .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        })
-        .map_or(now, |d| d.with_timezone(&Utc))
+    let section = if settings.app.anime_activity && settings.media_type == 1 {
+        "anime"
+    } else {
+        settings.app.activity
+    };
+    activity_of(&body, section, now)
+}
+
+fn activity_of(body: &[u8], section: &str, now: DateTime<Utc>) -> Result<DateTime<Utc>, String> {
+    let json: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+    if json.is_null() {
+        return Ok(now);
+    }
+    let unreadable = || format!("The user activity has no date of {section}");
+    let activity = json
+        .get(section)
+        .filter(|s| s.is_object())
+        .ok_or_else(unreadable)?;
+    match &activity["all"] {
+        // `default(DateTime)`: nothing ever happened.
+        Value::Null => Ok(DateTime::<Utc>::MIN_UTC),
+        all => all
+            .as_str()
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&Utc))
+            .ok_or_else(unreadable),
+    }
 }
 
 /// `RefreshToken`: a new access token from the Servarr team's relay.
@@ -362,7 +387,8 @@ pub async fn refresh_token(
 /// `SimklImportBase.Fetch` up to the request of the list: the token
 /// renewed when it is about to expire, and stored on the list; then
 /// whether the user did anything since the last fetch. Returns the
-/// settings to ask with, or `None` when Simkl has nothing new to say.
+/// settings to ask with, `None` when Simkl has nothing new to say, or the
+/// failure when what it says cannot be read.
 pub async fn prepare(
     db: &Db,
     client: &reqwest::Client,
@@ -370,7 +396,7 @@ pub async fn prepare(
     list_id: i64,
     mut settings: Settings,
     now: DateTime<Utc>,
-) -> anyhow::Result<Option<Settings>> {
+) -> anyhow::Result<Result<Option<Settings>, Failure>> {
     // Simkl's tokens do not expire today; the originals are ready for
     // the day they do.
     let expiring = settings.expires.is_none_or(|e| e < now + Duration::minutes(5));
@@ -397,11 +423,20 @@ pub async fn prepare(
         .call(move |conn| store::import_lists::sync_status(conn, list_id))
         .await?
         .last_info_sync;
-    let last_activity = last_activity(client, upstreams, &settings, now).await;
+    let last_activity = match last_activity(client, upstreams, &settings, now).await {
+        Ok(at) => at,
+        Err(message) => {
+            return Ok(Err(Failure {
+                message,
+                minimum_back_off: Duration::zero(),
+                connection: false,
+            }))
+        }
+    };
     if last_fetch.is_some_and(|f| last_activity < f - Duration::hours(2)) {
-        return Ok(None);
+        return Ok(Ok(None));
     }
-    Ok(Some(settings))
+    Ok(Ok(Some(settings)))
 }
 
 /// `RequestAction`: the sign-in's two steps. The first only builds the
@@ -460,6 +495,46 @@ pub async fn action(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_of_another_shape_is_no_empty_list() {
+        for body in [
+            "[]",
+            "\"x\"",
+            r#"{"shows": {}}"#,
+            r#"{"anime": "x"}"#,
+            r#"{"shows": [1]}"#,
+        ] {
+            assert!(parse(body.as_bytes()).is_err(), "{body}");
+        }
+        for body in ["null", "{}", r#"{"shows": null, "anime": []}"#] {
+            assert!(parse(body.as_bytes()).unwrap().is_empty(), "{body}");
+        }
+    }
+
+    #[test]
+    fn an_activity_that_cannot_be_read_is_a_failure() {
+        let now = Utc::now();
+        let activity = |body: &str| activity_of(body.as_bytes(), "tv_shows", now);
+        for body in [
+            "<html>",
+            "[]",
+            "{}",
+            r#"{"tv_shows": []}"#,
+            r#"{"tv_shows": {"all": 5}}"#,
+            r#"{"tv_shows": {"all": "soon"}}"#,
+        ] {
+            assert!(activity(body).is_err(), "{body}");
+        }
+        assert_eq!(activity("null").unwrap(), now);
+        assert!(activity(r#"{"tv_shows": {}}"#).unwrap() < now - Duration::days(9999));
+        assert_eq!(
+            activity(r#"{"tv_shows": {"all": "2024-05-01T00:00:00Z"}}"#)
+                .unwrap()
+                .timestamp(),
+            1_714_521_600
+        );
+    }
 
     #[test]
     fn the_parser_keeps_series_and_reads_ids_leniently() {

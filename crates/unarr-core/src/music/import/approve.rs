@@ -322,8 +322,8 @@ pub fn import(
     let first_track = |d: &TrackDecision| {
         d.item
             .as_ref()
-            .and_then(|t| t.local.track.as_ref())
-            .map_or(0, |t| t.absolute_track_number)
+            .and_then(|t| t.tracks().iter().map(|t| t.absolute_track_number).min())
+            .unwrap_or(0)
     };
     qualified.sort_by(|a, b| {
         first_track(a).cmp(&first_track(b)).then(

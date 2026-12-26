@@ -76,7 +76,7 @@ pub fn clean_folders(config: &MediaManagementConfig, ev: &EpisodeFileDeleted) {
         folder = super::parent_path(&f).map(str::to_string);
     }
     transfer::remove_empty_subfolders(Path::new(series_path));
-    if transfer::folder_empty(Path::new(series_path)) {
+    if transfer::folder_empty(Path::new(series_path)).unwrap_or(false) {
         if let Err(e) = std::fs::remove_dir_all(series_path) {
             tracing::debug!(error = %e, "unable to delete the empty series folder {series_path}");
         }

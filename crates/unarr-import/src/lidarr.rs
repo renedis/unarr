@@ -23,8 +23,8 @@ use unarr_core::store::provider_status::ProviderStatus;
 use unarr_core::{time, Db};
 
 use crate::legacy::{
-    open_legacy, provider_row as provider, read_only_uri, read_statuses, read_table, skipped_tables,
-    ImportReport,
+    open_legacy, provider_row as provider, read_library, read_only_uri, read_statuses, read_table,
+    skipped_tables, write_row, ImportReport,
 };
 use crate::shared::{provider_sequences, SharedTables};
 
@@ -419,7 +419,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             r.json_opt("Items")?.unwrap_or(json!([])),
         ))
     })?;
-    let root_folder_extras = read_table(&legacy, "RootFolders", |r| {
+    let root_folder_extras = read_library(&legacy, "RootFolders", |r| {
         Ok((
             r.req::<i64>("Id")?,
             r.opt::<String>("Name")?,
@@ -430,7 +430,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             r.json_opt("DefaultTags")?.unwrap_or(json!([])),
         ))
     })?;
-    let naming = read_table(&legacy, "NamingConfig", |r| {
+    let naming = read_library(&legacy, "NamingConfig", |r| {
         Ok((
             r.flag("RenameTracks", false)?,
             r.flag("ReplaceIllegalCharacters", true)?,
@@ -599,7 +599,9 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
         let copied = copy_all(conn, |tx| {
             shared.write(tx)?;
             for p in &quality_profiles {
-                store::catalog::insert_quality_profile(tx, p)?;
+                write_row(tx, format_args!("QualityProfiles {}", p.id), |tx| {
+                    store::catalog::insert_quality_profile(tx, p)
+                })?;
             }
             for (id, name, items) in &delay_profile_extras {
                 tx.execute(
@@ -624,7 +626,9 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
                 )?;
             }
             for p in &providers {
-                store::providers::insert_provider(tx, p)?;
+                write_row(tx, format_args!("{} {}", p.kind, p.id), |tx| {
+                    store::providers::insert_provider(tx, p)
+                })?;
             }
             for (kind, id, status) in &statuses {
                 store::provider_status::upsert_provider_status(tx, *kind, *id, status)?;

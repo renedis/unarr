@@ -28,14 +28,13 @@ use crate::naming::{self, NamingCustomFormat, NamingEpisode, NamingFile, NamingM
 use crate::store;
 use crate::store::config::{FileDateType, MediaManagementConfig};
 
-/// What `Import` hands back: the results in the originals' order, the
-/// events for the relays, and the series a destination clash asks to
-/// rescan (`RescanSeriesCommand`).
+/// What `Import` hands back: the results in the originals' order, and the
+/// events for the relays, the rescan a destination clash asks for
+/// (`RescanSeriesCommand`) included.
 #[derive(Debug, Default)]
 pub struct Imported {
     pub results: Vec<ImportResult>,
     pub events: Events,
-    pub rescan_series: Vec<i64>,
 }
 
 /// The exceptions `Import` catches, with their result messages; the
@@ -812,7 +811,9 @@ pub fn import(
                     }
                     Failure::DestinationExists(_) => {
                         if let Some(s) = &local.series {
-                            imported.rescan_series.push(s.id);
+                            imported
+                                .events
+                                .push(ImportEvent::RescanRequested { series_id: s.id });
                         }
                     }
                     Failure::Other(_) | Failure::SameFile(_) => {}
@@ -956,6 +957,55 @@ mod tests {
             ]
         );
         assert!(lib.files().is_empty());
+    }
+
+    /// The name is another file's, not in the library: the rescan finds it.
+    #[test]
+    fn a_file_in_the_way_asks_for_a_rescan() {
+        let lib = library("clash");
+        let import = |mode| {
+            let decision = lib.decision("The.Show.S01E01.1080p.BluRay.x264-GRP", 7);
+            import(&lib.db, &lib.env, vec![decision], true, None, mode, Utc::now())
+        };
+        let first = import(ImportMode::Copy);
+        assert_eq!(first.results[0].errors, Vec::<String>::new());
+        lib.db
+            .call_blocking(|conn| {
+                conn.execute("UPDATE episodes SET episode_file_id = 0", [])?;
+                conn.execute("DELETE FROM episode_files", [])?;
+                Ok(())
+            })
+            .unwrap();
+        let second = import(ImportMode::Copy);
+        assert_eq!(
+            second.results[0].errors,
+            ["Failed to import episode, Destination already exists.".to_string()]
+        );
+        assert!(second
+            .events
+            .0
+            .iter()
+            .any(|e| matches!(e, ImportEvent::RescanRequested { series_id: 1 })));
+    }
+
+    #[test]
+    fn a_rescan_keeps_the_files_of_a_path_with_a_step_up() {
+        let lib = library("step-up");
+        let decision = lib.decision("The.Show.S01E01.1080p.BluRay.x264-GRP", 7);
+        import(
+            &lib.db,
+            &lib.env,
+            vec![decision],
+            true,
+            None,
+            ImportMode::Move,
+            Utc::now(),
+        );
+        assert_eq!(lib.files().len(), 1);
+        let mut series = lib.series.clone();
+        series.path = lib.root.join("tv/x/../The Show").to_string_lossy().into_owned();
+        crate::mediafiles::scan::scan(&lib.db, &lib.env, &series, Utc::now(), &mut |_| {}).unwrap();
+        assert_eq!(lib.files().len(), 1);
     }
 
     #[test]

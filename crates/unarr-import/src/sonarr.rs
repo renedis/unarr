@@ -25,7 +25,7 @@ use unarr_core::{time, Db};
 pub use crate::legacy::ImportReport;
 use crate::legacy::{
     history_event, legacy_release, open_legacy, protocol, provider_row as provider, quality_model,
-    read_statuses, read_table, skipped_tables, LegacyRow,
+    read_library, read_statuses, read_table, skipped_tables, write_row, LegacyRow,
 };
 use crate::shared::{provider_sequences, SharedTables};
 
@@ -178,8 +178,15 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
         })
     })?;
     let sequences = provider_sequences(&legacy);
-    let series = read_table(&legacy, "Series", |r| {
-        let seasons: Vec<LegacySeason> = r.json("Seasons")?;
+    let series = read_library(&legacy, "Series", |r| {
+        // The originals keep a season or a tag that is there twice; the
+        // tables of Unarr hold each once.
+        let mut seasons: Vec<LegacySeason> = r.json("Seasons")?;
+        let mut seen = std::collections::HashSet::new();
+        seasons.retain(|s| seen.insert(s.season_number));
+        let mut tags: Vec<i64> = r.json("Tags")?;
+        let mut seen = std::collections::HashSet::new();
+        tags.retain(|t| seen.insert(*t));
         let ratings: Ratings = r.json("Ratings")?;
         Ok(Series {
             id: r.req("Id")?,
@@ -231,10 +238,10 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
                     images: s.images,
                 })
                 .collect(),
-            tags: r.json("Tags")?,
+            tags,
         })
     })?;
-    let episodes = read_table(&legacy, "Episodes", |r| {
+    let episodes = read_library(&legacy, "Episodes", |r| {
         Ok(Episode {
             id: r.req("Id")?,
             series_id: r.req("SeriesId")?,
@@ -262,7 +269,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             aired_before_episode_number: r.opt("AiredBeforeEpisodeNumber")?,
         })
     })?;
-    let episode_files = read_table(&legacy, "EpisodeFiles", |r| {
+    let episode_files = read_library(&legacy, "EpisodeFiles", |r| {
         Ok(EpisodeFile {
             id: r.req("Id")?,
             series_id: r.req("SeriesId")?,
@@ -274,14 +281,16 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             scene_name: r.text("SceneName")?,
             release_group: r.text("ReleaseGroup")?,
             release_hash: r.text("ReleaseHash")?,
-            quality: quality_model(r.json_opt("Quality")?),
+            // Taken as unknown, the first better release would replace the
+            // file; left out, a rescan reads it back from the disk.
+            quality: quality_model(r.strict().json_opt("Quality")?),
             languages: r.json("Languages")?,
             media_info: r.json_opt("MediaInfo")?,
             indexer_flags: r.or("IndexerFlags", 0)?,
             release_type: release_type(r.or("ReleaseType", 0)?),
         })
     })?;
-    let history = read_table(&legacy, "History", |r| {
+    let history = read_library(&legacy, "History", |r| {
         Ok(HistoryEntry {
             id: r.req("Id")?,
             series_id: r.or("SeriesId", 0)?,
@@ -418,9 +427,9 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             })
         }
     };
-    let subtitle_files = read_table(&legacy, "SubtitleFiles", extra(ExtraKind::Subtitle))?;
-    let other_extra_files = read_table(&legacy, "ExtraFiles", extra(ExtraKind::Other))?;
-    let scene_mappings = read_table(&legacy, "SceneMappings", |r| {
+    let subtitle_files = read_library(&legacy, "SubtitleFiles", extra(ExtraKind::Subtitle))?;
+    let other_extra_files = read_library(&legacy, "ExtraFiles", extra(ExtraKind::Other))?;
+    let scene_mappings = read_library(&legacy, "SceneMappings", |r| {
         Ok(SceneMapping {
             id: r.req("Id")?,
             tvdb_id: r.req("TvdbId")?,
@@ -436,7 +445,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             comment: r.text("Comment")?,
         })
     })?;
-    let naming = read_table(&legacy, "NamingConfig", |r| {
+    let naming = read_library(&legacy, "NamingConfig", |r| {
         let d = NamingConfig::default();
         Ok(NamingConfig {
             rename_episodes: r.flag("RenameEpisodes", d.rename_episodes)?,
@@ -536,7 +545,7 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
                 .unwrap_or_default(),
         })
     })?;
-    let download_history = read_table(&legacy, "DownloadHistory", |r| {
+    let download_history = read_library(&legacy, "DownloadHistory", |r| {
         Ok(DownloadHistoryEntry {
             id: r.req("Id")?,
             event_type: match r.or("EventType", 0)? {
@@ -693,19 +702,29 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
         let tx = conn.transaction()?;
         shared.write(&tx)?;
         for p in &quality_profiles {
-            store::catalog::insert_quality_profile(&tx, p)?;
+            write_row(&tx, format_args!("QualityProfiles {}", p.id), |tx| {
+                store::catalog::insert_quality_profile(tx, p)
+            })?;
         }
         for s in &series {
-            store::series::insert(&tx, s).with_context(|| format!("series {} ({})", s.id, s.title))?;
+            write_row(&tx, format_args!("Series {} ({})", s.id, s.title), |tx| {
+                store::series::insert(tx, s)
+            })?;
         }
         for f in &episode_files {
-            store::episodes::insert_file(&tx, f).with_context(|| format!("episode file {}", f.id))?;
+            write_row(&tx, format_args!("EpisodeFiles {}", f.id), |tx| {
+                store::episodes::insert_file(tx, f)
+            })?;
         }
         for e in &episodes {
-            store::episodes::insert_episode(&tx, e).with_context(|| format!("episode {}", e.id))?;
+            write_row(&tx, format_args!("Episodes {}", e.id), |tx| {
+                store::episodes::insert_episode(tx, e)
+            })?;
         }
         for h in &history {
-            store::history::insert(&tx, h).with_context(|| format!("history {}", h.id))?;
+            write_row(&tx, format_args!("History {}", h.id), |tx| {
+                store::history::insert(tx, h)
+            })?;
         }
         // The originals never reuse an id once its row is deleted; the
         // counters continue where theirs stopped.
@@ -736,16 +755,24 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             }
         }
         for p in &providers {
-            store::providers::insert_provider(&tx, p)?;
+            write_row(&tx, format_args!("{} {}", p.kind, p.id), |tx| {
+                store::providers::insert_provider(tx, p)
+            })?;
         }
         for e in &exclusions {
-            store::providers::insert_import_list_exclusion(&tx, e)?;
+            write_row(&tx, format_args!("ImportListExclusions {}", e.id), |tx| {
+                store::providers::insert_import_list_exclusion(tx, e)
+            })?;
         }
         for b in &blocklist {
-            store::history::insert_blocklist(&tx, b)?;
+            write_row(&tx, format_args!("Blocklist {}", b.id), |tx| {
+                store::history::insert_blocklist(tx, b)
+            })?;
         }
         for m in &scene_mappings {
-            store::scene::insert(&tx, m)?;
+            write_row(&tx, format_args!("SceneMappings {}", m.id), |tx| {
+                store::scene::insert(tx, m)
+            })?;
         }
         // Those of a series that is still there; each gets a new id, the
         // two tables of the original being one here.
@@ -761,10 +788,14 @@ pub fn import(legacy_db: &Path, db: &Db) -> anyhow::Result<ImportReport> {
             }
         }
         for p in &pending_releases {
-            store::pending::insert(&tx, p)?;
+            write_row(&tx, format_args!("PendingReleases {}", p.id), |tx| {
+                store::pending::insert(tx, p).map(drop)
+            })?;
         }
         for h in &download_history {
-            store::download_history::insert(&tx, h)?;
+            write_row(&tx, format_args!("DownloadHistory {}", h.id), |tx| {
+                store::download_history::insert(tx, h).map(drop)
+            })?;
         }
         for (id, status) in &indexer_statuses {
             store::provider_status::upsert_provider_status(&tx, ProviderKind::Indexer, *id, status)?;

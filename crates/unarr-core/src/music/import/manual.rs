@@ -418,9 +418,13 @@ pub fn execute(
                 continue;
             };
             let release = library.release(file.album_release_id);
-            let track = release
-                .as_ref()
-                .and_then(|r| r.tracks.iter().find(|t| file.track_ids.contains(&t.id)).cloned());
+            let mut tracks = release
+                .iter()
+                .flat_map(|r| r.tracks.iter())
+                .filter(|t| file.track_ids.contains(&t.id))
+                .cloned();
+            let track = tracks.next();
+            let more_tracks = tracks.collect();
             let meta = std::fs::metadata(&file.path).ok();
             let local = MusicLocalTrack {
                 local: LocalTrack {
@@ -432,6 +436,7 @@ pub fn execute(
                     track,
                     ..Default::default()
                 },
+                more_tracks,
                 modified: meta
                     .and_then(|m| m.modified().ok())
                     .map(chrono::DateTime::<chrono::Utc>::from),
@@ -626,9 +631,9 @@ mod tests {
             Library { root, env, downloads }
         }
 
-        /// `ManualImport` of the better file over track 1.
-        fn import(&self) -> Vec<TrackImportResult> {
-            let file = ManualImportFile {
+        /// The better file, for track 1.
+        fn better(&self) -> ManualImportFile {
+            ManualImportFile {
                 path: self.root.join("downloads/new.mp3").to_string_lossy().into_owned(),
                 artist_id: 1,
                 album_id: 1,
@@ -644,8 +649,19 @@ mod tests {
                 indexer_flags: 0,
                 download_id: None,
                 disable_release_switching: false,
-            };
-            execute(&self.env, &self.downloads, &[file], ImportMode::Move, false).0
+            }
+        }
+
+        /// `ManualImport` of the better file over track 1.
+        fn import(&self) -> Vec<TrackImportResult> {
+            execute(
+                &self.env,
+                &self.downloads,
+                &[self.better()],
+                ImportMode::Move,
+                false,
+            )
+            .0
         }
 
         fn rows(&self) -> Vec<String> {
@@ -797,5 +813,112 @@ mod tests {
             })
             .unwrap();
         assert_eq!(fileless, 2, "the other album's tracks keep no file");
+    }
+
+    impl Library {
+        /// `RescanFolders`: these folders, or the root folders.
+        fn scan(&self, folders: Option<Vec<String>>) {
+            let options = super::super::scan::ScanOptions {
+                folders,
+                filter: super::super::decide::FilterFiles::Known,
+                ..Default::default()
+            };
+            super::super::scan::scan(&self.env, &options).unwrap();
+        }
+
+        fn sql(&self, sql: &'static str, value: String) {
+            self.env
+                .db
+                .call_blocking(move |conn| Ok(conn.execute(sql, [value])?))
+                .unwrap();
+        }
+
+        /// The file each track has, by id.
+        fn files_of_tracks(&self) -> Vec<i64> {
+            self.env
+                .db
+                .call_blocking(|conn| {
+                    let mut stmt = conn.prepare("SELECT track_file_id FROM tracks ORDER BY id")?;
+                    let ids = stmt.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+                    Ok(ids)
+                })
+                .unwrap()
+        }
+    }
+
+    #[test]
+    fn one_file_is_the_file_of_every_track_it_is_given() {
+        let library = Library::new("two-tracks");
+        let second = library.root.join("music/Artist/second.mp3");
+        std::fs::write(&second, b"second").unwrap();
+        library.sql(
+            "INSERT INTO track_files (id, album_id, path, size, quality, date_added, modified)
+             SELECT 2, album_id, ?1, 6, quality, date_added, modified FROM track_files",
+            second.to_string_lossy().into_owned(),
+        );
+        library.sql(
+            "INSERT INTO tracks (id, foreign_track_id, foreign_recording_id, album_release_id, artist_metadata_id,
+                                 title, track_file_id, medium_number, absolute_track_number)
+             VALUES (2, 't2', 't2', 1, 1, ?1, 2, 1, 2)",
+            "Second".into(),
+        );
+        let file = ManualImportFile {
+            track_ids: vec![2, 1],
+            ..library.better()
+        };
+        let results = execute(&library.env, &library.downloads, &[file], ImportMode::Move, false).0;
+        assert_eq!(results[0].errors, Vec::<String>::new());
+        assert_eq!(library.rows().len(), 1, "both files are replaced");
+        let files = library.files_of_tracks();
+        assert!(files[0] > 0 && files[0] == files[1], "{files:?}");
+        assert!(library.exists("bin/Artist/old.mp3") && library.exists("bin/Artist/second.mp3"));
+    }
+
+    #[test]
+    fn a_rescan_keeps_the_files_of_an_artist_whose_path_is_written_otherwise() {
+        for (i, written) in [
+            "music/Artist/",
+            "music//Artist",
+            "music/./Artist",
+            "music/x/../Artist",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let library = Library::new(&format!("path-{i}"));
+            let artist = format!("{}/{written}", library.root.to_string_lossy());
+            library.sql("UPDATE artists SET path = ?1", artist.clone());
+            library.sql("UPDATE track_files SET path = ?1", format!("{artist}/old.mp3"));
+            for folders in [Some(vec![artist]), None] {
+                library.scan(folders);
+                assert_eq!(library.files_of_tracks(), [1], "{written}");
+                assert_eq!(library.rows().len(), 1, "{written}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_rescan_of_all_keeps_the_files_of_an_artist_whose_folder_has_none() {
+        let library = Library::new("empty-folder");
+        let artist = library.root.join("music/Artist");
+        std::fs::create_dir_all(library.root.join("music/Other")).unwrap();
+        std::fs::write(library.root.join("music/Other/a.mp3"), b"a").unwrap();
+        std::fs::remove_file(artist.join("old.mp3")).unwrap();
+        library.scan(None);
+        assert_eq!(library.files_of_tracks(), [1]);
+        // With another file there, the one missing is gone.
+        std::fs::write(artist.join("b.mp3"), b"b").unwrap();
+        library.scan(None);
+        assert_eq!(library.files_of_tracks(), [0]);
+    }
+
+    #[test]
+    fn a_rescan_keeps_the_files_of_an_artist_with_a_similar_name() {
+        let library = Library::new("wildcard");
+        let other = library.root.join("music/Art_st");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("a.mp3"), b"a").unwrap();
+        library.scan(Some(vec![other.to_string_lossy().into_owned()]));
+        assert_eq!(library.files_of_tracks(), [1]);
     }
 }
