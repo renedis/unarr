@@ -2006,7 +2006,7 @@ def plant_state_prowlarr(stage: Stage) -> None:
 
 # Unarr does not start with one of these: each has a round of its own, or the
 # others of its round would not be compared.
-NO_START = {"episodes aired: day not a date", "tags twice the same", "queue: release that is no JSON"}
+NO_START = {"Added missing", "episodes aired: day not a date", "tags twice the same", "queue: release that is no JSON"}
 
 
 def plant_broken(stage: Stage) -> None:
