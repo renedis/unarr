@@ -1,0 +1,24 @@
+{
+  "body": {
+    "accessible": true,
+    "defaultMetadataProfileId": 1,
+    "defaultMonitorOption": "none",
+    "defaultNewItemMonitorOption": "none",
+    "defaultQualityProfileId": 3,
+    "defaultTags": [
+      1
+    ],
+    "freeSpace": 59145560064,
+    "id": 2,
+    "name": "Shelf",
+    "path": "/downloads/shelf",
+    "totalSpace": 270553174016
+  },
+  "recordedAt": "2026-12-26T08:39:57Z",
+  "request": {
+    "body": "bodies/rootfolder-create.json",
+    "method": "POST",
+    "path": "/api/v1/rootfolder"
+  },
+  "status": 201
+}

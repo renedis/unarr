@@ -52,8 +52,7 @@ with what Unarr does, so no glob can name it alone.
 
 - Extras: lyrics and other files (`Extras/Lyrics`, `Extras/Others`), and
   the extras' import (6d, optional point, not done).
-- `DownloadedAlbumsScan`, the metadata server in scans that add artists
-  (`AddNewArtists`, `BulkRefreshArtist`) (6d).
+- `DownloadedAlbumsScan` (6d).
 - Tag writing of M4A, WMA, WavPack, Ogg, Opus and APE; `WriteAudioTags =
   Sync`; the retag notification (`OnTrackRetag`) for Discord, Webhook and Plex
   (custom scripts and Emby/Jellyfin have it), and its history row (6d).

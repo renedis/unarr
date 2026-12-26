@@ -44,6 +44,10 @@ pub struct LibraryArtist {
 /// the releases of the albums found, or an error the original logs and
 /// reads as none (`SkyHookException`).
 pub trait RemoteAlbums {
+    /// Whether these files are to be looked up at all.
+    fn asks_about(&self, _local: &LocalAlbumRelease) -> bool {
+        true
+    }
     fn search_by_mbid(&self, album_mbid: &str) -> Result<Vec<Arc<ReleaseInfo>>, String>;
     fn search_by_recording_ids(&self, ids: &[String]) -> Result<Vec<Arc<ReleaseInfo>>, String>;
     fn search(&self, album: &str, artist: &str) -> Result<Vec<Arc<ReleaseInfo>>, String>;
@@ -316,6 +320,9 @@ pub fn db_candidates_from_fingerprint(
 
 /// `GetRemoteCandidates`.
 pub fn remote_candidates(remote: &dyn RemoteAlbums, local: &LocalAlbumRelease) -> Vec<CandidateRelease> {
+    if !remote.asks_about(local) {
+        return Vec::new();
+    }
     let mut album_ids: Vec<Option<String>> = Vec::new();
     for t in &local.local_tracks {
         if !album_ids.contains(&t.file_track_info.album_mbid) {

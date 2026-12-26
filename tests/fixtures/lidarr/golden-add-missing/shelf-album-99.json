@@ -1,0 +1,289 @@
+{
+  "body": [
+    {
+      "albumType": "Single",
+      "anyReleaseOk": true,
+      "artist": {
+        "added": "2026-12-26T08:39:57Z",
+        "artistName": "WHALE CITY",
+        "artistType": "Group",
+        "cleanName": "whalecity",
+        "disambiguation": "",
+        "discogsId": 0,
+        "ended": false,
+        "foreignArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+        "genres": [
+          "Alternative Pop",
+          "Pop",
+          "Power Pop"
+        ],
+        "id": 99,
+        "images": [],
+        "lastAlbum": null,
+        "links": [
+          {
+            "name": "wearewhalecity",
+            "url": "https://wearewhalecity.com/"
+          },
+          {
+            "name": "facebook",
+            "url": "https://www.facebook.com/whalecitymusic"
+          },
+          {
+            "name": "youtube",
+            "url": "https://www.youtube.com/channel/UCi6LQJ_l1aZrpMgQLLpsa_w"
+          },
+          {
+            "name": "instagram",
+            "url": "https://www.instagram.com/whalecitymusic/"
+          },
+          {
+            "name": "spotify",
+            "url": "https://open.spotify.com/artist/3ldwrMVcnEUj8MzkuZ3r5N"
+          },
+          {
+            "name": "apple",
+            "url": "https://itunes.apple.com/us/artist/id1436549348"
+          },
+          {
+            "name": "soundcloud",
+            "url": "https://soundcloud.com/whalecity-music"
+          },
+          {
+            "name": "backstagepro",
+            "url": "https://www.backstagepro.de/whale-city"
+          },
+          {
+            "name": "songkick",
+            "url": "https://www.songkick.com/artists/9886104"
+          }
+        ],
+        "metadataProfileId": 1,
+        "monitorNewItems": "none",
+        "monitored": false,
+        "nextAlbum": null,
+        "path": "/downloads/shelf/WHALE CITY",
+        "qualityProfileId": 3,
+        "ratings": {
+          "value": 0,
+          "votes": 0
+        },
+        "sortName": "whale city",
+        "status": "continuing",
+        "tadbId": 0,
+        "tags": [
+          1
+        ]
+      },
+      "artistId": 99,
+      "disambiguation": "",
+      "duration": 198000,
+      "foreignAlbumId": "397a8760-7a24-4657-a9b9-d1003d856d3b",
+      "genres": [],
+      "id": 2029,
+      "images": [],
+      "links": [],
+      "media": [
+        {
+          "mediumFormat": "Digital Media",
+          "mediumName": "",
+          "mediumNumber": 1
+        }
+      ],
+      "mediumCount": 1,
+      "monitored": false,
+      "overview": "",
+      "profileId": 0,
+      "ratings": {
+        "value": 0,
+        "votes": 0
+      },
+      "releaseDate": "2019-06-14T00:00:00Z",
+      "releases": [
+        {
+          "albumId": 2029,
+          "country": [
+            "[Worldwide]"
+          ],
+          "disambiguation": "",
+          "duration": 198000,
+          "foreignReleaseId": "de1b09c8-487e-4e13-8ba4-37569a68fe13",
+          "format": "Digital Media",
+          "id": 14935,
+          "label": [
+            "Golden Umbrella"
+          ],
+          "media": [
+            {
+              "mediumFormat": "Digital Media",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": true,
+          "status": "Official",
+          "title": "There She Goes",
+          "trackCount": 1
+        }
+      ],
+      "secondaryTypes": [],
+      "statistics": {
+        "percentOfTracks": 100,
+        "sizeOnDisk": 18689,
+        "totalTrackCount": 1,
+        "trackCount": 1,
+        "trackFileCount": 1
+      },
+      "title": "There She Goes"
+    },
+    {
+      "albumType": "Album",
+      "anyReleaseOk": true,
+      "artist": {
+        "added": "2026-12-26T08:39:57Z",
+        "artistName": "WHALE CITY",
+        "artistType": "Group",
+        "cleanName": "whalecity",
+        "disambiguation": "",
+        "discogsId": 0,
+        "ended": false,
+        "foreignArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+        "genres": [
+          "Alternative Pop",
+          "Pop",
+          "Power Pop"
+        ],
+        "id": 99,
+        "images": [],
+        "lastAlbum": null,
+        "links": [
+          {
+            "name": "wearewhalecity",
+            "url": "https://wearewhalecity.com/"
+          },
+          {
+            "name": "facebook",
+            "url": "https://www.facebook.com/whalecitymusic"
+          },
+          {
+            "name": "youtube",
+            "url": "https://www.youtube.com/channel/UCi6LQJ_l1aZrpMgQLLpsa_w"
+          },
+          {
+            "name": "instagram",
+            "url": "https://www.instagram.com/whalecitymusic/"
+          },
+          {
+            "name": "spotify",
+            "url": "https://open.spotify.com/artist/3ldwrMVcnEUj8MzkuZ3r5N"
+          },
+          {
+            "name": "apple",
+            "url": "https://itunes.apple.com/us/artist/id1436549348"
+          },
+          {
+            "name": "soundcloud",
+            "url": "https://soundcloud.com/whalecity-music"
+          },
+          {
+            "name": "backstagepro",
+            "url": "https://www.backstagepro.de/whale-city"
+          },
+          {
+            "name": "songkick",
+            "url": "https://www.songkick.com/artists/9886104"
+          }
+        ],
+        "metadataProfileId": 1,
+        "monitorNewItems": "none",
+        "monitored": false,
+        "nextAlbum": null,
+        "path": "/downloads/shelf/WHALE CITY",
+        "qualityProfileId": 3,
+        "ratings": {
+          "value": 0,
+          "votes": 0
+        },
+        "sortName": "whale city",
+        "status": "continuing",
+        "tadbId": 0,
+        "tags": [
+          1
+        ]
+      },
+      "artistId": 99,
+      "disambiguation": "",
+      "duration": 2763000,
+      "foreignAlbumId": "c881f22e-351a-42c5-a0ef-4710aaad6f0a",
+      "genres": [],
+      "id": 2030,
+      "images": [
+        {
+          "coverType": "cover",
+          "extension": ".jpg",
+          "remoteUrl": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/0a40bd57-9fd5-436f-a718-0af93575c4a6/32620069673-1200.jpg",
+          "url": "/MediaCover/Albums/2030/cover.jpg?lastWrite=639338711975052190"
+        }
+      ],
+      "links": [],
+      "media": [
+        {
+          "mediumFormat": "Digital Media",
+          "mediumName": "",
+          "mediumNumber": 1
+        }
+      ],
+      "mediumCount": 1,
+      "monitored": false,
+      "overview": "",
+      "profileId": 3,
+      "ratings": {
+        "value": 0,
+        "votes": 0
+      },
+      "releaseDate": "2022-05-20T00:00:00Z",
+      "releases": [
+        {
+          "albumId": 2030,
+          "country": [
+            "[Worldwide]"
+          ],
+          "disambiguation": "",
+          "duration": 2763000,
+          "foreignReleaseId": "0a40bd57-9fd5-436f-a718-0af93575c4a6",
+          "format": "Digital Media",
+          "id": 14936,
+          "label": [],
+          "media": [
+            {
+              "mediumFormat": "Digital Media",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": true,
+          "status": "Official",
+          "title": "Forever",
+          "trackCount": 14
+        }
+      ],
+      "secondaryTypes": [],
+      "statistics": {
+        "percentOfTracks": 0,
+        "sizeOnDisk": 0,
+        "totalTrackCount": 14,
+        "trackCount": 0,
+        "trackFileCount": 0
+      },
+      "title": "Forever"
+    }
+  ],
+  "recordedAt": "2026-12-26T08:40:12Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/album?artistId=99"
+  },
+  "status": 200
+}

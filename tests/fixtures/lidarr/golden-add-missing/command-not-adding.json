@@ -1,0 +1,41 @@
+{
+  "body": {
+    "body": {
+      "addNewArtists": false,
+      "filter": "matched",
+      "folders": [
+        "/music/Alan Watts",
+        "/music/The La’s",
+        "/music/The Glove"
+      ],
+      "isExclusive": false,
+      "isLongRunning": true,
+      "isTypeExclusive": false,
+      "name": "RescanFolders",
+      "requiresDiskAccess": true,
+      "sendUpdatesToClient": true,
+      "suppressMessages": false,
+      "trigger": "manual",
+      "updateScheduledTask": true
+    },
+    "commandName": "Rescan Folders",
+    "id": 522739,
+    "name": "RescanFolders",
+    "priority": "normal",
+    "queued": "2026-12-26T08:39:08Z",
+    "result": "unknown",
+    "sendUpdatesToClient": true,
+    "started": "2026-12-26T08:39:09Z",
+    "stateChangeTime": "2026-12-26T08:39:09Z",
+    "status": "started",
+    "trigger": "manual",
+    "updateScheduledTask": true
+  },
+  "recordedAt": "2026-12-26T08:39:09Z",
+  "request": {
+    "body": "bodies/command-not-adding.json",
+    "method": "POST",
+    "path": "/api/v1/command"
+  },
+  "status": 201
+}

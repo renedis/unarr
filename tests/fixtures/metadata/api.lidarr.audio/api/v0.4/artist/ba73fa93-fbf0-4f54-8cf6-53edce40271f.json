@@ -1,0 +1,125 @@
+{
+ "id": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+ "artistname": "WHALE CITY",
+ "sortname": "Whale City",
+ "artistaliases": [],
+ "disambiguation": "",
+ "overview": null,
+ "links": [
+  {
+   "target": "https://wearewhalecity.com/",
+   "type": "wearewhalecity"
+  },
+  {
+   "target": "https://www.facebook.com/whalecitymusic",
+   "type": "facebook"
+  },
+  {
+   "target": "https://www.youtube.com/channel/UCi6LQJ_l1aZrpMgQLLpsa_w",
+   "type": "youtube"
+  },
+  {
+   "target": "https://www.instagram.com/whalecitymusic/",
+   "type": "instagram"
+  },
+  {
+   "target": "https://open.spotify.com/artist/3ldwrMVcnEUj8MzkuZ3r5N",
+   "type": "spotify"
+  },
+  {
+   "target": "https://itunes.apple.com/us/artist/id1436549348",
+   "type": "apple"
+  },
+  {
+   "target": "https://soundcloud.com/whalecity-music",
+   "type": "soundcloud"
+  },
+  {
+   "target": "https://www.backstagepro.de/whale-city",
+   "type": "backstagepro"
+  },
+  {
+   "target": "https://www.songkick.com/artists/9886104",
+   "type": "songkick"
+  }
+ ],
+ "images": [],
+ "rating": {
+  "Count": 0,
+  "Value": null
+ },
+ "status": "active",
+ "genres": [
+  "Alternative Pop",
+  "Pop",
+  "Power Pop"
+ ],
+ "type": "Group",
+ "Albums": [
+  {
+   "Id": "c06c8547-e777-440c-ba72-7af9d0976f99",
+   "OldIds": [],
+   "Title": "Echo Of Joy",
+   "Type": "Single",
+   "SecondaryTypes": [],
+   "ReleaseStatuses": [
+    "Official"
+   ],
+   "ReleaseDate": "2018-09-27",
+   "Rating": null
+  },
+  {
+   "Id": "09b61890-c966-48d7-8b72-cce65ffd6709",
+   "OldIds": [],
+   "Title": "Daylight",
+   "Type": "Single",
+   "SecondaryTypes": [],
+   "ReleaseStatuses": [
+    "Official"
+   ],
+   "ReleaseDate": "2019-03-08",
+   "Rating": null
+  },
+  {
+   "Id": "c881f22e-351a-42c5-a0ef-4710aaad6f0a",
+   "OldIds": [],
+   "Title": "Forever",
+   "Type": "Album",
+   "SecondaryTypes": [],
+   "ReleaseStatuses": [
+    "Official"
+   ],
+   "ReleaseDate": "2022-05-20",
+   "Rating": null
+  },
+  {
+   "Id": "397a8760-7a24-4657-a9b9-d1003d856d3b",
+   "OldIds": [
+    "62fdc8b2-9cd0-499f-905c-9e2f0809b3c1"
+   ],
+   "Title": "There She Goes",
+   "Type": "Single",
+   "SecondaryTypes": [],
+   "ReleaseStatuses": [
+    "Official"
+   ],
+   "ReleaseDate": "2019-06-14",
+   "Rating": null
+  },
+  {
+   "Id": "92ea5cbd-577f-498b-a9dd-6b227f6191d6",
+   "OldIds": [],
+   "Title": "Echo Of Joy (Stereoact Remix)",
+   "Type": "Single",
+   "SecondaryTypes": [
+    "Remix"
+   ],
+   "ReleaseStatuses": [
+    "Official"
+   ],
+   "ReleaseDate": "2018-11-16",
+   "Rating": null
+  }
+ ],
+ "oldids": []
+}

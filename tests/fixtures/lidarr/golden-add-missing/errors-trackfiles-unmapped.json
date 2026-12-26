@@ -1,0 +1,184 @@
+{
+  "body": [
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43929,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18337
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43930,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18329
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:34Z",
+      "id": 43943,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/New/1/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18691
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:34Z",
+      "id": 43944,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/New/2/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18693
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:34Z",
+      "id": 43945,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/New/2/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18689
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:34Z",
+      "id": 43946,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/New/3/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18334
+    }
+  ],
+  "recordedAt": "2026-12-26T08:39:49Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trackfile?unmapped=true"
+  },
+  "status": 200
+}

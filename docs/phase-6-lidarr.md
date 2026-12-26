@@ -998,6 +998,9 @@ replayed by `tests/contract_lidarr.rs`, in five new sets:
 - `golden-trackfile` (`make golden-lidarr-trackfile`): track files
   deleted by hand, one and in bulk (the UI's "delete file"), a missing
   one and a bulk naming one, with the history and the hub.
+- `golden-add-missing` (`make golden-lidarr-add-missing`, 31 answers):
+  scans that add the missing artists and albums ("The missing artists",
+  below).
 - `golden-retag` (`make golden-lidarr-retag`): tag writing (decision 5,
   B). Eleven track files, one clip per format, previewed, re-tagged by
   `RetagFiles`, previewed again, two of them after `ScrubAudioTags` is
@@ -1064,9 +1067,9 @@ Not done in this half:
   The preview's resource has no field to say so, and the original's UI
   would not show one: Unarr logs it.
 - **The optional points**: `DownloadedAlbumsScan`, extras (lyrics and
-  other files), the metadata server in scans that add artists
-  (`AddNewArtists` adds no artist yet). Root folder watching was done
-  later ("Root folder watching", below).
+  other files). Root folder watching and the metadata server in scans
+  that add artists (`AddNewArtists`) were done later ("Root folder
+  watching" and "The missing artists", below).
 
 ## Status of 6d, December 2026 (second half)
 
@@ -1287,9 +1290,39 @@ fixture's recordings show none of the original's watcher scans. What the
 scan itself does is the `RescanFolders` already replayed in
 `golden-import` and `golden-library`.
 
-Not done: a scan that meets a folder of an artist not in the library
-adds no artist (`AddNewArtists`, above), as for every scan. `docs/originals-comparison.md` is unchanged: watching adds no idle CPU
+`docs/originals-comparison.md` is unchanged: watching adds no idle CPU
 and its memory is the kernel's.
+
+## The missing artists, December 2026
+
+Issue #280. A `RescanFolders` with `addNewArtists` (*Unmapped Files, Add
+missing*, the scheduled scan, the watcher's, a root folder just added)
+asks the metadata server for the albums the library does not have and
+adds them, with their artists, as `ImportApprovedTracks` does
+(`music::import::missing`, `library::ServerAlbums`). Downloads and manual
+imports never do. Recorded in `golden-add-missing`; `tests/lidarr_add_missing.rs`
+has the requests, in the original's order and number.
+
+- A group of files is looked up by the album id of its tags, else by its
+  fingerprints' recordings, else by artist and album names. An error of
+  the server is no candidate: the files are listed unmapped.
+- **An artist the library has**: its album is looked up only when no
+  album of the library has a close name. With one, the files are judged
+  against it alone, and stay unmapped when it does not fit ("Album match
+  is not close enough"), without a request. This is the original's, and
+  one reason why files of known artists stay unmapped.
+- The artist takes the defaults of the files' root folder. An artist or an
+  album that cannot be added rejects that album's files alone, and the
+  log says why.
+- The scheduled scan (`known`) does not ask again for the files listed
+  unmapped. Where Unarr reads them again because a file of the library is
+  gone ("A copy of a mapped file", below), it asks nothing for them.
+
+Differences from the original: the artists added are refreshed by a
+`RefreshArtist` with several ids, not a `BulkRefreshArtist` (its name on
+the hub and in `/command`); an album whose adding fails leaves no row,
+where the original leaves one under no artist until the housekeeping. As
+before, the hub is not told of a file a scan lists unmapped.
 
 ## A copy of a mapped file, December 2026
 

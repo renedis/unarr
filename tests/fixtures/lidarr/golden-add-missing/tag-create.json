@@ -1,0 +1,13 @@
+{
+  "body": {
+    "id": 2,
+    "label": "shelf"
+  },
+  "recordedAt": "2026-12-26T08:39:57Z",
+  "request": {
+    "body": "bodies/tag-create.json",
+    "method": "POST",
+    "path": "/api/v1/tag"
+  },
+  "status": 201
+}

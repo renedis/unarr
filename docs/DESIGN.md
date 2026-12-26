@@ -4206,8 +4206,9 @@ could not settle it. What changed, and what was decided on the way:
   reads them.
 - **Not done here, for 6d**: `config/naming/examples` and the
   reprocessing `POST /manualimport`; possibly also extras (lyrics, other
-  files), root folder watching, `DownloadedAlbumsScan` and the metadata
-  server in scans that add artists (`AddNewArtists`).
+  files), root folder watching and `DownloadedAlbumsScan`. (Root folder
+  watching and the scans that add artists, `AddNewArtists`, came later:
+  `docs/phase-6-lidarr.md`.)
 
 ## 32. Decisions taken in phase 6d (second half)
 
