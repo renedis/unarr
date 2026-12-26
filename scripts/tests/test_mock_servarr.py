@@ -49,10 +49,10 @@ class MockAsProxy(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def ask(self, method: str, target: str) -> tuple[int, bytes]:
+    def ask(self, method: str, target: str, body: bytes | None = None) -> tuple[int, bytes]:
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            conn.request(method, target)
+            conn.request(method, target, body)
             response = conn.getresponse()
             return response.status, response.read()
         finally:
@@ -74,6 +74,17 @@ class MockAsProxy(unittest.TestCase):
     def test_other_hosts_are_refused_at_once(self):
         self.assertEqual(self.ask("CONNECT", "plex.tv:443")[0], 403)
         self.assertEqual(self.ask("GET", "http://example.com/anything")[0], 403)
+
+    def test_a_feed_the_run_brings(self):
+        self.assertEqual(404, self.ask("GET", "http://ours.feeds/api?t=search")[0])
+        self.ask("POST", "/mock/feeds?name=ours", b"<rss/>")
+        self.ask("POST", "/mock/feeds?name=ours/sync/activities", b"{}")
+        self.assertEqual((200, b"<rss/>"), self.ask("GET", "http://ours.feeds/api?t=search&apikey=any"))
+        self.assertIn(b"<caps>", self.ask("GET", "http://ours.feeds/api?t=caps")[1])
+        self.assertNotEqual(b"<rss/>", self.ask("GET", "http://ours.feeds/api?t=search&offset=100")[1])
+        self.assertEqual((200, b"<rss/>"), self.ask("GET", "http://ours.feeds/"))
+        self.assertEqual((200, b"{}"), self.ask("GET", "http://ours.feeds/sync/activities"))
+        self.assertIn(b"<nzb", self.ask("GET", "http://other.feeds/get/1.nzb")[1])
 
     def test_the_query_still_names_other_recordings(self):
         self.assertEqual(servarr.metadata_name("/v1/tvdb/search/en/", "term=the%20pitt"), "v1/tvdb/search/en/term-the-pitt")
