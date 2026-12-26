@@ -82,6 +82,21 @@ Each side has its own disk: `/tv`, `/movies`, `/music` and `/downloads` are
 folders of `.cache/compare-unusual-data/<app>` in a mount namespace. To look
 at a scene by hand, add `--keep`: both servers stay up after the first one.
 
+## What a request body may hold
+
+The originals read a body into a C# class before the action runs: a value of
+another type is refused, a name is read in any case, a member that is left
+out has its default. Unarr does the same in one place
+(`crates/unarr-api/src/bodies.rs`), from a table for each application of the
+classes, their enums and the actions that read them
+(`crates/unarr-api/src/bodies/<app>.txt`). The tables are written from the
+original's sources, never by hand. After a new pin:
+
+    python3 -I scripts/body-types.py --app sonarr --source ../Sonarr
+
+with a checkout of the original at the tag of `upstream/<app>.pin`. A type
+the script cannot follow is an error or a line on the standard error.
+
 ## Workspace
 
 - `unarr-core`: the domain.

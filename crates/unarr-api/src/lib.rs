@@ -9,6 +9,7 @@
 pub mod auth;
 pub(crate) mod binding;
 mod blocking;
+mod bodies;
 #[cfg(test)]
 #[path = "../../unarr-core/tests/common/callsites.rs"]
 mod callsites;
@@ -649,7 +650,7 @@ pub fn router(state: AppState) -> Router {
         .route_layer(axum::middleware::from_fn(reject_put_without_id))
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            binding::refuse_unreadable,
+            binding::read_body,
         ))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), saved_at))
         // A panic in an action is the exception handler's 500, which
