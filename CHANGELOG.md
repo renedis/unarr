@@ -26,7 +26,9 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Sonarr, Radarr, Lidarr and Prowlarr: a save the original refuses is refused
   and changes nothing: a request that is not the resource it should be, a
   provider, a custom format or an auto tagging condition of an unknown kind,
-  and a number too large. A value stored before is still read.
+  and a number too large. A value stored before is still read. *Differs*
+  from the originals where they save what they then cannot read and answer
+  500: here it is a 400 and nothing is saved.
 - Sonarr, Radarr, Lidarr and Prowlarr: the limits of the originals are checked
   when saving, with their messages: priorities, download clients, quality
   profiles and sizes, metadata profiles, the language of the UI, conditions,

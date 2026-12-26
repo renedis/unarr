@@ -28,16 +28,19 @@ const LISTS: [(Method, &str); 9] = [
 ];
 
 /// The numbers that are no `int` read from the originals' resources: the
-/// `long`, `double` and `decimal` properties, and Sonarr's
-/// `languageProfileId`, which has no setter. `value` is an `object`.
-const WIDE: [&str; 16] = [
+/// `long`, `double` and `decimal` properties, those without a setter
+/// (Sonarr's `languageProfileId`, Lidarr's `mediumCount`) and what a track
+/// file's tags hold, whose year is a `uint`. `value` is an `object`.
+const WIDE: [&str; 18] = [
     "agehours",
     "ageminutes",
     "audiobitrate",
+    "audiotags",
     "bitrate",
     "freespace",
     "languageprofileid",
     "maxsize",
+    "mediumcount",
     "minsize",
     "popularity",
     "preferredsize",
@@ -223,6 +226,11 @@ mod tests {
                 None,
             ),
             (r#"{"fields": [{"value": 3000000000}]}"#, false, None),
+            (
+                r#"{"audioTags": {"year": 3000000000}, "mediumCount": 3000000000}"#,
+                false,
+                None,
+            ),
             (r#"{"path": "/tv/3000000000"}"#, false, None),
         ] {
             let found = unreadable(&Bytes::from_static(body.as_bytes()), list).map(|(field, _)| field);
