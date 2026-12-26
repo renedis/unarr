@@ -532,6 +532,16 @@ async fn a_repeated_tag_is_kept_once_and_an_unknown_one_too() {
             assert_eq!(answer["tags"], json!([1, 99999]), "{case}");
         }
     }
+    // Two tables of the originals have no column for tags.
+    for (personality, path) in [(Sonarr, "metadata/1"), (Prowlarr, "downloadclient/1")] {
+        let state = state(personality);
+        let mut resource = get(&state, path).await;
+        resource["enable"] = json!(false);
+        resource["tags"] = json!([1]);
+        let (status, answer) = send(&state, "PUT", &format!("{path}?forceSave=true"), &resource).await;
+        assert_eq!(status, 202, "{path}: {answer}");
+        assert_eq!(get(&state, path).await["tags"], json!([]), "{path}");
+    }
 }
 
 #[tokio::test]

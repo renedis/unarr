@@ -267,7 +267,11 @@ fn to_model(
         implementation,
         config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
         settings,
-        tags: limits::tags_of(&body["tags"]),
+        // The original's table of download clients has no column for them.
+        tags: match kind {
+            Kind::DownloadClient => Vec::new(),
+            _ => limits::tags_of(&body["tags"]),
+        },
         attributes: kind.attributes(body, existing),
     })
 }
@@ -512,7 +516,10 @@ pub async fn bulk_update(state: AppState, kind: Kind, request: Request) -> ApiRe
         }
         updated.push(p);
     }
-    let saved = updated.clone();
+    let mut saved = updated.clone();
+    if kind == Kind::DownloadClient {
+        saved.iter_mut().for_each(|p| p.tags.clear());
+    }
     state
         .db()
         .call(move |c| {
