@@ -554,8 +554,11 @@ def difference(case: Case, original: Answer, unarr: Answer, stored: tuple[dict, 
             rank = 3
             for name in odd:
                 if name != "content-type" or original.status < 400:
-                    a += f", {name} {general(original.headers.get(name, 'absent'))}"
-                    b += f", {name} {general(unarr.headers.get(name, 'absent'))}"
+                    values = [x.headers.get(name, "absent") for x in (original, unarr)]
+                    plain = [re.sub(r"/\d+$", "/{id}", v) for v in values]
+                    values = plain if plain[0] != plain[1] else values
+                    a += f", {name} {values[0]}"
+                    b += f", {name} {values[1]}"
         changes = [k for k in delta(original.body, unarr.body) if without_index(k) not in usual] if original.status < 400 else []
         if original.body != unarr.body and not (original.status < 400 and (own_content or usual and not changes)):
             rank = 3
@@ -865,6 +868,8 @@ class Runner:
         path = group.path
         before = self.collection(group)
 
+        deleted: list[tuple[int, Answer] | None] = [None, None]
+
         def create(case: Case) -> tuple[tuple[Answer, Answer], tuple]:
             answers = self.pair.ask("POST", path, case.body)
             if group.resource in LIBRARY:
@@ -881,7 +886,9 @@ class Runner:
                         answers[i].body = nameless(answers[i].body)
                         answers[i].headers["location"] = re.sub(rf"/{k[1]}$", "/{id}", answers[i].headers.get("location", "absent"))
                 for k in new:
-                    self.pair.one(i, "DELETE", f"{self.api}/{k[0]}/{k[1]}")
+                    answer = self.pair.one(i, "DELETE", f"{self.api}/{k[0]}/{k[1]}")
+                    if k[0] == group.resource:
+                        deleted[i] = k[1], answer
             if any(made):
                 if group.resource in LIBRARY:
                     self.settle()
@@ -894,11 +901,15 @@ class Runner:
         (a, b), (reference, lost) = create(usual)
         if group.next == 0:
             self.add(usual, a, b, own_content=group.resource in LIBRARY)
+            if all(deleted):
+                (new, x), (_, y) = deleted
+                self.add(Case("unaltered", "DELETE", f"{path}/{new}", f"{path}/{{id}}"), x, y)
         known = usual_difference(a, b)
         if lost:
             self.problems.append(f"POST {group.resource}: what it creates cannot be deleted")
-        if lost or not all(reference):
+        elif not all(reference):
             self.problems.append(f"POST {group.resource}: not created as it is ({said(a)} / {said(b)})")
+        if lost or not all(reference):
             group.total = group.next
             return
         cases = body_cases("POST", path, path, body, deep=group.resource not in LIBRARY)
