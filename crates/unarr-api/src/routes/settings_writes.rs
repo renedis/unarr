@@ -1653,19 +1653,20 @@ pub async fn tag_update(
 /// `TagService.Delete`: the details first, so a tag that is not there is a
 /// 404, then the conflict while something uses it.
 pub async fn tag_delete(State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Response> {
-    use crate::routes::{catalog, lidarr, radarr};
+    use crate::routes::{catalog, lidarr, prowlarr, radarr};
     use unarr_core::Personality;
     let (tag, at) = (State(state.clone()), Path(id));
     let details = match state.personality() {
         Personality::Sonarr => catalog::tag_detail(tag, at).await,
-        Personality::Radarr | Personality::Prowlarr => radarr::catalog::tag_detail(tag, at).await,
+        Personality::Radarr => radarr::catalog::tag_detail(tag, at).await,
         Personality::Lidarr => lidarr::catalog::tag_detail(tag, at).await,
+        Personality::Prowlarr => prowlarr::system::tag_detail(tag, at).await,
     };
-    let Ok(Json(d)) = details else {
-        return Err(ApiError::ModelNotFound(format!(
-            "Tag with ID {id} does not exist"
-        )));
-    };
+    let Json(d) = details.map_err(|e| match e {
+        ApiError::NotFound => ApiError::ModelNotFound(format!("Tag with ID {id} does not exist")),
+        // Details that could not be read are not a tag that is not there.
+        other => other,
+    })?;
     let in_use = d
         .as_object()
         .into_iter()

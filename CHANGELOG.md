@@ -11,6 +11,19 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Prowlarr: a tag can be deleted. Every delete answered that the tag did not
+  exist and kept it. A tag still used by an indexer, a notification, an
+  indexer proxy or an application is refused, as in the original.
+- Prowlarr: saving an indexer without its settings, or with a definition that
+  does not exist, is refused and changes nothing. It was saved broken and
+  could not be opened again. An indexer already broken that way stays in the
+  list: delete it, or save it again with its definition. *Differs* from the
+  original, whose whole list fails when a stored indexer names no definition.
+- Sonarr, Radarr, Lidarr and Prowlarr: when the database cannot be read,
+  deleting a tag reports the error, not that the tag does not exist.
+
 ## 0.4.0 — 2026-12-25
 
 **Before you upgrade**
