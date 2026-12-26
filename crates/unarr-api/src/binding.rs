@@ -299,8 +299,10 @@ fn too_large(value: &Value, path: String) -> Option<String> {
     }
 }
 
+/// A number above 64 bits is read as a float.
 fn past_an_int(v: &Value) -> bool {
-    (v.is_i64() || v.is_u64()) && v.as_i64().and_then(|n| i32::try_from(n).ok()).is_none()
+    v.as_f64()
+        .is_some_and(|n| n > f64::from(i32::MAX) || n < f64::from(i32::MIN))
 }
 
 #[cfg(test)]
@@ -349,6 +351,7 @@ mod tests {
             (r#"{"id": 2147483648}"#, false, Some("$.id")),
             (r#"{"id": -2147483649}"#, false, Some("$.id")),
             (r#"[{"tags": [1, 3000000000]}]"#, true, Some("$[0].tags[1]")),
+            (r#"{"id": 99999999999999999999999}"#, false, Some("$.id")),
             (r#"{"Priority": 3000000000}"#, false, Some("$.Priority")),
             (
                 r#"{"cutoff": 1, "items": [{"id": 3000000000}]}"#,

@@ -3002,8 +3002,8 @@ fn profile_items(v: &Value) -> Vec<unarr_core::model::ProfileItem> {
             name: i["name"].as_str().map(str::to_string),
             // One without an id is 0, *Unknown*, as the originals bind it.
             quality: i["quality"]
-                .is_object()
-                .then(|| i["quality"]["id"].as_i64().unwrap_or(0)),
+                .as_object()
+                .and_then(|q| q.get("id").map_or(Some(0), Value::as_i64)),
             items: profile_items(&i["items"]),
             allowed: i["allowed"].as_bool().unwrap_or(false),
         })
