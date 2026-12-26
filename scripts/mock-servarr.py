@@ -96,6 +96,17 @@ flows, under the downloads, TV, movies or music directory only:
     POST /mock/fs/write?path=<absolute>&music=<folder>/<file>   the same with an audio clip
     POST /mock/fs/remove?path=<absolute>              delete that file or folder
 
+A run can also bring feeds of its own (scripts/compare-unusual-data.py):
+
+    POST /mock/feeds?name=<name>                      keep the body under that name
+    http://<name>.feeds/api                           through the proxy: an indexer that answers it to every
+                                                      search, whatever the key: caps.xml for t=caps, nothing
+                                                      past the first page. A host each, since the originals
+                                                      wait between two requests to one
+    http://<name>.feeds/                              the body as it is (a list to import);
+                                                      one kept under <name>/<path> answers that path,
+                                                      and a path that ends in .nzb is an NZB
+
 Metadata upstreams. The originals call Skyhook, the Servarr services, XEM
 and TheTVDB's artwork host (Sonarr), api.radarr.video, the Servarr services
 and TMDB's image host (Radarr) over HTTPS at fixed addresses, so the mock is
@@ -308,6 +319,8 @@ ARTWORK_HOSTS = ("artworks.thetvdb.com", "image.tmdb.org", "imagecache.lidarr.au
 # The Servarr services, whose `v1/time` is answered with the clock and
 # whose other answers are named without the query.
 SERVICES_HOSTS = ("services.sonarr.tv", "radarr.servarr.com", "prowlarr.servarr.com", "lidarr.servarr.com")
+# The end of the hosts of the feeds a run brings (`POST /mock/feeds`).
+FEEDS = ".feeds"
 # Hosts whose fixtures are hand-made: a request for a missing one is never
 # passed on, since it would carry an account's token.
 NEVER_RECORDED = ("api.simkl.com",)
@@ -524,6 +537,7 @@ class ClientState:
         self.seq = 0
         self.exchanges: list[dict] = []
         self.lidarr: dict[int, dict] = {}
+        self.feeds: dict[str, bytes] = {}
 
     def next_seq(self) -> int:
         self.seq += 1
@@ -744,7 +758,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.lidarr(absolute.hostname, target, body)
             # A plain proxy request for any other host is refused at once,
             # as its CONNECT would be: nothing leaves the machine.
-            if absolute.hostname not in METADATA_HOSTS and absolute.hostname not in INDEXER_HOSTS and absolute.hostname not in tracker_hosts():
+            if absolute.hostname not in METADATA_HOSTS and absolute.hostname not in INDEXER_HOSTS and absolute.hostname not in tracker_hosts() and not absolute.hostname.endswith(FEEDS):
                 self.close_connection = True
                 return self.reply(403, b"", "text/plain", f"proxy {absolute.hostname} refused")
             self.path = f"/{absolute.hostname}{absolute.path or '/'}" + (f"?{absolute.query}" if absolute.query else "")
@@ -752,6 +766,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = dict(urllib.parse.parse_qsl(parsed.query, keep_blank_values=True))
         path = parsed.path
         host, _, rest = path[1:].partition("/")
+        if host.endswith(FEEDS):
+            return self.feed(host.removesuffix(FEEDS), rest, q)
         if host == "api.acoustid.org":
             return self.acoustid(body)
         if host in METADATA_HOSTS:
@@ -830,6 +846,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if rest == "reset":
             STATE.reset()
             return self.json({"ok": True}, "mock/reset")
+        if rest == "feeds":
+            STATE.feeds[q.get("name", "")] = body
+            return self.json({"ok": True}, "mock/feeds")
         if rest == "notifications":
             return self.json(list(STATE.notifications), "mock/notifications")
         if rest == "exchanges":
@@ -1535,6 +1554,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(data)
             return self.record(status, f"tracker {host}: {route.get('file', 'torrent' if route.get('torrent') else status)}")
         self.reply(404, b"no route\n", "text/plain", f"tracker {host}: no route")
+
+    def feed(self, name: str, api: str, q: dict[str, str]) -> None:
+        """A body the run brought (`POST /mock/feeds`), as an indexer or as it is."""
+        body = STATE.feeds.get(f"{name}/{api}", STATE.feeds.get(name))
+        if body is None and api.endswith(".nzb"):
+            # A host of its own for a download: the originals wait 2 seconds
+            # between two requests to the same one.
+            body = synth_nzb(api.rsplit("/", 1)[-1].removesuffix(".nzb"))
+        if body is None:
+            return self.reply(404, b"no feed\n", "text/plain", f"feeds/{name}: none")
+        if api and q.get("t") == "caps":
+            body = (self.fixtures / "indexers" / "newznab" / "caps.xml").read_bytes()
+        elif api and q.get("offset", "0") not in ("", "0"):
+            body = EMPTY_RSS.encode()
+        self.reply(200, body, "application/rss+xml" if api else "application/json", f"feeds/{name}")
 
     def indexer(self, kind: str, q: dict[str, str], any_key: bool = False, host: str | None = None) -> None:
         if (q.get("apikey") == "badkey") if any_key else (q.get("apikey") != API_KEY):

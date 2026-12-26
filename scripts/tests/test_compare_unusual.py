@@ -250,7 +250,8 @@ class Known(unittest.TestCase):
 
     def test_the_list_is_well_formed(self):
         for entry in json.loads(cu.KNOWN.read_text(encoding="utf-8")):
-            self.assertLessEqual(set(entry), {"app", "request", "case", "field", "original", "unarr", "reason"})
+            self.assertLessEqual(set(entry), {"app", "request", "case", "field", "original", "unarr", "reason", "of"})
+            self.assertIn(entry.get("of", "data"), ("data",))
             self.assertIn(entry["app"], ("*", *cu.APPS))
             self.assertTrue(entry["request"] and entry["reason"])
 
