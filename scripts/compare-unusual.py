@@ -975,7 +975,12 @@ class Runner:
             answers = self.pair.ask("POST", path, case.body)
             if group.resource in LIBRARY:
                 self.settle()
-            after = self.collection(group)
+            for _ in range(40):
+                after = self.collection(group)
+                # A movie can be missing from the list for a moment.
+                if all(answers[i].status != 201 or after[i].keys() - before[i].keys() for i in (0, 1)):
+                    break
+                time.sleep(0.05)
             made = []
             for i in (0, 1):
                 new = [k for k in after[i] if k not in before[i]]
