@@ -1310,7 +1310,7 @@ def compare(app: str, args, out: Path) -> dict:
         sides = servers.start()
         # The fixture script empties its folders at each start.
         for folder in ("/downloads/completed", "/downloads/complete", "/downloads/library"):
-            Path(folder).mkdir(exist_ok=True)
+            Path(folder).mkdir(parents=True, exist_ok=True)
         return Runner(app, Pair(sides, since, audit), differences, problems)
 
     def wanted(resource: str) -> bool:
