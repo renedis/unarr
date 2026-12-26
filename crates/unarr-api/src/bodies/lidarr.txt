@@ -1,0 +1,172 @@
+enum AlbumAddType NzbDrone.Core.Music.AlbumAddType automatic manual
+enum AllowFingerprinting NzbDrone.Core.Configuration.AllowFingerprinting never newFiles allFiles
+enum ApplyTags Lidarr.Api.V1.ApplyTags add remove replace
+enum ArtistStatusType NzbDrone.Core.Music.ArtistStatusType deleted=-1 continuing=0 ended=1
+enum AuthenticationRequiredType NzbDrone.Core.Authentication.AuthenticationRequiredType enabled disabledForLocalAddresses
+enum AuthenticationType NzbDrone.Core.Authentication.AuthenticationType none basic forms external
+enum CertificateValidationType NzbDrone.Core.Security.CertificateValidationType enabled disabledForLocalAddresses disabled
+enum FileDateType NzbDrone.Core.MediaFiles.FileDateType none albumReleaseDate
+enum ImportListMonitorType NzbDrone.Core.ImportLists.ImportListMonitorType none specificAlbum entireArtist
+enum ImportListType NzbDrone.Core.ImportLists.ImportListType program spotify lastFm other advanced
+enum MediaCoverTypes NzbDrone.Core.MediaCover.MediaCoverTypes unknown poster banner fanart screenshot headshot cover disc logo clearlogo
+enum MonitorTypes NzbDrone.Core.Music.MonitorTypes all future missing existing latest first none unknown
+enum NewItemMonitorTypes NzbDrone.Core.Music.NewItemMonitorTypes all none new
+enum PrivacyLevel NzbDrone.Core.Annotations.PrivacyLevel normal password apiKey userName
+enum ProperDownloadTypes NzbDrone.Core.Qualities.ProperDownloadTypes preferAndUpgrade doNotUpgrade doNotPrefer
+enum ProviderMessageType NzbDrone.Core.ThingiProvider.ProviderMessageType info warning error
+enum ProxyType NzbDrone.Common.Http.Proxy.ProxyType http socks4 socks5
+enum RejectionType NzbDrone.Core.DecisionEngine.RejectionType permanent temporary
+enum RescanAfterRefreshType NzbDrone.Core.Configuration.RescanAfterRefreshType always afterManual never
+enum UpdateMechanism NzbDrone.Core.Update.UpdateMechanism builtIn script external=10 apt=11 docker=12
+enum WriteAudioTagsType NzbDrone.Core.Configuration.WriteAudioTagsType no newFiles allFiles sync
+type AddAlbumOptions NzbDrone.Core.Music.AddAlbumOptions addType:AlbumAddType=automatic searchForNewAlbum:b
+type AddArtistOptions NzbDrone.Core.Music.AddArtistOptions monitor:MonitorTypes=unknown albumsToMonitor:[s]=[] monitored:b searchForMissingAlbums:b
+type AlbumReleaseResource Lidarr.Api.V1.Albums.AlbumReleaseResource id:i albumId:i foreignReleaseId:s title:s status:s duration:i trackCount:i media:[MediumResource] disambiguation:s country:[s] label:[s] format:s monitored:b
+type AlbumResource Lidarr.Api.V1.Albums.AlbumResource id:i=~ title:s disambiguation:s overview:s artistId:i foreignAlbumId:s monitored:b anyReleaseOk:b profileId:i duration:i albumType:s secondaryTypes:[s] ratings:Ratings releaseDate:t? releases:[AlbumReleaseResource] genres:[s] media:[MediumResource] artist:ArtistResource images:[MediaCover] links:[Links] lastSearchTime:t? statistics:AlbumStatisticsResource addOptions:AddAlbumOptions remoteCover:s grabbed:b
+type AlbumStatisticsResource Lidarr.Api.V1.Albums.AlbumStatisticsResource trackFileCount:i trackCount:i totalTrackCount:i sizeOnDisk:l
+type AlbumStudioArtistResource Lidarr.Api.V1.AlbumStudio.AlbumStudioArtistResource id:i monitored:b? albums:[AlbumResource]
+type AlbumStudioResource Lidarr.Api.V1.AlbumStudio.AlbumStudioResource artist:[AlbumStudioArtistResource] monitoringOptions:MonitoringOptions monitorNewItems:NewItemMonitorTypes?
+type AlbumsMonitoredResource Lidarr.Api.V1.Albums.AlbumsMonitoredResource albumIds:[i] monitored:b
+type ArtistEditorResource Lidarr.Api.V1.Artist.ArtistEditorResource artistIds:[i] monitored:b? monitorNewItems:NewItemMonitorTypes? qualityProfileId:i? metadataProfileId:i? rootFolderPath:s tags:[i] applyTags:ApplyTags moveFiles:b deleteFiles:b addImportListExclusion:b
+type ArtistResource Lidarr.Api.V1.Artist.ArtistResource id:i=~ status:ArtistStatusType artistName:s foreignArtistId:s mbId:s tadbId:i discogsId:i allMusicId:s overview:s artistType:s disambiguation:s links:[Links] nextAlbum:AlbumResource lastAlbum:AlbumResource images:[MediaCover] members:[Member] remotePoster:s path:s qualityProfileId:i metadataProfileId:i monitored:b monitorNewItems:NewItemMonitorTypes rootFolderPath:s folder:s genres:[s] cleanName:s sortName:s tags:<i> added:t addOptions:AddArtistOptions ratings:Ratings statistics:ArtistStatisticsResource
+type ArtistStatisticsResource Lidarr.Api.V1.Artist.ArtistStatisticsResource albumCount:i trackFileCount:i trackCount:i totalTrackCount:i sizeOnDisk:l
+type ArtistTitleInfo NzbDrone.Core.Parser.Model.ArtistTitleInfo title:s titleWithoutYear:s year:i
+type AutoTaggingResource Lidarr.Api.V1.AutoTagging.AutoTaggingResource id:i=~ name:s removeTagsAutomatically:b tags:<i> specifications:[AutoTaggingSpecificationSchema]
+type AutoTaggingSpecificationSchema Lidarr.Api.V1.AutoTagging.AutoTaggingSpecificationSchema id:i=~ name:s implementation:s implementationName:s negate:b required:b fields:[Field]
+type BlocklistBulkResource Lidarr.Api.V1.Blocklist.BlocklistBulkResource ids:[i]
+type CustomFilterResource Lidarr.Api.V1.CustomFilters.CustomFilterResource id:i=~ type:s label:s filters:[{o}]
+type CustomFormatBulkResource Lidarr.Api.V1.CustomFormats.CustomFormatBulkResource ids:<i>=[] includeCustomFormatWhenRenaming:b?
+type CustomFormatResource Lidarr.Api.V1.CustomFormats.CustomFormatResource id:i=~ name:s includeCustomFormatWhenRenaming:b? specifications:[CustomFormatSpecificationSchema]
+type CustomFormatSpecificationSchema Lidarr.Api.V1.CustomFormats.CustomFormatSpecificationSchema id:i=~ name:s implementation:s implementationName:s infoLink:s negate:b required:b fields:[Field] presets:[CustomFormatSpecificationSchema]
+type DelayProfileProtocolItemResource Lidarr.Api.V1.Profiles.Delay.DelayProfileProtocolItemResource name:s protocol:s allowed:b delay:i
+type DelayProfileResource Lidarr.Api.V1.Profiles.Delay.DelayProfileResource id:i=~ name:s items:[DelayProfileProtocolItemResource] bypassIfHighestQuality:b bypassIfAboveCustomFormatScore:b minimumCustomFormatScore:i order:i tags:<i>
+type DownloadClientBulkResource Lidarr.Api.V1.DownloadClient.DownloadClientBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enable:b? priority:i? removeCompletedDownloads:b? removeFailedDownloads:b?
+type DownloadClientConfigResource Lidarr.Api.V1.Config.DownloadClientConfigResource id:i=~ downloadClientWorkingFolders:s enableCompletedDownloadHandling:b autoRedownloadFailed:b autoRedownloadFailedFromInteractiveSearch:b
+type DownloadClientResource Lidarr.Api.V1.DownloadClient.DownloadClientResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[DownloadClientResource] enable:b protocol:s priority:i removeCompletedDownloads:b removeFailedDownloads:b
+type Field Lidarr.Http.ClientSchema.Field order:i name:s label:s unit:s helpText:s helpTextWarning:s helpLink:s value:o type:s advanced:b selectOptions:[SelectOption] selectOptionsProviderAction:s section:s hidden:s privacy:PrivacyLevel placeholder:s isFloat:b
+type HostConfigResource Lidarr.Api.V1.Config.HostConfigResource id:i=~ bindAddress:s port:i sslPort:i enableSsl:b launchBrowser:b authenticationMethod:AuthenticationType authenticationRequired:AuthenticationRequiredType allowedHosts:s analyticsEnabled:b username:s password:s passwordConfirmation:s logLevel:s logSizeLimit:i consoleLogLevel:s branch:s apiKey:s sslCertPath:s sslCertPassword:s urlBase:s trustedNetworks:s instanceName:s applicationUrl:s updateAutomatically:b updateMechanism:UpdateMechanism updateScriptPath:s proxyEnabled:b proxyType:ProxyType proxyHostname:s proxyPort:i proxyUsername:s proxyPassword:s proxyBypassFilter:s proxyBypassLocalAddresses:b certificateValidation:CertificateValidationType backupFolder:s backupInterval:i backupRetention:i trustCgnatIpAddresses:b
+type ImportListBulkResource Lidarr.Api.V1.ImportLists.ImportListBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enableAutomaticAdd:b? rootFolderPath:s qualityProfileId:i?
+type ImportListExclusionResource Lidarr.Api.V1.ImportLists.ImportListExclusionResource id:i=~ foreignId:s artistName:s
+type ImportListResource Lidarr.Api.V1.ImportLists.ImportListResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[ImportListResource] enableAutomaticAdd:b shouldMonitor:ImportListMonitorType shouldMonitorExisting:b shouldSearch:b rootFolderPath:s monitorNewItems:NewItemMonitorTypes qualityProfileId:i metadataProfileId:i listType:ImportListType listOrder:i minRefreshInterval:p
+type IndexerBulkResource Lidarr.Api.V1.Indexers.IndexerBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enableRss:b? enableAutomaticSearch:b? enableInteractiveSearch:b? priority:i?
+type IndexerConfigResource Lidarr.Api.V1.Config.IndexerConfigResource id:i=~ minimumAge:i maximumSize:i retention:i rssSyncInterval:i
+type IndexerResource Lidarr.Api.V1.Indexers.IndexerResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[IndexerResource] enableRss:b enableAutomaticSearch:b enableInteractiveSearch:b supportsRss:b supportsSearch:b protocol:s priority:i downloadClientId:i
+type IsoCountry NzbDrone.Core.Parser.IsoCountry twoLetterCode:s name:s
+type Links NzbDrone.Core.Music.Links url:s name:s
+type ManualImportUpdateResource Lidarr.Api.V1.ManualImport.ManualImportUpdateResource id:i=~ path:s name:s artistId:i? albumId:i? albumReleaseId:i? tracks:[TrackResource] trackIds:[i] quality:QualityModel releaseGroup:s indexerFlags:i downloadId:s additionalFile:b replaceExistingFiles:b disableReleaseSwitching:b rejections:[Rejection]
+type MediaCover NzbDrone.Core.MediaCover.MediaCover coverType:MediaCoverTypes url:s
+type MediaInfoModel NzbDrone.Core.Parser.Model.MediaInfoModel audioFormat:s audioBitrate:i audioChannels:i audioBits:i audioSampleRate:i
+type MediaInfoResource Lidarr.Api.V1.TrackFiles.MediaInfoResource id:i=~ audioChannels:m audioBitRate:s audioCodec:s audioBits:s audioSampleRate:s
+type MediaManagementConfigResource Lidarr.Api.V1.Config.MediaManagementConfigResource id:i=~ autoUnmonitorPreviouslyDownloadedTracks:b recycleBin:s recycleBinCleanupDays:i downloadPropersAndRepacks:ProperDownloadTypes createEmptyArtistFolders:b deleteEmptyFolders:b fileDate:FileDateType watchLibraryForChanges:b rescanAfterRefresh:RescanAfterRefreshType allowFingerprinting:AllowFingerprinting setPermissionsLinux:b chmodFolder:s chownGroup:s skipFreeSpaceCheckWhenImporting:b minimumFreeSpaceWhenImporting:i copyUsingHardlinks:b enableMediaInfo:b useScriptImport:b scriptImportPath:s importExtraFiles:b extraFileExtensions:s
+type MediumResource Lidarr.Api.V1.Albums.MediumResource mediumNumber:i mediumName:s mediumFormat:s
+type Member NzbDrone.Core.Music.Member name:s instrument:s images:[MediaCover]=[]
+type MetadataProfileResource Lidarr.Api.V1.Profiles.Metadata.MetadataProfileResource id:i=~ name:s primaryAlbumTypes:[ProfilePrimaryAlbumTypeItemResource] secondaryAlbumTypes:[ProfileSecondaryAlbumTypeItemResource] releaseStatuses:[ProfileReleaseStatusItemResource]
+type MetadataProviderConfigResource Lidarr.Api.V1.Config.MetadataProviderConfigResource id:i=~ metadataSource:s writeAudioTags:WriteAudioTagsType scrubAudioTags:b embedCoverArt:b
+type MetadataResource Lidarr.Api.V1.Metadata.MetadataResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[MetadataResource] enable:b
+type MonitoringOptions NzbDrone.Core.Music.MonitoringOptions monitor:MonitorTypes=unknown albumsToMonitor:[s]=[] monitored:b
+type NamingConfigResource Lidarr.Api.V1.Config.NamingConfigResource id:i=~ renameTracks:b replaceIllegalCharacters:b colonReplacementFormat:i standardTrackFormat:s multiDiscTrackFormat:s artistFolderFormat:s includeArtistName:b includeAlbumTitle:b includeQuality:b replaceSpaces:b separator:s numberStyle:s
+type NotificationResource Lidarr.Api.V1.Notifications.NotificationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[NotificationResource] link:s onGrab:b onReleaseImport:b onUpgrade:b onRename:b onArtistAdd:b onArtistDelete:b onAlbumDelete:b onHealthIssue:b onHealthRestored:b onDownloadFailure:b onImportFailure:b onTrackRetag:b onApplicationUpdate:b supportsOnGrab:b supportsOnReleaseImport:b supportsOnUpgrade:b supportsOnRename:b supportsOnArtistAdd:b supportsOnArtistDelete:b supportsOnAlbumDelete:b supportsOnHealthIssue:b supportsOnHealthRestored:b includeHealthWarnings:b supportsOnDownloadFailure:b supportsOnImportFailure:b supportsOnTrackRetag:b supportsOnApplicationUpdate:b testCommand:s
+type ParsedTrackInfo NzbDrone.Core.Parser.Model.ParsedTrackInfo title:s cleanTitle:s artistTitle:s albumTitle:s artistTitleInfo:ArtistTitleInfo artistMBId:s albumMBId:s releaseMBId:s recordingMBId:s trackMBId:s discNumber:i discCount:i country:IsoCountry year:u label:s catalogNumber:s disambiguation:s duration:p quality:QualityModel mediaInfo:MediaInfoModel trackNumbers:[i] releaseGroup:s releaseHash:s
+type PrimaryAlbumType NzbDrone.Core.Music.PrimaryAlbumType id:i name:s
+type ProfileFormatItemResource Lidarr.Api.V1.Profiles.Quality.ProfileFormatItemResource id:i=~ format:i name:s score:i
+type ProfilePrimaryAlbumTypeItemResource Lidarr.Api.V1.Profiles.Metadata.ProfilePrimaryAlbumTypeItemResource id:i=~ albumType:PrimaryAlbumType allowed:b
+type ProfileReleaseStatusItemResource Lidarr.Api.V1.Profiles.Metadata.ProfileReleaseStatusItemResource id:i=~ releaseStatus:ReleaseStatus allowed:b
+type ProfileSecondaryAlbumTypeItemResource Lidarr.Api.V1.Profiles.Metadata.ProfileSecondaryAlbumTypeItemResource id:i=~ albumType:SecondaryAlbumType allowed:b
+type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage message:s type:ProviderMessageType
+type Quality NzbDrone.Core.Qualities.Quality id:i name:s
+type QualityDefinitionResource Lidarr.Api.V1.Qualities.QualityDefinitionResource id:i=~ quality:Quality title:s weight:i minSize:d? maxSize:d? preferredSize:d?
+type QualityModel NzbDrone.Core.Qualities.QualityModel quality:Quality revision:Revision
+type QualityProfileQualityItemResource Lidarr.Api.V1.Profiles.Quality.QualityProfileQualityItemResource id:i=~ name:s quality:Quality items:[QualityProfileQualityItemResource]=[] allowed:b
+type QualityProfileResource Lidarr.Api.V1.Profiles.Quality.QualityProfileResource id:i=~ name:s upgradeAllowed:b cutoff:i items:[QualityProfileQualityItemResource] minFormatScore:i cutoffFormatScore:i formatItems:[ProfileFormatItemResource]
+type QueueBulkResource Lidarr.Api.V1.Queue.QueueBulkResource ids:[i]
+type Ratings NzbDrone.Core.Music.Ratings votes:i value:m
+type Rejection NzbDrone.Core.DecisionEngine.Rejection reason:s type:RejectionType
+type ReleaseProfileResource Lidarr.Api.V1.Profiles.Release.ReleaseProfileResource id:i=~ enabled:b required:[s] ignored:[s] indexerId:i tags:<i>=[]
+type ReleaseResource Lidarr.Api.V1.Indexers.ReleaseResource id:i=~ guid:s quality:QualityModel qualityWeight:i age:i ageHours:d ageMinutes:d size:l indexerId:i indexer:s releaseGroup:s subGroup:s releaseHash:s title:s discography:b sceneSource:b airDate:s artistName:s albumTitle:s approved:b temporarilyRejected:b rejected:b rejections:[s] publishDate:t commentUrl:s downloadUrl:s infoUrl:s downloadAllowed:b releaseWeight:i customFormats:[CustomFormatResource] customFormatScore:i magnetUrl:s infoHash:s seeders:i? leechers:i? protocol:s indexerFlags:i artistId:i?=~ albumId:i?=~ downloadClientId:i?=~ downloadClient:s=~
+type ReleaseStatus NzbDrone.Core.Music.ReleaseStatus id:i name:s
+type RemotePathMappingResource Lidarr.Api.V1.RemotePathMappings.RemotePathMappingResource id:i=~ host:s remotePath:s localPath:s
+type Revision NzbDrone.Core.Qualities.Revision version:i=1 real:i isRepack:b
+type RootFolderResource Lidarr.Api.V1.RootFolders.RootFolderResource id:i=~ name:s path:s defaultMetadataProfileId:i defaultQualityProfileId:i defaultMonitorOption:MonitorTypes defaultNewItemMonitorOption:NewItemMonitorTypes defaultTags:<i> accessible:b freeSpace:l? totalSpace:l?
+type SecondaryAlbumType NzbDrone.Core.Music.SecondaryAlbumType id:i name:s
+type SelectOption Lidarr.Http.ClientSchema.SelectOption value:i name:s order:i hint:s
+type TagResource Lidarr.Api.V1.Tags.TagResource id:i=~ label:s
+type TrackFileListResource Lidarr.Api.V1.TrackFiles.TrackFileListResource trackFileIds:[i] quality:QualityModel sceneName:s releaseGroup:s
+type TrackFileResource Lidarr.Api.V1.TrackFiles.TrackFileResource id:i=~ artistId:i albumId:i path:s size:l dateAdded:t sceneName:s releaseGroup:s quality:QualityModel qualityWeight:i customFormats:[CustomFormatResource] customFormatScore:i indexerFlags:i? mediaInfo:MediaInfoResource qualityCutoffNotMet:b audioTags:ParsedTrackInfo
+type TrackResource Lidarr.Api.V1.Tracks.TrackResource id:i=~ artistId:i foreignTrackId:s foreignRecordingId:s trackFileId:i albumId:i explicit:b absoluteTrackNumber:i trackNumber:s title:s duration:i trackFile:TrackFileResource mediumNumber:i hasFile:b artist:ArtistResource ratings:Ratings grabbed:b
+type UiConfigResource Lidarr.Api.V1.Config.UiConfigResource id:i=~ firstDayOfWeek:i calendarWeekColumnHeader:s shortDateFormat:s longDateFormat:s timeFormat:s showRelativeDates:b enableColorImpairedMode:b uiLanguage:i expandAlbumByDefault:b expandSingleByDefault:b expandEPByDefault:b expandBroadcastByDefault:b expandOtherByDefault:b theme:s
+body DELETE /artist/editor ArtistEditorResource
+body DELETE /blocklist/bulk BlocklistBulkResource json
+body DELETE /customformat/bulk CustomFormatBulkResource
+body DELETE /downloadclient/bulk DownloadClientBulkResource
+body DELETE /importlist/bulk ImportListBulkResource
+body DELETE /indexer/bulk IndexerBulkResource
+body DELETE /queue/bulk QueueBulkResource
+body DELETE /trackfile/bulk TrackFileListResource
+body POST /album AlbumResource
+body POST /albumstudio AlbumStudioResource
+body POST /artist ArtistResource json
+body POST /autotagging AutoTaggingResource
+body POST /customfilter CustomFilterResource
+body POST /customformat CustomFormatResource
+body POST /delayprofile DelayProfileResource
+body POST /downloadclient DownloadClientResource json
+body POST /downloadclient/action/{name} DownloadClientResource json
+body POST /downloadclient/test DownloadClientResource
+body POST /importlist ImportListResource json
+body POST /importlist/action/{name} ImportListResource json
+body POST /importlist/test ImportListResource
+body POST /importlistexclusion ImportListExclusionResource
+body POST /indexer IndexerResource json
+body POST /indexer/action/{name} IndexerResource json
+body POST /indexer/test IndexerResource
+body POST /manualimport [ManualImportUpdateResource]
+body POST /metadata MetadataResource json
+body POST /metadata/action/{name} MetadataResource json
+body POST /metadata/test MetadataResource
+body POST /metadataprofile MetadataProfileResource
+body POST /notification NotificationResource json
+body POST /notification/action/{name} NotificationResource json
+body POST /notification/test NotificationResource
+body POST /qualityprofile QualityProfileResource
+body POST /queue/grab/bulk QueueBulkResource
+body POST /release ReleaseResource
+body POST /release/push ReleaseResource
+body POST /releaseprofile ReleaseProfileResource
+body POST /remotepathmapping RemotePathMappingResource
+body POST /rootfolder RootFolderResource
+body POST /tag TagResource
+body PUT /album/monitor AlbumsMonitoredResource
+body PUT /album/{id} AlbumResource
+body PUT /artist/editor ArtistEditorResource
+body PUT /artist/{id} ArtistResource json
+body PUT /autotagging/{id} AutoTaggingResource
+body PUT /config/downloadclient/{id} DownloadClientConfigResource
+body PUT /config/host/{id} HostConfigResource
+body PUT /config/indexer/{id} IndexerConfigResource
+body PUT /config/mediamanagement/{id} MediaManagementConfigResource
+body PUT /config/metadataprovider/{id} MetadataProviderConfigResource
+body PUT /config/naming/{id} NamingConfigResource
+body PUT /config/ui/{id} UiConfigResource
+body PUT /customfilter/{id} CustomFilterResource
+body PUT /customformat/bulk CustomFormatBulkResource json
+body PUT /customformat/{id} CustomFormatResource
+body PUT /delayprofile/{id} DelayProfileResource
+body PUT /downloadclient/bulk DownloadClientBulkResource json
+body PUT /downloadclient/{id} DownloadClientResource json
+body PUT /importlist/bulk ImportListBulkResource json
+body PUT /importlist/{id} ImportListResource json
+body PUT /importlistexclusion/{id} ImportListExclusionResource
+body PUT /indexer/bulk IndexerBulkResource json
+body PUT /indexer/{id} IndexerResource json
+body PUT /metadata/{id} MetadataResource json
+body PUT /metadataprofile/{id} MetadataProfileResource
+body PUT /notification/{id} NotificationResource json
+body PUT /qualitydefinition/update [QualityDefinitionResource]
+body PUT /qualitydefinition/{id} QualityDefinitionResource
+body PUT /qualityprofile/{id} QualityProfileResource
+body PUT /releaseprofile/{id} ReleaseProfileResource
+body PUT /remotepathmapping/{id} RemotePathMappingResource
+body PUT /rootfolder/{id} RootFolderResource
+body PUT /tag/{id} TagResource
+body PUT /trackfile/editor TrackFileListResource
+body PUT /trackfile/{id} TrackFileResource

@@ -87,7 +87,7 @@ fn to_model(state: &AppState, body: &Value, id: i64, existing: Option<&Provider>
             exception: "System.ArgumentNullException".into(),
         });
     };
-    let settings = schemas::read_fields(schema, &body["fields"], existing.map(|e| &e.settings));
+    let settings = schemas::read_fields(schema, schemas::sent_fields(body)?, existing.map(|e| &e.settings));
     let mut attributes = Map::new();
     attributes.insert("enable".into(), json!(body["enable"].as_bool().unwrap_or(false)));
     Ok(Provider {

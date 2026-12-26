@@ -1227,8 +1227,8 @@ pub async fn album_create(State(state): State<AppState>, Json(body): Json<Value>
     let (album, metadata_id) = (info.album, artist.metadata.id);
     let monitored = body["monitored"].as_bool().unwrap_or(false);
     let any_release_ok = body["anyReleaseOk"].as_bool().unwrap_or(true);
-    // `AlbumResource.ToModel`: the profile the resource carries.
-    let profile = body["profileId"].as_i64().unwrap_or(0);
+    // `AlbumResource.ToModel` does not read the profile of the resource.
+    let profile = 0;
     let now = state.now();
     let id = state
         .db()
@@ -1324,13 +1324,11 @@ fn save_album_edit(
             r.get(0)
         })?;
     conn.execute(
-        "UPDATE albums SET monitored = ?2, any_release_ok = ?3, profile_id = coalesce(?4, profile_id)
-          WHERE id = ?1",
+        "UPDATE albums SET monitored = ?2, any_release_ok = ?3 WHERE id = ?1",
         rusqlite::params![
             id,
             b["monitored"].as_bool().unwrap_or(false),
             b["anyReleaseOk"].as_bool().unwrap_or(false),
-            b["profileId"].as_i64(),
         ],
     )?;
     // `AlbumService.UpdateAlbum`: the release the resource marks

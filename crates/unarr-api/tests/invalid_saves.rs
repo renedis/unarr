@@ -565,6 +565,15 @@ async fn the_delete_of_an_id_no_row_has_is_refused() {
 }
 
 #[tokio::test]
+async fn sonarrs_delete_of_an_unknown_quality_profile_passes() {
+    let state = state(Sonarr);
+    let before = get(&state, "qualityprofile").await;
+    let (status, answer) = send(&state, "DELETE", "qualityprofile/999999", &Value::Null).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(get(&state, "qualityprofile").await, before);
+}
+
+#[tokio::test]
 async fn a_large_number_is_refused_only_where_the_original_reads_an_int() {
     for personality in ALL {
         let state = state(personality);
@@ -578,4 +587,265 @@ async fn a_large_number_is_refused_only_where_the_original_reads_an_int() {
         assert_eq!(status, 400, "{app}: {answer}");
         assert!(answer["errors"]["$.id"].is_array(), "{app}: {answer}");
     }
+}
+
+/// The same, with the body as it is written.
+async fn send_text(state: &AppState, method: &str, path: &str, body: String) -> (u16, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(format!("{}/{path}", state.personality().api_prefix()))
+        .header("X-Api-Key", API_KEY)
+        .header("content-type", "application/json")
+        .header("content-length", body.len())
+        .body(Body::from(body))
+        .unwrap();
+    let response = unarr_api::router(state.clone()).oneshot(request).await.unwrap();
+    let status = response.status().as_u16();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn a_value_of_another_type_stores_nothing() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let mut cases = vec![
+            ("downloadclient", "priority", json!("abc"), "System.Int32"),
+            ("downloadclient", "priority", json!(1.5), "System.Int32"),
+            ("downloadclient", "priority", Value::Null, "System.Int32"),
+            ("downloadclient", "enable", json!("x"), "System.Boolean"),
+            ("downloadclient", "name", json!(5), "System.String"),
+            ("downloadclient", "tags", json!(["x"]), "System.Int32"),
+            ("indexer", "priority", json!("abc"), "System.Int32"),
+            (
+                "notification",
+                "fields",
+                json!({}),
+                "System.Collections.Generic.List",
+            ),
+            ("config/host", "port", json!("abc"), "System.Int32"),
+            ("config/host", "port", json!(1.5), "System.Int32"),
+            ("config/host", "enableSsl", json!("x"), "System.Boolean"),
+            (
+                "config/host",
+                "authenticationMethod",
+                json!("x"),
+                "AuthenticationType",
+            ),
+        ];
+        cases.extend(match personality {
+            Prowlarr => vec![("config/ui", "firstDayOfWeek", json!("x"), "System.Int32")],
+            _ => vec![
+                ("indexer", "enableRss", json!("x"), "System.Boolean"),
+                (
+                    "config/mediamanagement",
+                    "recycleBinCleanupDays",
+                    json!(1.5),
+                    "System.Int32",
+                ),
+                ("config/mediamanagement", "fileDate", json!("x"), "FileDate"),
+                ("config/indexer", "rssSyncInterval", json!(1.5), "System.Int32"),
+            ],
+        });
+        // A text in Lidarr.
+        if personality != Lidarr {
+            cases.push(("downloadclient", "protocol", json!("x"), "DownloadProtocol"));
+        }
+        for (path, key, value, kind) in cases {
+            let before = get(&state, path).await;
+            let mut resource = first(&before);
+            resource[key] = value.clone();
+            let url = format!("{path}/{}?forceSave=true", resource["id"]);
+            let (status, answer) = send(&state, "PUT", &url, &resource).await;
+            let case = format!("{app} {path} {key} {value}: {answer}");
+            assert_eq!(status, 400, "{case}");
+            assert_eq!(
+                answer["title"], "One or more validation errors occurred.",
+                "{case}"
+            );
+            let (member, messages) = answer["errors"].as_object().unwrap().iter().next().unwrap();
+            assert!(member.starts_with(&format!("$.{key}")), "{case}");
+            assert!(messages[0].as_str().unwrap().contains(kind), "{case}");
+            assert_eq!(get(&state, path).await, before, "{case}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_item_is_not_saved_without_what_it_needs() {
+    for (personality, path, keys) in [
+        (Sonarr, "series", &["qualityProfileId"][..]),
+        (Radarr, "movie", &["qualityProfileId"]),
+        (Lidarr, "artist", &["qualityProfileId", "metadataProfileId"]),
+    ] {
+        let state = state(personality);
+        let before = get(&state, path).await;
+        for key in keys {
+            for value in [None, Some(Value::Null), Some(json!("x")), Some(json!(0))] {
+                let mut item = first(&before);
+                match &value {
+                    Some(value) => item[*key] = value.clone(),
+                    None => drop(item.as_object_mut().unwrap().remove(*key)),
+                }
+                let (status, answer) = send(&state, "PUT", &format!("{path}/{}", item["id"]), &item).await;
+                let case = format!("{} {path} {key} {value:?}: {answer}", personality.app_name());
+                assert_eq!(status, 400, "{case}");
+                assert_eq!(get(&state, path).await, before, "{case}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_provider_is_not_saved_without_its_fields() {
+    for personality in ALL {
+        let state = state(personality);
+        for path in ["downloadclient", "indexer", "notification"] {
+            let before = get(&state, path).await;
+            for value in [None, Some(Value::Null)] {
+                let mut resource = first(&before);
+                match &value {
+                    Some(value) => resource["fields"] = value.clone(),
+                    None => drop(resource.as_object_mut().unwrap().remove("fields")),
+                }
+                let url = format!("{path}/{}?forceSave=true", resource["id"]);
+                let (status, answer) = send(&state, "PUT", &url, &resource).await;
+                let case = format!("{} {path} {value:?}: {answer}", personality.app_name());
+                // The original's own answer, for Prowlarr's indexers.
+                let expected = if (personality, path) == (Prowlarr, "indexer") {
+                    500
+                } else {
+                    400
+                };
+                assert_eq!(status, expected, "{case}");
+                assert_eq!(get(&state, path).await, before, "{case}");
+            }
+        }
+    }
+}
+
+/// Lidarr's condition on "monitored" has no fields, so none are missed.
+#[tokio::test]
+async fn a_condition_without_fields_of_its_own_needs_none() {
+    let state = state(Lidarr);
+    let tag = json!({
+        "name": "Monitored",
+        "tags": [1],
+        "specifications": [{"name": "Monitored", "implementation": "MonitoredSpecification"}],
+    });
+    let (status, answer) = send(&state, "POST", "autotagging", &tag).await;
+    assert_eq!(status, 201, "{answer}");
+    let tag = json!({
+        "name": "Genre",
+        "tags": [1],
+        "specifications": [{"name": "Genre", "implementation": "GenreSpecification"}],
+    });
+    let (status, answer) = send(&state, "POST", "autotagging", &tag).await;
+    assert_eq!(status, 400, "{answer}");
+}
+
+/// Names in any case, a number as a text, an enum by its number, and a comma
+/// after the last member: all of it is saved as the same.
+#[tokio::test]
+async fn what_model_binding_accepts_is_saved() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let client = first(&get(&state, "downloadclient").await);
+        let mut wanted = client.clone();
+        wanted["priority"] = json!(7);
+        wanted["name"] = json!("Another");
+        let mut sent = client.clone();
+        let members = sent.as_object_mut().unwrap();
+        for key in ["priority", "name", "protocol"] {
+            members.remove(key);
+        }
+        members.insert("PRIORITY".into(), json!("7"));
+        members.insert("Name".into(), json!("Another"));
+        // A text in Lidarr.
+        let protocol = match (personality, client["protocol"].as_str()) {
+            (Lidarr, _) => client["protocol"].clone(),
+            (_, Some("usenet")) => json!(1),
+            _ => json!("Torrent"),
+        };
+        members.insert("Protocol".into(), protocol);
+        let text = sent.to_string();
+        let text = format!("{},}}", text.strip_suffix('}').unwrap());
+        let url = format!("downloadclient/{}?forceSave=true", client["id"]);
+        let (status, answer) = send_text(&state, "PUT", &url, text).await;
+        assert_eq!(status, 202, "{app}: {answer}");
+        assert_eq!(first(&get(&state, "downloadclient").await), wanted, "{app}");
+    }
+}
+
+/// `SaveConfigDictionary` passes over what is null.
+#[tokio::test]
+async fn a_text_that_is_null_keeps_the_setting() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let mut ui = get(&state, "config/ui").await;
+        ui["shortDateFormat"] = json!("YYYY-MM-DD");
+        let url = format!("config/ui/{}", ui["id"]);
+        assert_eq!(send(&state, "PUT", &url, &ui).await.0, 202, "{app}");
+        ui["shortDateFormat"] = Value::Null;
+        ui["longDateFormat"] = json!("dddd, D MMMM YYYY");
+        assert_eq!(send(&state, "PUT", &url, &ui).await.0, 202, "{app}");
+        let after = get(&state, "config/ui").await;
+        assert_eq!(after["shortDateFormat"], "YYYY-MM-DD", "{app}");
+        assert_eq!(after["longDateFormat"], "dddd, D MMMM YYYY", "{app}");
+    }
+}
+
+/// What a command reads is not looked up, but its ids are ints.
+#[tokio::test]
+async fn a_command_with_an_id_past_an_int_is_refused() {
+    let state = state(Sonarr);
+    let ids =
+        json!({ "name": "RefreshSeries", "seriesIds": [1, 3_000_000_000_i64], "size": 3_000_000_000_i64 });
+    let (status, answer) = send(&state, "POST", "command", &ids).await;
+    assert_eq!(status, 400, "{answer}");
+    assert!(answer["errors"]["$.seriesIds[1]"].is_array(), "{answer}");
+}
+
+/// What the originals' tables have no null for, and a release profile whose
+/// terms are neither a list nor a text.
+#[tokio::test]
+async fn a_row_is_not_saved_without_what_its_table_needs() {
+    for personality in ALL {
+        let state = state(personality);
+        let app = personality.app_name();
+        let filter = json!({ "type": "x", "label": "Mine", "filters": [{ "Key": "a", "value": [1] }] });
+        let (status, answer) = send(&state, "POST", "customfilter", &filter).await;
+        assert_eq!(status, 201, "{app}: {answer}");
+        assert_eq!(answer["filters"], json!([{ "key": "a", "value": [1] }]), "{app}");
+        send(&state, "POST", "tag", &json!({ "label": "mine" })).await;
+        let mut cases = vec![
+            ("customfilter", "type", 409),
+            ("customfilter", "label", 409),
+            ("tag", "label", 400),
+        ];
+        if personality != Prowlarr {
+            cases.push(("qualitydefinition", "title", 409));
+        }
+        for (path, key, expected) in cases {
+            let before = get(&state, path).await;
+            let mut resource = first(&before);
+            resource[key] = Value::Null;
+            let url = format!("{path}/{}", resource["id"]);
+            let (status, answer) = send(&state, "PUT", &url, &resource).await;
+            assert_eq!(status, expected, "{app} {path} {key}: {answer}");
+            assert_eq!(get(&state, path).await, before, "{app} {path} {key}");
+        }
+    }
+    let state = state(Sonarr);
+    let mut profile =
+        json!({ "enabled": true, "required": "one, two", "ignored": [], "indexerId": 0, "tags": [] });
+    let (status, answer) = send(&state, "POST", "releaseprofile", &profile).await;
+    assert_eq!(status, 201, "{answer}");
+    assert_eq!(answer["required"], json!(["one", "two"]));
+    profile["required"] = json!({});
+    let (status, answer) = send(&state, "POST", "releaseprofile", &profile).await;
+    assert_eq!(status, 400, "{answer}");
 }

@@ -407,33 +407,10 @@ pub async fn import_list(State(state): State<AppState>, Json(body): Json<Value>)
     Ok(accepted(out))
 }
 
-/// `TMDbCountryCode`'s names.
-const CERTIFICATION_COUNTRIES: &[&str] = &[
-    "au", "br", "ca", "fr", "de", "gb", "in", "ie", "it", "nz", "ro", "es", "us",
-];
-
 /// `PUT /config/metadata/{id}`.
-pub async fn metadata(State(state): State<AppState>, raw: axum::body::Bytes) -> ApiResult<Response> {
-    let text_body = String::from_utf8_lossy(&raw).into_owned();
-    let body: Value = serde_json::from_slice(&raw)
-        .map_err(|_| ApiError::BadRequest("The request body must be a JSON object".into()))?;
+pub async fn metadata(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
     use Kind::*;
-    // An enumeration: a name model binding does not know is its refusal,
-    // before the controller is reached.
-    if let Some(country) = body["certificationCountry"].as_str() {
-        if !CERTIFICATION_COUNTRIES.contains(&country.to_ascii_lowercase().as_str()) {
-            let position =
-                super::super::settings_writes::end_of_string_value(&text_body, "certificationCountry");
-            return Ok(crate::error::validation_problem(
-                crate::error::BAD_REQUEST_TYPE_RFC9110,
-                "application/problem+json; charset=utf-8",
-                json!({"$.certificationCountry": [format!(
-                    "The JSON value could not be converted to NzbDrone.Core.MetadataSource.SkyHook.Resource.TMDbCountryCode. Path: $.certificationCountry | LineNumber: 0 | BytePositionInLine: {position}."
-                )]}),
-            ));
-        }
-    }
     save_config(&state, &body, &[("certificationCountry", Enum)]).await?;
     let Json(out) = config::metadata(State(state)).await?;
     Ok(accepted(out))

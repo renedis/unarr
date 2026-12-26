@@ -1,0 +1,166 @@
+enum AddMovieMethod NzbDrone.Core.Movies.AddMovieMethod manual list collection
+enum ApplyTags Radarr.Api.V3.ApplyTags add remove replace
+enum AuthenticationRequiredType NzbDrone.Core.Authentication.AuthenticationRequiredType enabled disabledForLocalAddresses disabledForLocalhost
+enum AuthenticationType NzbDrone.Core.Authentication.AuthenticationType none basic forms external oidc
+enum CertificateValidationType NzbDrone.Core.Security.CertificateValidationType enabled disabledForLocalAddresses disabled
+enum ColonReplacementFormat NzbDrone.Core.Organizer.ColonReplacementFormat delete dash spaceDash spaceDashSpace smart
+enum DownloadProtocol NzbDrone.Core.Indexers.DownloadProtocol unknown usenet torrent
+enum FileDateType NzbDrone.Core.MediaFiles.FileDateType none cinemas release
+enum ImportListType NzbDrone.Core.ImportLists.ImportListType program tmdb trakt plex simkl other advanced
+enum MediaCoverTypes NzbDrone.Core.MediaCover.MediaCoverTypes unknown poster banner fanart screenshot headshot clearlogo
+enum Modifier NzbDrone.Core.Qualities.Modifier none regional screener rawhd brdisk remux
+enum MonitorTypes NzbDrone.Core.Movies.MonitorTypes movieOnly movieAndCollection none
+enum MovieRuntimeFormatType NzbDrone.Core.Configuration.MovieRuntimeFormatType hoursMinutes minutes
+enum MovieStatusType NzbDrone.Core.Movies.MovieStatusType deleted=-1 tba=0 announced=1 inCinemas=2 released=3
+enum PrivacyLevel NzbDrone.Core.Annotations.PrivacyLevel normal password apiKey userName
+enum ProperDownloadTypes NzbDrone.Core.Qualities.ProperDownloadTypes preferAndUpgrade doNotUpgrade doNotPrefer
+enum ProviderMessageType NzbDrone.Core.ThingiProvider.ProviderMessageType info warning error
+enum ProxyType NzbDrone.Common.Http.Proxy.ProxyType http socks4 socks5
+enum QualitySource NzbDrone.Core.Qualities.QualitySource unknown cam telesync telecine workprint dvd tv webdl webrip bluray
+enum RatingType NzbDrone.Core.Movies.RatingType user critic
+enum RejectionType NzbDrone.Core.DecisionEngine.RejectionType permanent temporary
+enum RescanAfterRefreshType NzbDrone.Core.Configuration.RescanAfterRefreshType always afterManual never
+enum SourceType NzbDrone.Core.Movies.AlternativeTitles.SourceType tmdb mappings user indexer
+enum TMDbCountryCode NzbDrone.Core.MetadataSource.SkyHook.Resource.TMDbCountryCode au br ca fr de gb in ie it nz ro es us
+enum UpdateMechanism NzbDrone.Core.Update.UpdateMechanism builtIn script external=10 apt=11 docker=12
+type AddMovieOptions NzbDrone.Core.Movies.AddMovieOptions ignoreEpisodesWithFiles:b ignoreEpisodesWithoutFiles:b monitor:MonitorTypes searchForMovie:b addMethod:AddMovieMethod
+type AlternativeTitleResource Radarr.Api.V3.Movies.AlternativeTitleResource id:i=~ sourceType:SourceType movieMetadataId:i title:s cleanTitle:s
+type AutoTaggingResource Radarr.Api.V3.AutoTagging.AutoTaggingResource id:i=~ name:s removeTagsAutomatically:b tags:<i> specifications:[AutoTaggingSpecificationSchema]
+type AutoTaggingSpecificationSchema Radarr.Api.V3.AutoTagging.AutoTaggingSpecificationSchema id:i=~ name:s implementation:s implementationName:s negate:b required:b fields:[Field]
+type BlocklistBulkResource Radarr.Api.V3.Blocklist.BlocklistBulkResource ids:[i]
+type CollectionMovieResource Radarr.Api.V3.Collections.CollectionMovieResource tmdbId:i imdbId:s title:s cleanTitle:s sortTitle:s status:MovieStatusType overview:s runtime:i images:[MediaCover] year:i ratings:Ratings genres:[s] folder:s isExisting:b isExcluded:b
+type CollectionResource Radarr.Api.V3.Collections.CollectionResource id:i=~ title:s sortTitle:s tmdbId:i images:[MediaCover] overview:s monitored:b rootFolderPath:s qualityProfileId:i searchOnAdd:b minimumAvailability:MovieStatusType movies:[CollectionMovieResource]=[] missingMovies:i tags:<i>
+type CollectionUpdateResource Radarr.Api.V3.Collections.CollectionUpdateResource collectionIds:[i] monitored:b? monitorMovies:b? searchOnAdd:b? qualityProfileId:i? rootFolderPath:s minimumAvailability:MovieStatusType?
+type CustomFilterResource Radarr.Api.V3.CustomFilters.CustomFilterResource id:i=~ type:s label:s filters:[{o}]
+type CustomFormatBulkResource Radarr.Api.V3.CustomFormats.CustomFormatBulkResource ids:<i>=[] includeCustomFormatWhenRenaming:b?
+type CustomFormatResource Radarr.Api.V3.CustomFormats.CustomFormatResource id:i=~ name:s includeCustomFormatWhenRenaming:b? specifications:[CustomFormatSpecificationSchema]
+type CustomFormatSpecificationSchema Radarr.Api.V3.CustomFormats.CustomFormatSpecificationSchema id:i=~ name:s implementation:s implementationName:s infoLink:s negate:b required:b fields:[Field] presets:[CustomFormatSpecificationSchema]
+type DelayProfileResource Radarr.Api.V3.Profiles.Delay.DelayProfileResource id:i=~ enableUsenet:b enableTorrent:b preferredProtocol:DownloadProtocol usenetDelay:i torrentDelay:i bypassIfHighestQuality:b bypassIfAboveCustomFormatScore:b minimumCustomFormatScore:i order:i tags:<i>
+type DownloadClientBulkResource Radarr.Api.V3.DownloadClient.DownloadClientBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enable:b? priority:i? removeCompletedDownloads:b? removeFailedDownloads:b?
+type DownloadClientConfigResource Radarr.Api.V3.Config.DownloadClientConfigResource id:i=~ downloadClientWorkingFolders:s enableCompletedDownloadHandling:b checkForFinishedDownloadInterval:i autoRedownloadFailed:b autoRedownloadFailedFromInteractiveSearch:b
+type DownloadClientResource Radarr.Api.V3.DownloadClient.DownloadClientResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[DownloadClientResource] enable:b protocol:DownloadProtocol priority:i removeCompletedDownloads:b removeFailedDownloads:b
+type Field Radarr.Http.ClientSchema.Field order:i name:s label:s unit:s helpText:s helpTextWarning:s helpLink:s value:o type:s advanced:b selectOptions:[SelectOption] selectOptionsProviderAction:s section:s hidden:s privacy:PrivacyLevel placeholder:s isFloat:b
+type HostConfigResource Radarr.Api.V3.Config.HostConfigResource id:i=~ bindAddress:s port:i sslPort:i enableSsl:b launchBrowser:b authenticationMethod:AuthenticationType authenticationRequired:AuthenticationRequiredType allowedHosts:s analyticsEnabled:b username:s password:s passwordConfirmation:s oidcAuthority:s oidcClientId:s oidcClientSecret:s oidcUserIdentifier:s oidcScopes:s logLevel:s logSizeLimit:i consoleLogLevel:s branch:s apiKey:s sslCertPath:s sslKeyPath:s sslCertPassword:s urlBase:s trustedNetworks:s instanceName:s applicationUrl:s updateAutomatically:b updateMechanism:UpdateMechanism updateScriptPath:s proxyEnabled:b proxyType:ProxyType proxyHostname:s proxyPort:i proxyUsername:s proxyPassword:s proxyBypassFilter:s proxyBypassLocalAddresses:b certificateValidation:CertificateValidationType backupFolder:s backupInterval:i backupRetention:i trustCgnatIpAddresses:b
+type ImportListBulkResource Radarr.Api.V3.ImportLists.ImportListBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enabled:b? enableAuto:b? rootFolderPath:s qualityProfileId:i? minimumAvailability:MovieStatusType?
+type ImportListConfigResource Radarr.Api.V3.Config.ImportListConfigResource id:i=~ listSyncLevel:s
+type ImportListExclusionBulkResource Radarr.Api.V3.ImportLists.ImportListExclusionBulkResource ids:<i>
+type ImportListExclusionResource Radarr.Api.V3.ImportLists.ImportListExclusionResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[ImportListExclusionResource] tmdbId:i movieTitle:s movieYear:i
+type ImportListResource Radarr.Api.V3.ImportLists.ImportListResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[ImportListResource] enabled:b enableAuto:b monitor:MonitorTypes rootFolderPath:s qualityProfileId:i searchOnAdd:b minimumAvailability:MovieStatusType listType:ImportListType listOrder:i minRefreshInterval:p
+type ImportRejectionResource Radarr.Api.V3.ManualImport.ImportRejectionResource reason:s type:RejectionType
+type IndexerBulkResource Radarr.Api.V3.Indexers.IndexerBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enableRss:b? enableAutomaticSearch:b? enableInteractiveSearch:b? priority:i?
+type IndexerConfigResource Radarr.Api.V3.Config.IndexerConfigResource id:i=~ minimumAge:i maximumSize:i retention:i rssSyncInterval:i preferIndexerFlags:b availabilityDelay:i allowHardcodedSubs:b whitelistedHardcodedSubs:s
+type IndexerResource Radarr.Api.V3.Indexers.IndexerResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[IndexerResource] enableRss:b enableAutomaticSearch:b enableInteractiveSearch:b supportsRss:b supportsSearch:b protocol:DownloadProtocol priority:i downloadClientId:i
+type Language NzbDrone.Core.Languages.Language id:i name:s
+type ManualImportReprocessResource Radarr.Api.V3.ManualImport.ManualImportReprocessResource id:i=~ path:s movieId:i movie:MovieResource quality:QualityModel languages:[Language] releaseGroup:s downloadId:s customFormats:[CustomFormatResource] customFormatScore:i indexerFlags:i rejections:[ImportRejectionResource]
+type MediaCover NzbDrone.Core.MediaCover.MediaCover coverType:MediaCoverTypes url:s remoteUrl:s
+type MediaInfoAudioStreamResource Radarr.Api.V3.MovieFiles.MediaInfoAudioStreamResource language:s codec:s profile:s bitrate:l channels:m channelPositions:s title:s
+type MediaInfoResource Radarr.Api.V3.MovieFiles.MediaInfoResource id:i=~ audioBitrate:l audioChannels:m audioCodec:s audioLanguages:s audioStreamCount:i videoBitDepth:i videoBitrate:l videoCodec:s videoFps:m videoDynamicRange:s videoDynamicRangeType:s resolution:s runTime:s scanType:s subtitles:s audioStreams:[MediaInfoAudioStreamResource] subtitleStreams:[MediaInfoSubtitleStreamResource]
+type MediaInfoSubtitleStreamResource Radarr.Api.V3.MovieFiles.MediaInfoSubtitleStreamResource language:s format:s title:s forced:b? hearingImpaired:b?
+type MediaManagementConfigResource Radarr.Api.V3.Config.MediaManagementConfigResource id:i=~ autoUnmonitorPreviouslyDownloadedMovies:b recycleBin:s recycleBinCleanupDays:i downloadPropersAndRepacks:ProperDownloadTypes createEmptyMovieFolders:b deleteEmptyFolders:b fileDate:FileDateType rescanAfterRefresh:RescanAfterRefreshType autoRenameFolders:b pathsDefaultStatic:b setPermissionsLinux:b chmodFolder:s chownGroup:s skipFreeSpaceCheckWhenImporting:b minimumFreeSpaceWhenImporting:i copyUsingHardlinks:b useScriptImport:b scriptImportPath:s importExtraFiles:b extraFileExtensions:s enableMediaInfo:b
+type MetadataConfigResource Radarr.Api.V3.Config.MetadataConfigResource id:i=~ certificationCountry:TMDbCountryCode
+type MetadataResource Radarr.Api.V3.Metadata.MetadataResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[MetadataResource] enable:b
+type MovieCollectionResource Radarr.Api.V3.Movies.MovieCollectionResource title:s tmdbId:i
+type MovieEditorResource Radarr.Api.V3.Movies.MovieEditorResource movieIds:[i] monitored:b? qualityProfileId:i? minimumAvailability:MovieStatusType? rootFolderPath:s tags:[i] applyTags:ApplyTags moveFiles:b deleteFiles:b addImportExclusion:b
+type MovieFileListResource Radarr.Api.V3.MovieFiles.MovieFileListResource movieFileIds:[i]=[] languages:[Language] quality:QualityModel edition:s releaseGroup:s sceneName:s indexerFlags:i?
+type MovieFileResource Radarr.Api.V3.MovieFiles.MovieFileResource id:i=~ movieId:i relativePath:s path:s size:l dateAdded:t sceneName:s releaseGroup:s edition:s languages:[Language] quality:QualityModel customFormats:[CustomFormatResource] customFormatScore:i? indexerFlags:i? mediaInfo:MediaInfoResource originalFilePath:s qualityCutoffNotMet:b
+type MovieResource Radarr.Api.V3.Movies.MovieResource id:i=~ title:s originalTitle:s originalLanguage:Language alternateTitles:[AlternativeTitleResource] secondaryYear:i? secondaryYearSourceId:i sortTitle:s sizeOnDisk:l? status:MovieStatusType overview:s inCinemas:t? physicalRelease:t? digitalRelease:t? releaseDate:t? physicalReleaseNote:s images:[MediaCover] website:s remotePoster:s year:i youTubeTrailerId:s studio:s path:s qualityProfileId:i hasFile:b? movieFileId:i monitored:b=true minimumAvailability:MovieStatusType=released isAvailable:b folderName:s runtime:i cleanTitle:s imdbId:s tmdbId:i titleSlug:s rootFolderPath:s folder:s certification:s genres:[s] keywords:[s] tags:<i> added:t addOptions:AddMovieOptions ratings:Ratings movieFile:MovieFileResource collection:MovieCollectionResource popularity:f lastSearchTime:t? statistics:MovieStatisticsResource grabbed:b isExcluded:b
+type MovieStatisticsResource Radarr.Api.V3.Movies.MovieStatisticsResource movieFileCount:i sizeOnDisk:l releaseGroups:[s] movieFileQualities:[Quality]
+type NamingConfigResource Radarr.Api.V3.Config.NamingConfigResource id:i=~ renameMovies:b replaceIllegalCharacters:b colonReplacementFormat:ColonReplacementFormat standardMovieFormat:s movieFolderFormat:s
+type NotificationResource Radarr.Api.V3.Notifications.NotificationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[NotificationResource] link:s onGrab:b onDownload:b onUpgrade:b onRename:b onMovieAdded:b onMovieDelete:b onMovieFileDelete:b onMovieFileDeleteForUpgrade:b onHealthIssue:b includeHealthWarnings:b onHealthRestored:b onApplicationUpdate:b onManualInteractionRequired:b supportsOnGrab:b supportsOnDownload:b supportsOnUpgrade:b supportsOnRename:b supportsOnMovieAdded:b supportsOnMovieDelete:b supportsOnMovieFileDelete:b supportsOnMovieFileDeleteForUpgrade:b supportsOnHealthIssue:b supportsOnHealthRestored:b supportsOnApplicationUpdate:b supportsOnManualInteractionRequired:b testCommand:s
+type ProfileFormatItemResource Radarr.Api.V3.Profiles.Quality.ProfileFormatItemResource id:i=~ format:i name:s score:i
+type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage message:s type:ProviderMessageType
+type Quality NzbDrone.Core.Qualities.Quality id:i name:s source:QualitySource resolution:i modifier:Modifier
+type QualityDefinitionResource Radarr.Api.V3.Qualities.QualityDefinitionResource id:i=~ quality:Quality title:s weight:i minSize:d? maxSize:d? preferredSize:d?
+type QualityModel NzbDrone.Core.Qualities.QualityModel quality:Quality revision:Revision
+type QualityProfileQualityItemResource Radarr.Api.V3.Profiles.Quality.QualityProfileQualityItemResource id:i=~ name:s quality:Quality items:[QualityProfileQualityItemResource]=[] allowed:b
+type QualityProfileResource Radarr.Api.V3.Profiles.Quality.QualityProfileResource id:i=~ name:s upgradeAllowed:b cutoff:i items:[QualityProfileQualityItemResource] minFormatScore:i cutoffFormatScore:i minUpgradeFormatScore:i formatItems:[ProfileFormatItemResource] language:Language
+type QueueBulkResource Radarr.Api.V3.Queue.QueueBulkResource ids:[i]
+type RatingChild NzbDrone.Core.Movies.RatingChild votes:i value:m type:RatingType
+type Ratings NzbDrone.Core.Movies.Ratings imdb:RatingChild tmdb:RatingChild metacritic:RatingChild rottenTomatoes:RatingChild trakt:RatingChild
+type ReleaseHistoryResource Radarr.Api.V3.Indexers.ReleaseHistoryResource grabbed:t? failed:t?
+type ReleaseProfileResource Radarr.Api.V3.Profiles.Release.ReleaseProfileResource id:i=~ name:s enabled:b required:o ignored:o indexerId:i tags:<i>=[]
+type ReleaseResource Radarr.Api.V3.Indexers.ReleaseResource id:i=~ guid:s quality:QualityModel customFormats:[CustomFormatResource] customFormatScore:i history:ReleaseHistoryResource qualityWeight:i age:i ageHours:d ageMinutes:d size:l indexerId:i indexer:s releaseGroup:s subGroup:s releaseHash:s title:s sceneSource:b movieTitles:[s] languages:[Language] mappedMovieId:i? approved:b temporarilyRejected:b rejected:b tmdbId:i imdbId:i rejections:[s] publishDate:t commentUrl:s downloadUrl:s infoUrl:s movieRequested:b downloadAllowed:b releaseWeight:i edition:s magnetUrl:s infoHash:s seeders:i? leechers:i? protocol:DownloadProtocol indexerFlags:o movieId:i?=~ downloadClientId:i?=~ downloadClient:s=~ shouldOverride:b?=~
+type RemotePathMappingResource Radarr.Api.V3.RemotePathMappings.RemotePathMappingResource id:i=~ host:s remotePath:s localPath:s
+type Revision NzbDrone.Core.Qualities.Revision version:i=1 real:i isRepack:b
+type RootFolderResource Radarr.Api.V3.RootFolders.RootFolderResource id:i=~ path:s accessible:b freeSpace:l? unmappedFolders:[UnmappedFolder]
+type SelectOption NzbDrone.Core.Annotations.SelectOption value:i name:s order:i hint:s dividerAfter:b
+type TagResource Radarr.Api.V3.Tags.TagResource id:i=~ label:s
+type UiConfigResource Radarr.Api.V3.Config.UiConfigResource id:i=~ firstDayOfWeek:i calendarWeekColumnHeader:s movieRuntimeFormat:MovieRuntimeFormatType shortDateFormat:s longDateFormat:s timeFormat:s showRelativeDates:b enableColorImpairedMode:b movieInfoLanguage:i uiLanguage:i theme:s
+type UnmappedFolder NzbDrone.Core.RootFolders.UnmappedFolder name:s path:s relativePath:s
+body DELETE /blocklist/bulk BlocklistBulkResource json
+body DELETE /customformat/bulk CustomFormatBulkResource
+body DELETE /downloadclient/bulk DownloadClientBulkResource
+body DELETE /exclusions/bulk ImportListExclusionBulkResource
+body DELETE /importlist/bulk ImportListBulkResource
+body DELETE /indexer/bulk IndexerBulkResource
+body DELETE /movie/editor MovieEditorResource
+body DELETE /moviefile/bulk MovieFileListResource
+body DELETE /queue/bulk QueueBulkResource
+body POST /autotagging AutoTaggingResource
+body POST /customfilter CustomFilterResource
+body POST /customformat CustomFormatResource
+body POST /delayprofile DelayProfileResource
+body POST /downloadclient DownloadClientResource json
+body POST /downloadclient/action/{name} DownloadClientResource json
+body POST /downloadclient/test DownloadClientResource
+body POST /exclusions ImportListExclusionResource
+body POST /exclusions/bulk [ImportListExclusionResource]
+body POST /importlist ImportListResource json
+body POST /importlist/action/{name} ImportListResource json
+body POST /importlist/movie [MovieResource] json
+body POST /importlist/test ImportListResource
+body POST /indexer IndexerResource json
+body POST /indexer/action/{name} IndexerResource json
+body POST /indexer/test IndexerResource
+body POST /manualimport [ManualImportReprocessResource]
+body POST /metadata MetadataResource json
+body POST /metadata/action/{name} MetadataResource json
+body POST /metadata/test MetadataResource
+body POST /movie MovieResource json
+body POST /movie/import [MovieResource] json
+body POST /notification NotificationResource json
+body POST /notification/action/{name} NotificationResource json
+body POST /notification/test NotificationResource
+body POST /qualityprofile QualityProfileResource
+body POST /queue/grab/bulk QueueBulkResource
+body POST /release ReleaseResource
+body POST /release/push ReleaseResource
+body POST /releaseprofile ReleaseProfileResource
+body POST /remotepathmapping RemotePathMappingResource
+body POST /rootfolder RootFolderResource
+body POST /tag TagResource
+body PUT /autotagging/{id} AutoTaggingResource
+body PUT /collection CollectionUpdateResource
+body PUT /collection/{id} CollectionResource
+body PUT /config/downloadclient/{id} DownloadClientConfigResource
+body PUT /config/host/{id} HostConfigResource json
+body PUT /config/importlist/{id} ImportListConfigResource
+body PUT /config/indexer/{id} IndexerConfigResource
+body PUT /config/mediamanagement/{id} MediaManagementConfigResource
+body PUT /config/metadata/{id} MetadataConfigResource
+body PUT /config/naming/{id} NamingConfigResource
+body PUT /config/ui/{id} UiConfigResource
+body PUT /customfilter/{id} CustomFilterResource
+body PUT /customformat/bulk CustomFormatBulkResource json
+body PUT /customformat/{id} CustomFormatResource
+body PUT /delayprofile/{id} DelayProfileResource
+body PUT /downloadclient/bulk DownloadClientBulkResource json
+body PUT /downloadclient/{id} DownloadClientResource json
+body PUT /exclusions/{id} ImportListExclusionResource
+body PUT /importlist/bulk ImportListBulkResource json
+body PUT /importlist/{id} ImportListResource json
+body PUT /indexer/bulk IndexerBulkResource json
+body PUT /indexer/{id} IndexerResource json
+body PUT /metadata/{id} MetadataResource json
+body PUT /movie/editor MovieEditorResource json
+body PUT /movie/{id} MovieResource json
+body PUT /moviefile/bulk [MovieFileResource]
+body PUT /moviefile/editor MovieFileListResource
+body PUT /moviefile/{id} MovieFileResource
+body PUT /notification/{id} NotificationResource json
+body PUT /qualitydefinition/update [QualityDefinitionResource] json
+body PUT /qualitydefinition/{id} QualityDefinitionResource json
+body PUT /qualityprofile/{id} QualityProfileResource
+body PUT /releaseprofile/{id} ReleaseProfileResource
+body PUT /remotepathmapping/{id} RemotePathMappingResource json
+body PUT /tag/{id} TagResource

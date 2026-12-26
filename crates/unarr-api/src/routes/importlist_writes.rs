@@ -211,7 +211,7 @@ fn to_model(
             "Unknown implementation {implementation:?}"
         )));
     };
-    let settings = schemas::read_fields(schema, &body["fields"], existing.map(|e| &e.settings));
+    let settings = schemas::read_fields(schema, schemas::sent_fields(body)?, existing.map(|e| &e.settings));
     let movies = personality == Personality::Radarr;
     let mut attributes = Map::new();
     if personality == Personality::Lidarr {
@@ -293,7 +293,7 @@ fn to_model(
 }
 
 /// The API spells enum names with a lower first letter and reads any case.
-fn lower_first(s: &str) -> String {
+pub(crate) fn lower_first(s: &str) -> String {
     let mut chars = s.chars();
     match chars.next() {
         Some(c) => c.to_lowercase().chain(chars).collect(),

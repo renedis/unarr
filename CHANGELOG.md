@@ -75,6 +75,28 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Sonarr and Lidarr: the order sent with a delay profile is saved.
 - Sonarr, Radarr, Lidarr and Prowlarr: deleting an id that cannot exist (0, a
   negative one, one too large) answers an error, as the originals.
+- Sonarr, Radarr, Lidarr and Prowlarr: what a request sends is read as the
+  originals read it, everywhere ([#244](https://github.com/unarr-hq/unarr/issues/244)).
+  A value of another type (a text for a number, a fraction, an unknown name)
+  is refused with the original's message and nothing is saved: it was saved as
+  0, *off* or empty. A name in another case, a number written as a text, an
+  option by its number and a comma after the last value are accepted: they
+  were lost or refused.
+- Sonarr, Radarr, Lidarr and Prowlarr: saving an indexer, a download client, a
+  notification, an import list, a metadata consumer or a condition without its
+  settings is refused. It was saved with the defaults, its address and its
+  password gone. *Differs* from the originals, which answer 500.
+- Sonarr, Radarr, Lidarr and Prowlarr: a text sent as null to a settings page
+  keeps the setting. It was emptied.
+- Sonarr, Radarr, Lidarr and Prowlarr: a custom filter without a name or a
+  type, a quality without a title and a file without a quality are refused, as
+  the originals. A tag without a label is too. *Differs* from Sonarr and
+  Prowlarr, which answer 500.
+- Sonarr: deleting a quality profile that does not exist answers 200, as in
+  the original, not 404.
+- Sonarr and Radarr: the terms of a release profile can be one text with
+  commas, as in the originals. They were lost.
+- Lidarr: the `profileId` sent with an album is not saved, as in the original.
 
 ## 0.4.0 — 2026-12-25
 

@@ -38,73 +38,6 @@ pub(crate) fn check(failures: Vec<ValidationFailure>) -> ApiResult<()> {
     }
 }
 
-/// Where in a request body the string value of `key` ends, as the JSON
-/// reader counts when it refuses that value.
-pub(crate) fn end_of_string_value(raw: &str, key: &str) -> usize {
-    let Some(at) = raw.find(&format!("\"{key}\"")) else {
-        return 0;
-    };
-    let after_key = at + key.len() + 2;
-    let Some(open) = raw[after_key..].find('"') else {
-        return 0;
-    };
-    let start = after_key + open + 1;
-    let mut escaped = false;
-    for (offset, c) in raw[start..].char_indices() {
-        match c {
-            '\\' if !escaped => escaped = true,
-            '"' if !escaped => return start + offset + 1,
-            _ => escaped = false,
-        }
-    }
-    0
-}
-
-/// A JSON body read as `Json<Value>` reads it, the same refusals
-/// included, with its text kept: where model binding stops in it is part
-/// of what the originals answer when they cannot read a value.
-pub struct JsonWithText(pub Value, pub String);
-
-impl<S: Send + Sync> axum::extract::FromRequest<S> for JsonWithText {
-    type Rejection = Response;
-
-    async fn from_request(request: axum::extract::Request, state: &S) -> Result<Self, Response> {
-        let (parts, body) = request.into_parts();
-        let bytes =
-            axum::body::Bytes::from_request(axum::extract::Request::from_parts(parts.clone(), body), state)
-                .await
-                .map_err(IntoResponse::into_response)?;
-        let text = String::from_utf8_lossy(&bytes).into_owned();
-        let request = axum::extract::Request::from_parts(parts, axum::body::Body::from(bytes));
-        let Json(value) = Json::<Value>::from_request(request, state)
-            .await
-            .map_err(IntoResponse::into_response)?;
-        Ok(JsonWithText(value, text))
-    }
-}
-
-/// What model binding answers for an enumeration's name it does not know:
-/// `type` is the .NET type the original reads `key` into.
-pub(crate) fn unknown_enum_name(
-    personality: unarr_core::Personality,
-    raw: &str,
-    key: &str,
-    type_name: &str,
-) -> Response {
-    let document = match personality {
-        unarr_core::Personality::Radarr => crate::error::BAD_REQUEST_TYPE_RFC9110,
-        _ => crate::error::BAD_REQUEST_TYPE_RFC7231,
-    };
-    let position = end_of_string_value(raw, key);
-    crate::error::validation_problem(
-        document,
-        "application/problem+json; charset=utf-8",
-        json!({format!("$.{key}"): [format!(
-            "The JSON value could not be converted to {type_name}. Path: $.{key} | LineNumber: 0 | BytePositionInLine: {position}."
-        )]}),
-    )
-}
-
 /// `'X' must be greater than or equal to 'n'.`
 pub(crate) fn at_least(property: &str, value: i64, min: i64) -> Option<ValidationFailure> {
     (value < min).then(|| {
@@ -172,15 +105,6 @@ pub(crate) fn ints(body: &Value, key: &str) -> Vec<i64> {
         .collect()
 }
 
-pub(crate) fn strings(body: &Value, key: &str) -> Vec<String> {
-    body.get(key)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|v| v.as_str().map(str::to_string))
-        .collect()
-}
-
 /// How a setting is stored in the `Config` table (`ConfigService.SetValue`:
 /// `ToString()` of the value).
 #[derive(Clone, Copy)]
@@ -202,6 +126,7 @@ pub(crate) fn upper_first(s: &str) -> String {
 
 /// `SaveConfigDictionary`: the given resource fields written to their
 /// keys (the property names, as the originals store them lowercased).
+/// One that is null keeps what is stored.
 pub(crate) async fn save_config(state: &AppState, body: &Value, fields: &[(&str, Kind)]) -> ApiResult<()> {
     let mut rows = Vec::new();
     for (field, kind) in fields {
@@ -210,7 +135,6 @@ pub(crate) async fn save_config(state: &AppState, body: &Value, fields: &[(&str,
             (Kind::Bool, Value::Bool(b)) => if *b { "True" } else { "False" }.to_string(),
             (Kind::Int, Value::Number(n)) => n.to_string(),
             (Kind::Str, Value::String(s)) => s.clone(),
-            (Kind::Str, Value::Null) => String::new(),
             (Kind::Enum, Value::String(s)) => upper_first(s),
             (Kind::Enum, Value::Number(n)) => n.to_string(),
             _ => continue,
@@ -1186,26 +1110,8 @@ async fn ssl_cert_path_failures(
 }
 
 /// `PUT /config/host/{id}`.
-pub async fn host(
-    State(state): State<AppState>,
-    JsonWithText(body, raw): JsonWithText,
-) -> ApiResult<Response> {
+pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
-    // An enumeration: a name the original's type does not have is refused
-    // by model binding, before the controller is reached. Sonarr's pin has
-    // no `DisabledForLocalhost` (issue #35).
-    if let Some(required) = body.get("authenticationRequired").and_then(Value::as_str) {
-        let known = unarr_core::config::AuthenticationRequired::parse(required)
-            .is_some_and(|r| r.offered_by(state.personality()));
-        if !known {
-            return Ok(unknown_enum_name(
-                state.personality(),
-                &raw,
-                "authenticationRequired",
-                "NzbDrone.Core.Authentication.AuthenticationRequiredType",
-            ));
-        }
-    }
     let mut failures = Vec::new();
     let prowlarr = state.personality() == unarr_core::Personality::Prowlarr;
     let port = int(&body, "port");
@@ -1621,11 +1527,21 @@ fn tag_rules(state: &AppState) -> bool {
     )
 }
 
+/// A tag without a label, which only some of the originals have a rule for:
+/// the others fail with a 500 before they store it.
+fn some_label(body: &Value) -> ApiResult<()> {
+    if body["label"].is_null() {
+        check(vec![ValidationFailure::not_empty("Label", Value::Null)])?;
+    }
+    Ok(())
+}
+
 pub async fn tag_create(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     let label = text(&body, "label");
     if tag_rules(&state) {
         check(radarr_label_failures(&label))?;
     }
+    some_label(&body)?;
     if lidarr(&state) && label.is_empty() {
         check(vec![ValidationFailure::not_empty("Label", json!(label))])?;
     }
@@ -1669,6 +1585,7 @@ pub async fn tag_update(
         check(radarr_label_failures(&label))?;
         radarr_label_taken(&state, &label, id).await?;
     }
+    some_label(&body)?;
     let tag = unarr_core::model::Tag {
         id,
         label: label.to_lowercase(),
@@ -2229,6 +2146,25 @@ pub async fn delay_profile_reorder(
 
 // release profiles
 
+/// The two lists of a release profile (`ReleaseProfileResourceMapper.ParseArray`):
+/// a list of texts, or one text with the terms between commas.
+fn terms(body: &Value, key: &str) -> ApiResult<Vec<String>> {
+    let terms = match &body[key] {
+        Value::Null => Some(Vec::new()),
+        Value::String(text) => Some(
+            text.split(',')
+                .map(str::trim)
+                .filter(|term| !term.is_empty())
+                .map(String::from)
+                .collect(),
+        ),
+        Value::Array(terms) => terms.iter().map(|t| t.as_str().map(String::from)).collect(),
+        _ => None,
+    };
+    terms
+        .ok_or_else(|| ApiError::BadRequest(format!("Invalid field {key}, should be string or string array")))
+}
+
 /// `ReleaseProfileController`'s rules, the indexer's among them.
 async fn release_profile_failures_with_indexer(
     state: &AppState,
@@ -2236,7 +2172,7 @@ async fn release_profile_failures_with_indexer(
 ) -> ApiResult<Vec<ValidationFailure>> {
     let mut failures = if state.personality() == unarr_core::Personality::Lidarr {
         // Lidarr's rule: one message for the two lists, on no property.
-        let (required, ignored) = (strings(body, "required"), strings(body, "ignored"));
+        let (required, ignored) = (terms(body, "required")?, terms(body, "ignored")?);
         if required.is_empty() && ignored.is_empty() {
             vec![ValidationFailure::bare(
                 "",
@@ -2246,7 +2182,7 @@ async fn release_profile_failures_with_indexer(
             Vec::new()
         }
     } else {
-        release_profile_failures(body)
+        release_profile_failures(body)?
     };
     let indexer = int(body, "indexerId");
     let enabled = body.get("enabled").and_then(Value::as_bool).unwrap_or(false);
@@ -2268,9 +2204,9 @@ async fn release_profile_failures_with_indexer(
     Ok(failures)
 }
 
-fn release_profile_failures(body: &Value) -> Vec<ValidationFailure> {
-    let required = strings(body, "required");
-    let ignored = strings(body, "ignored");
+fn release_profile_failures(body: &Value) -> ApiResult<Vec<ValidationFailure>> {
+    let required = terms(body, "required")?;
+    let ignored = terms(body, "ignored")?;
     let mut failures = Vec::new();
     if required.is_empty() && ignored.is_empty() {
         failures.push(ValidationFailure::bare(
@@ -2290,19 +2226,19 @@ fn release_profile_failures(body: &Value) -> Vec<ValidationFailure> {
             "'Must not contain' should not contain whitespaces or an empty string",
         ));
     }
-    failures
+    Ok(failures)
 }
 
-fn release_profile(body: &Value, id: i64) -> unarr_core::model::ReleaseProfile {
-    unarr_core::model::ReleaseProfile {
+fn release_profile(body: &Value, id: i64) -> ApiResult<unarr_core::model::ReleaseProfile> {
+    Ok(unarr_core::model::ReleaseProfile {
         id,
         name: body.get("name").and_then(Value::as_str).map(str::to_string),
         enabled: body.get("enabled").and_then(Value::as_bool).unwrap_or(false),
-        required: strings(body, "required"),
-        ignored: strings(body, "ignored"),
+        required: terms(body, "required")?,
+        ignored: terms(body, "ignored")?,
         indexer_id: int(body, "indexerId"),
         tags: limits::tags_of(&body["tags"]),
-    }
+    })
 }
 
 pub async fn release_profile_create(
@@ -2313,7 +2249,7 @@ pub async fn release_profile_create(
     let id = insert_new(
         &state,
         "release_profiles",
-        release_profile(&body, 0),
+        release_profile(&body, 0)?,
         |r, id| r.id = id,
         store::providers::insert_release_profile,
     )
@@ -2332,7 +2268,7 @@ pub async fn release_profile_update(
         &state,
         "release_profiles",
         id,
-        release_profile(&body, id),
+        release_profile(&body, id)?,
         store::providers::insert_release_profile,
     )
     .await?
@@ -3234,9 +3170,8 @@ pub async fn quality_profile_delete(
         })
         .await?;
     match in_use {
-        None => Err(ApiError::ModelNotFound(format!(
-            "QualityProfile with ID {id} does not exist"
-        ))),
+        // The delete of one that is not there passes.
+        None => Ok(ok_empty()),
         Some((name, true)) => Err(ApiError::ClientException {
             message: format!("QualityProfile [{name}] is in use."),
             exception: "NzbDrone.Core.Profiles.Qualities.QualityProfileInUseException".into(),

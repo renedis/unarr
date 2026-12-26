@@ -12,8 +12,10 @@ use std::sync::OnceLock;
 use serde_json::{json, Map, Value};
 
 use unarr_core::model::ProviderKind;
-
+use unarr_core::validation::ValidationFailure;
 use unarr_core::Personality;
+
+use crate::error::{ApiError, ApiResult};
 
 /// The recorded schema documents of one application; `[]` for a kind the
 /// application does not have.
@@ -175,6 +177,18 @@ pub fn render_fields(schema: &Value, settings: &Value) -> Vec<Value> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The `fields` of a provider or a condition that is saved or tested. The
+/// original looks through them without asking whether there are any, which is
+/// a 500 there; here it is the refusal a new provider without them gets.
+pub fn sent_fields(resource: &Value) -> ApiResult<&Value> {
+    let fields = &resource["fields"];
+    if fields.is_array() {
+        Ok(fields)
+    } else {
+        Err(ApiError::Validation(vec![ValidationFailure::not_null("Fields")]))
+    }
 }
 
 /// `SchemaBuilder.ReadFromSchema`: settings from a `fields` list. Every

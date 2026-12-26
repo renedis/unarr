@@ -418,6 +418,17 @@ pub async fn metadata_update(
             body["name"].clone(),
         ));
     }
+    for (key, property) in [
+        ("implementation", "Implementation"),
+        ("configContract", "ConfigContract"),
+    ] {
+        if body[key].as_str().unwrap_or("").trim().is_empty() {
+            failures.push(unarr_core::validation::ValidationFailure::not_empty(
+                property,
+                body[key].clone(),
+            ));
+        }
+    }
     if !failures.is_empty() {
         return Err(crate::error::ApiError::Validation(failures));
     }
@@ -443,7 +454,8 @@ pub async fn metadata_update(
         SchemaKind::Provider(ProviderKind::Metadata),
         &existing.implementation,
     ) {
-        updated.settings = schemas::read_fields(schema, &body["fields"], Some(&existing.settings));
+        updated.settings =
+            schemas::read_fields(schema, schemas::sent_fields(&body)?, Some(&existing.settings));
     }
     if let (Some(enable), Some(attributes)) = (body["enable"].as_bool(), updated.attributes.as_object_mut()) {
         attributes.insert("enable".into(), json!(enable));

@@ -41,6 +41,17 @@ pub fn parse_utc(text: &str) -> Option<DateTime<Utc>> {
     (1..=9999).contains(&utc.year()).then(|| utc.and_utc())
 }
 
+/// The same, one without an offset being the time here
+/// (`DateTime.Parse(text).ToUniversalTime()`).
+pub fn parse_local(text: &str) -> Option<DateTime<Utc>> {
+    let (value, offset) = parse(text, chrono::Local::now().naive_local())?;
+    let utc = match offset {
+        Some(offset) => value.checked_sub_signed(Duration::seconds(offset.into()))?,
+        None => value.and_local_timezone(chrono::Local).earliest()?.naive_utc(),
+    };
+    (1..=9999).contains(&utc.year()).then(|| utc.and_utc())
+}
+
 /// What a token is, with what follows it (`DTT`).
 #[derive(Clone, Copy, PartialEq)]
 enum Token {

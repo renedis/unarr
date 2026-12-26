@@ -242,6 +242,37 @@ pub(crate) fn check_quality_definitions(personality: Personality, sent: &[Value]
         .try_for_each(|d| check_quality(personality, &d["quality"]["id"]))
 }
 
+/// What can be left out of a request and not of the row: the resource, the
+/// member and the column of the original.
+const NOT_NULL: [(&str, &str, &str); 10] = [
+    ("album", "foreignAlbumId", "Albums.ForeignAlbumId"),
+    ("collection", "rootFolderPath", "Collections.RootFolderPath"),
+    ("customfilter", "type", "CustomFilters.Type"),
+    ("customfilter", "label", "CustomFilters.Label"),
+    ("downloadclient", "categories", "DownloadClients.Categories"),
+    ("episodefile", "quality", "EpisodeFiles.Quality"),
+    ("moviefile", "quality", "MovieFiles.Quality"),
+    ("moviefile", "languages", "MovieFiles.Languages"),
+    ("qualitydefinition", "title", "QualityDefinitions.Title"),
+    ("trackfile", "quality", "TrackFiles.Quality"),
+];
+
+/// The original's 409 for a resource, saved at `path`, without one of them.
+pub(crate) fn missing_column(personality: Personality, path: &str, body: &Value) -> Option<ApiError> {
+    let (resource, id) = path[1..].split_once('/').unwrap_or((&path[1..], "0"));
+    // The others are edits of several, which name what they change.
+    id.parse::<i64>().ok()?;
+    let (_, _, column) = NOT_NULL.iter().find(|(name, member, _)| {
+        *name == resource
+            && body[member].is_null()
+            // Prowlarr's alone, whose list is empty when it is left out.
+            && (*member != "categories" || personality == Personality::Prowlarr && body.get(member).is_some())
+    })?;
+    Some(crate::error::database_conflict(&format!(
+        "constraint failed\nNOT NULL constraint failed: {column}"
+    )))
+}
+
 /// The table's unique index on a quality two definitions would have: the
 /// original's 409.
 pub(crate) fn quality_taken(e: anyhow::Error) -> ApiError {
@@ -391,7 +422,12 @@ pub(crate) fn check_specifications(
                 "Unknown implementation {implementation:?}"
             )));
         };
-        let settings = schemas::read_fields(schema, &spec["fields"], None);
+        // A condition without fields of its own is built without a look at them.
+        let fields = match schema["fields"].as_array() {
+            Some(own) if own.is_empty() => &Value::Null,
+            _ => schemas::sent_fields(spec)?,
+        };
+        let settings = schemas::read_fields(schema, fields, None);
         let failures: Vec<_> = demands(personality, kind, implementation)
             .iter()
             .filter_map(|demand| unmet(demand, schema, &settings))
