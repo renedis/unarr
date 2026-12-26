@@ -51,13 +51,7 @@ pub fn insert(conn: &Connection, s: &Series) -> anyhow::Result<()> {
             ],
         )?;
     }
-    for tag in &s.tags {
-        conn.execute(
-            "INSERT INTO series_tags (series_id, tag_id) VALUES (?1, ?2)",
-            params![s.id, tag],
-        )?;
-    }
-    Ok(())
+    set_tags(conn, s.id, &s.tags)
 }
 
 /// `UpdateSeries` after a metadata refresh: the columns the provider owns,

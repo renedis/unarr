@@ -23,6 +23,24 @@ an original (issue #9) is an entry of its own. How a version is cut:
   original, whose whole list fails when a stored indexer names no definition.
 - Sonarr, Radarr, Lidarr and Prowlarr: when the database cannot be read,
   deleting a tag reports the error, not that the tag does not exist.
+- Sonarr, Radarr, Lidarr and Prowlarr: a save the original refuses is refused
+  and changes nothing: a request that is not the resource it should be, a
+  provider, a custom format or an auto tagging condition of an unknown kind,
+  and a number too large. A value stored before is still read. *Differs*
+  from the originals where they save what they then cannot read and answer
+  500: here it is a 400 and nothing is saved.
+- Sonarr, Radarr, Lidarr and Prowlarr: the limits of the originals are checked
+  when saving, with their messages: priorities, download clients, quality
+  profiles and sizes, metadata profiles, the language of the UI, conditions,
+  remote paths, ports and trusted networks. Radarr, Lidarr and Prowlarr no
+  longer take *Basic* as the authentication method, as the originals.
+- Sonarr, Radarr, Lidarr and Prowlarr: the *Log Size Limit* is saved and
+  followed. It was always 1 MB.
+- Sonarr, Radarr, Lidarr and Prowlarr: a tag sent twice is saved once. A Sonarr
+  series with a repeated or an unknown tag no longer fails with an error 500.
+- Sonarr and Lidarr: the order sent with a delay profile is saved.
+- Sonarr, Radarr, Lidarr and Prowlarr: deleting an id that cannot exist (0, a
+  negative one, one too large) answers an error, as the originals.
 
 ## 0.4.0 — 2026-12-25
 

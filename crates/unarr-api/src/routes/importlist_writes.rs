@@ -21,6 +21,7 @@ use unarr_core::Personality;
 
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::routes::providers::provider_resource;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -243,10 +244,7 @@ fn to_model(
             implementation,
             config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
             settings,
-            tags: body["tags"]
-                .as_array()
-                .map(|a| a.iter().filter_map(Value::as_i64).collect())
-                .unwrap_or_default(),
+            tags: limits::tags_of(&body["tags"]),
             attributes: Value::Object(attributes),
         });
     }
@@ -281,10 +279,7 @@ fn to_model(
         "qualityProfileId".into(),
         json!(body["qualityProfileId"].as_i64().unwrap_or(0)),
     );
-    let tags: Vec<i64> = body["tags"]
-        .as_array()
-        .map(|a| a.iter().filter_map(Value::as_i64).collect())
-        .unwrap_or_default();
+    let tags: Vec<i64> = limits::tags_of(&body["tags"]);
     Ok(Provider {
         kind: KIND,
         id,

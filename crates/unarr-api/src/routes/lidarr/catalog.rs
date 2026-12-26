@@ -153,8 +153,8 @@ pub async fn quality_profile_schema() -> Json<Value> {
     )
 }
 
-const PRIMARY: &[&str] = &["Album", "EP", "Single", "Broadcast", "Other"];
-const SECONDARY: &[&str] = &[
+pub(super) const PRIMARY: &[&str] = &["Album", "EP", "Single", "Broadcast", "Other"];
+pub(super) const SECONDARY: &[&str] = &[
     "Studio",
     "Compilation",
     "Soundtrack",
@@ -168,7 +168,7 @@ const SECONDARY: &[&str] = &[
     "Demo",
     "Audio drama",
 ];
-const STATUSES: &[&str] = &["Official", "Promotion", "Bootleg", "Pseudo-Release"];
+pub(super) const STATUSES: &[&str] = &["Official", "Promotion", "Bootleg", "Pseudo-Release"];
 
 /// A stored item's value: its number, or its name among `names`.
 fn item_id(v: &Value, names: &[&str]) -> i64 {

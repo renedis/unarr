@@ -12,6 +12,7 @@ pub mod feed;
 pub mod importlist_writes;
 pub mod indexer_writes;
 pub mod lidarr;
+pub(crate) mod limits;
 pub mod mediafiles;
 pub mod metadata_writes;
 pub mod notification_writes;

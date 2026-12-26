@@ -20,6 +20,7 @@ use super::resources::{
 };
 use crate::error::{found, ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::state::AppState;
 
 // --- movies
@@ -816,6 +817,14 @@ fn scene_name_from_json(v: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The quality and the languages of each file sent.
+fn check_files(sent: &[Value]) -> ApiResult<()> {
+    limits::check_file_qualities(unarr_core::Personality::Radarr, sent)?;
+    sent.iter()
+        .flat_map(|f| f["languages"].as_array().into_iter().flatten())
+        .try_for_each(|l| super::config_writes::check_language(&l["id"]))
+}
+
 /// What `PUT moviefile/editor` and `PUT moviefile/bulk` set: only what
 /// the request names.
 fn apply_edits(file: &mut MovieFile, edits: &Value) {
@@ -849,6 +858,7 @@ async fn file_resources_by_ids(state: &AppState, ids: Vec<i64>) -> ApiResult<Vec
 /// in the original) gets the body's quality, languages, edition and
 /// flags outright, its release group and scene name when given.
 pub async fn file_update(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
+    check_files(std::slice::from_ref(&body))?;
     let id = body["id"].as_i64().unwrap_or(0);
     let body2 = body.clone();
     let found = state
@@ -882,6 +892,7 @@ pub async fn file_update(State(state): State<AppState>, Json(body): Json<Value>)
 
 /// `PUT /moviefile/editor` (the original's obsolete one).
 pub async fn file_editor(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
+    check_files(std::slice::from_ref(&body))?;
     let ids: Vec<i64> = body["movieFileIds"]
         .as_array()
         .map(|a| a.iter().filter_map(Value::as_i64).collect())
@@ -905,6 +916,7 @@ pub async fn file_editor(State(state): State<AppState>, Json(body): Json<Value>)
 /// `PUT /moviefile/bulk`: `SetPropertiesBulk`.
 pub async fn file_bulk_update(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     let items = body.as_array().cloned().unwrap_or_default();
+    check_files(&items)?;
     let ids: Vec<i64> = items.iter().filter_map(|i| i["id"].as_i64()).collect();
     let (ids2, items2) = (ids.clone(), items.clone());
     state

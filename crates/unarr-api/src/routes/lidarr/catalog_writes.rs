@@ -15,7 +15,8 @@ use unarr_core::validation::ValidationFailure;
 
 use super::catalog;
 use crate::error::{ApiError, ApiResult};
-use crate::routes::settings_writes::{accepted, check, int, ints, object, rule, text};
+use crate::routes::limits;
+use crate::routes::settings_writes::{accepted, check, int, object, rule, text};
 use crate::state::AppState;
 
 fn created(state: &AppState, path: &str, id: i64, body: Value) -> Response {
@@ -196,7 +197,7 @@ fn root_folder_values(body: &Value) -> (String, i64, i64, i64, i64, String) {
         int(body, "defaultQualityProfileId"),
         monitor_type_id(&text(body, "defaultMonitorOption")),
         new_item_monitor_id(&text(body, "defaultNewItemMonitorOption")),
-        json!(ints(body, "defaultTags")).to_string(),
+        json!(limits::tags_of(&body["defaultTags"])).to_string(),
     )
 }
 
@@ -403,14 +404,33 @@ fn metadata_profile_failures(body: &Value) -> Vec<ValidationFailure> {
     failures
 }
 
-fn metadata_profile_from(body: &Value, id: i64) -> music::MetadataProfile {
-    music::MetadataProfile {
+/// `PrimaryAlbumType.FindById` and its likes: a type the original does not
+/// have cannot be read into a profile.
+fn check_metadata_types(body: &Value) -> ApiResult<()> {
+    for (list, item, names) in [
+        ("primaryAlbumTypes", "albumType", catalog::PRIMARY),
+        ("secondaryAlbumTypes", "albumType", catalog::SECONDARY),
+        ("releaseStatuses", "releaseStatus", catalog::STATUSES),
+    ] {
+        let known = |i: &Value| (0..names.len() as i64).contains(&int(&i[item], "id"));
+        if !body[list].as_array().into_iter().flatten().all(known) {
+            return Err(ApiError::BadRequest(
+                "ID does not match a known album type (Parameter 'id')".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn metadata_profile_from(body: &Value, id: i64) -> ApiResult<music::MetadataProfile> {
+    check_metadata_types(body)?;
+    Ok(music::MetadataProfile {
         id,
         name: text(body, "name"),
         primary_album_types: stored_items(body, "primaryAlbumTypes", "albumType", "primaryAlbumType"),
         secondary_album_types: stored_items(body, "secondaryAlbumTypes", "albumType", "secondaryAlbumType"),
         release_statuses: stored_items(body, "releaseStatuses", "releaseStatus", "releaseStatus"),
-    }
+    })
 }
 
 pub async fn metadata_profile_create(
@@ -419,7 +439,7 @@ pub async fn metadata_profile_create(
 ) -> ApiResult<Response> {
     object(&body)?;
     check(metadata_profile_failures(&body))?;
-    let profile = metadata_profile_from(&body, 0);
+    let profile = metadata_profile_from(&body, 0)?;
     let id = state
         .db()
         .call(move |conn| {
@@ -464,7 +484,7 @@ pub async fn metadata_profile_update(
 ) -> ApiResult<Response> {
     object(&body)?;
     check(metadata_profile_failures(&body))?;
-    let profile = metadata_profile_from(&body, id);
+    let profile = metadata_profile_from(&body, id)?;
     let exists = state
         .db()
         .call(move |conn| {
@@ -536,6 +556,13 @@ async fn exclusion_failures(
     let foreign = text(body, "foreignId");
     if foreign.trim().is_empty() {
         failures.push(ValidationFailure::not_empty("ForeignId", json!(foreign)));
+    } else if super::library::guid(&foreign).is_none() {
+        failures.push(rule(
+            "ForeignId",
+            "GuidValidator",
+            "String is not a valid Guid",
+            json!(foreign),
+        ));
     } else {
         let wanted = foreign.clone();
         let taken = state
@@ -618,7 +645,7 @@ async fn delay_profile_failures(
     id: i64,
 ) -> ApiResult<Vec<ValidationFailure>> {
     let mut failures = Vec::new();
-    let tags = ints(body, "tags");
+    let tags = limits::tags_of(&body["tags"]);
     if id != 1 && tags.is_empty() {
         failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
     }
@@ -706,7 +733,7 @@ fn write_delay_profile(conn: &rusqlite::Connection, id: i64, order: i64, body: &
             body.get("name").and_then(Value::as_str),
             delay_items(body),
             order,
-            json!(ints(body, "tags")).to_string(),
+            json!(limits::tags_of(&body["tags"])).to_string(),
             flag("bypassIfHighestQuality"),
             flag("bypassIfAboveCustomFormatScore"),
             int(body, "minimumCustomFormatScore"),

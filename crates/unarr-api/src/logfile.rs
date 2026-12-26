@@ -3,7 +3,7 @@
 //! personality `sonarr.txt` for what is logged at info and above,
 //! `sonarr.debug.txt` and `sonarr.trace.txt` when the process logs at
 //! those levels, each rolled into `sonarr.0.txt`, `sonarr.1.txt`... above
-//! a megabyte. The UI's System > Log Files page lists and downloads them.
+//! the Log Size Limit of the settings. The UI's System > Log Files page lists and downloads them.
 //!
 //! One process serves several personalities. Each has its own files, and
 //! the daemon runs each on threads whose `tracing` dispatcher writes to
@@ -22,8 +22,9 @@ use tracing_subscriber::Layer;
 
 use crate::logbuf::{LogBuffer, Record};
 
-/// `ArchiveAboveSize`: `LogSizeLimit`, one megabyte.
-const SIZE_LIMIT: u64 = 1024 * 1024;
+const MEGABYTE: u64 = 1024 * 1024;
+/// `ArchiveAboveSize` until the settings are read: `LogSizeLimit`'s default.
+const SIZE_LIMIT: u64 = MEGABYTE;
 /// `MaxArchiveFiles`: `LogRotate`'s default.
 const MAX_ARCHIVES: usize = 50;
 /// Lines of the start kept for the personalities still to be added.
@@ -186,6 +187,19 @@ impl LogFiles {
     /// lines only if `level` reaches them. Files already written stay.
     pub fn set_level(&self, level: tracing::level_filters::LevelFilter) {
         *self.enabled.write().unwrap_or_else(|e| e.into_inner()) = level;
+    }
+
+    /// `ArchiveAboveSize`, in megabytes. NLog archives nothing at 0.
+    pub fn set_size_limit(&self, megabytes: u64) {
+        let limit = if megabytes == 0 {
+            u64::MAX
+        } else {
+            megabytes * MEGABYTE
+        };
+        let mut files = self.files.lock().unwrap_or_else(|e| e.into_inner());
+        for (_, file) in files.iter_mut() {
+            file.limit = limit;
+        }
     }
 
     /// Write an event to the files its level reaches.
@@ -374,6 +388,21 @@ mod tests {
         again.write("more\n");
         assert!(read("sonarr.txt").ends_with("ab\nmore\n"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_size_limit_of_the_settings_decides_when_a_file_rolls() {
+        let dir = temp("limit");
+        let files = LogFiles::open_with(&dir, "sonarr", SIZE_LIMIT, MAX_ARCHIVES, LevelFilter::INFO);
+        let line = "x".repeat(MEGABYTE as usize - 1) + "\n";
+        files.set_size_limit(3);
+        for _ in 0..3 {
+            files.log(Level::INFO, &line);
+        }
+        assert_eq!(names(&dir), ["sonarr.txt"]);
+        files.log(Level::INFO, &line);
+        assert_eq!(names(&dir), ["sonarr.0.txt", "sonarr.txt"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

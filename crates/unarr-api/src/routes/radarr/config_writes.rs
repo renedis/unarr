@@ -16,6 +16,7 @@ use unarr_core::validation::ValidationFailure;
 
 use super::config;
 use crate::error::{ApiError, ApiResult};
+use crate::routes::limits;
 use crate::routes::settings_writes::{
     accepted, at_least, check, chmod_failure, host_overrides, int, object, recycle_bin_failures, rule,
     save_config, save_host_overrides, text, Kind,
@@ -59,6 +60,17 @@ fn language_exists(id: i64) -> bool {
             .as_str()
             .is_some_and(|name| !name.is_empty() && name != "Unknown")
         || (-2..=0).contains(&id)
+}
+
+/// A language Radarr does not have cannot be read back into what is saved
+/// with it.
+pub(super) fn check_language(id: &Value) -> ApiResult<()> {
+    match id.as_i64() {
+        Some(id) if !language_exists(id) => Err(ApiError::BadRequest(
+            "ID does not match a known language (Parameter 'id')".into(),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// `PUT /config/ui/{id}`: the theme lives with the host settings.
@@ -178,19 +190,7 @@ pub async fn media_management(State(state): State<AppState>, Json(body): Json<Va
         }
         failures.extend(bin_failures);
     }
-    if body["useScriptImport"].as_bool().unwrap_or(false) {
-        let script = text(&body, "scriptImportPath");
-        if !script.starts_with('/') {
-            let mut f = rule(
-                "ScriptImportPath",
-                "PathValidator",
-                &format!("Invalid Path: '{script}'"),
-                json!(script),
-            );
-            f.placeholders = vec![("path".into(), json!(script))];
-            failures.push(f);
-        }
-    }
+    failures.extend(limits::script_import_failure(&body));
     failures.extend(at_least(
         "MinimumFreeSpaceWhenImporting",
         int(&body, "minimumFreeSpaceWhenImporting"),

@@ -437,6 +437,7 @@ fn load_or_create_config(
         theme: "auto".into(),
         trust_cgnat_ip_addresses: false,
         console_log_level: String::new(),
+        log_size_limit: 1,
         console_log_format: unarr_core::config::ConsoleLogFormat::Standard,
         legacy_user: None,
     };
@@ -978,6 +979,7 @@ impl LogControl {
         if let Some(process) = &self.process {
             process.set_format(host.console_log_format);
         }
+        self.files.set_size_limit(host.log_size_limit());
         if rust_log {
             return;
         }

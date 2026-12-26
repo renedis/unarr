@@ -40,6 +40,7 @@ const SONARR_MIGRATIONS: &[&str] = &[
     include_str!("../migrations/sonarr/0009_extra_files.sql"),
     include_str!("../migrations/shared/0010_update_history.sql"),
     include_str!("../migrations/sonarr/0011_decision_lookups.sql"),
+    include_str!("../migrations/sonarr/0012_series_tags.sql"),
 ];
 
 /// Radarr's: the shared tables as they stood when the movie side was
@@ -614,7 +615,7 @@ mod tests {
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         // The sequence existing unarr-sonarr.db files went through.
-        assert_eq!(v, 11);
+        assert_eq!(v, 12);
         // What every decided release looks up is indexed (issue #143).
         for index in ["scene_mappings_parse_term", "blocklist_series"] {
             let found: i64 = conn
@@ -787,6 +788,31 @@ mod tests {
         let stored = crate::store::prowlarr::solver_user_agents(&conn, 3).unwrap();
         assert_eq!(stored.agents, None);
         assert_eq!(stored.cookies.as_deref(), Some(r#"{"cf_clearance":"x"}"#));
+    }
+
+    /// The tags the series had are kept when the table stops asking that
+    /// they exist, and one that does not is then taken, a repeated one once.
+    #[test]
+    fn sonarr_series_keep_their_tags_and_take_an_unknown_one() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        for sql in &SONARR_MIGRATIONS[..11] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", 11).unwrap();
+        conn.execute_batch(
+            "INSERT INTO quality_profiles (id, name, cutoff, items) VALUES (1, 'Any', 1, '[]');
+             INSERT INTO tags (id, label) VALUES (7, 'drama');
+             INSERT INTO series (id, tvdb_id, title, title_slug, clean_title, path, quality_profile_id, status, added)
+             VALUES (3, 1001, 'Show', 'show', 'show', '/tv/Show', 1, 'ended', '2026-01-01T00:00:00Z');
+             INSERT INTO series_tags (series_id, tag_id) VALUES (3, 7);",
+        )
+        .unwrap();
+        migrate(&mut conn, Personality::Sonarr).unwrap();
+        let tags = |conn: &Connection| crate::store::series::get(conn, 3).unwrap().unwrap().tags;
+        assert_eq!(tags(&conn), [7]);
+        crate::store::series::set_tags(&conn, 3, &[7, 7, 99999]).unwrap();
+        assert_eq!(tags(&conn), [7, 99999]);
     }
 
     /// Radarr's migration 243 on a database Unarr wrote before it: the

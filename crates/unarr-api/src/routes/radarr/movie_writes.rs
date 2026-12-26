@@ -16,6 +16,7 @@ use unarr_core::movies::{refresh, store};
 use super::resources::{movie_file_resource, movie_resource, Covers, FileShown, MovieContext, MovieParts};
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::routes::series_writes::register_proxy;
 use crate::state::AppState;
 
@@ -358,7 +359,7 @@ pub(crate) fn new_movie(body: &Value, method: &str) -> NewMovie {
         quality_profile_id: body["qualityProfileId"].as_i64().unwrap_or(0),
         monitored: body["monitored"].as_bool().unwrap_or(false),
         minimum_availability: minimum_availability(&body["minimumAvailability"]),
-        tags: ints(&body["tags"]),
+        tags: limits::tags_of(&body["tags"]),
         add_options: body
             .get("addOptions")
             .filter(|o| o.is_object())
@@ -458,7 +459,7 @@ pub async fn update(
         quality_profile_id: body["qualityProfileId"].as_i64().unwrap_or(0),
         monitored: body["monitored"].as_bool().unwrap_or(false),
         minimum_availability: minimum_availability(&body["minimumAvailability"]),
-        tags: ints(&body["tags"]),
+        tags: limits::tags_of(&body["tags"]),
         add_options: body
             .get("addOptions")
             .filter(|o| o.is_object())
@@ -546,7 +547,7 @@ pub async fn editor_update(State(state): State<AppState>, Json(body): Json<Value
             .filter(|v| !v.is_null())
             .map(minimum_availability),
         root_folder_path: text(&body, "rootFolderPath"),
-        tags: body["tags"].is_array().then(|| ints(&body["tags"])),
+        tags: body["tags"].is_array().then(|| limits::tags_of(&body["tags"])),
         apply_tags: apply_tags(&body["applyTags"]),
         move_files: body["moveFiles"].as_bool().unwrap_or(false),
     };

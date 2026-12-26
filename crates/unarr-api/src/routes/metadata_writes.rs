@@ -97,10 +97,8 @@ fn to_model(state: &AppState, body: &Value, id: i64, existing: Option<&Provider>
         implementation,
         config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
         settings,
-        tags: body["tags"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default(),
+        // The originals' table has no column for them.
+        tags: Vec::new(),
         attributes: Value::Object(attributes),
     })
 }

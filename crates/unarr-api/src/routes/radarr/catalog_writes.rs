@@ -12,9 +12,10 @@ use unarr_core::model::ProviderKind;
 use unarr_core::movies::model::ImportExclusion;
 use unarr_core::movies::store as movies;
 use unarr_core::store;
-use unarr_core::validation::{display_name, ValidationFailure};
+use unarr_core::validation::ValidationFailure;
 
 use crate::error::{ApiError, ApiResult};
+use crate::routes::limits;
 use crate::routes::settings_writes::{
     accepted, at_least, check, created, delete_from, insert_new, int, ok_empty, quality_definition_row,
     quality_profile_row, replace, rule, text,
@@ -23,73 +24,12 @@ use crate::state::AppState;
 
 // --- quality definitions
 
-/// `QualityDefinitionLimits`: megabytes per minute.
-const SIZE_MIN: f64 = 0.0;
-const SIZE_MAX: f64 = 2000.0;
-
-/// A size as FluentValidation prints it and as the JSON carries it: a
-/// whole number without its fraction.
-fn number(v: f64) -> Value {
-    if v.fract() == 0.0 {
-        json!(v as i64)
-    } else {
-        json!(v)
-    }
-}
-
-fn compared(property: &str, value: f64, bound: f64, at_least: bool) -> Option<ValidationFailure> {
-    let failed = if at_least { value < bound } else { value > bound };
-    failed.then(|| {
-        let (code, words) = if at_least {
-            ("GreaterThanOrEqualTo", "greater than or equal to")
-        } else {
-            ("LessThanOrEqualTo", "less than or equal to")
-        };
-        let mut f = rule(
-            property,
-            code,
-            &format!(
-                "'{}' must be {words} '{}'.",
-                display_name(property),
-                number(bound)
-            ),
-            number(value),
-        );
-        f.placeholders = vec![
-            ("comparisonProperty".into(), json!("")),
-            ("comparisonValue".into(), number(bound)),
-        ];
-        f
-    })
-}
-
-/// `QualityDefinitionResourceValidator`: each size between its
-/// neighbours, a size that is not sent between the limits.
-fn quality_definition_failures(body: &Value) -> Vec<ValidationFailure> {
-    let size = |key: &str| body.get(key).and_then(Value::as_f64);
-    let (min, preferred, max) = (size("minSize"), size("preferredSize"), size("maxSize"));
-    let mut failures = Vec::new();
-    if let Some(v) = min {
-        failures.extend(compared("MinSize", v, SIZE_MIN, true));
-        failures.extend(compared("MinSize", v, preferred.unwrap_or(SIZE_MAX), false));
-    }
-    if let Some(v) = preferred {
-        failures.extend(compared("PreferredSize", v, min.unwrap_or(SIZE_MIN), true));
-        failures.extend(compared("PreferredSize", v, max.unwrap_or(SIZE_MAX), false));
-    }
-    if let Some(v) = max {
-        failures.extend(compared("MaxSize", v, preferred.unwrap_or(SIZE_MIN), true));
-        failures.extend(compared("MaxSize", v, SIZE_MAX, false));
-    }
-    failures
-}
-
 pub async fn quality_definition_update(
     State(state): State<AppState>,
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    check(quality_definition_failures(&body))?;
+    limits::check_quality_definitions(state.personality(), std::slice::from_ref(&body))?;
     let id = body.get("id").and_then(Value::as_i64).unwrap_or(id);
     if !replace(
         &state,
@@ -98,8 +38,11 @@ pub async fn quality_definition_update(
         quality_definition_row(&body, id),
         store::catalog::insert_quality_definition,
     )
-    .await?
-    {
+    .await
+    .map_err(|e| match e {
+        ApiError::Internal(e) => limits::quality_taken(e),
+        e => e,
+    })? {
         return Err(ApiError::NotFound);
     }
     let Json(out) = super::catalog::quality_definition(State(state), Path(id)).await?;
@@ -114,7 +57,7 @@ pub async fn quality_definition_update_many(
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
     let sent = body.as_array().map(Vec::as_slice).unwrap_or(&[]);
-    check(sent.iter().flat_map(quality_definition_failures).collect())?;
+    limits::check_quality_definitions(state.personality(), sent)?;
     let rows: Vec<_> = sent
         .iter()
         .filter_map(|d| d["id"].as_i64().map(|id| quality_definition_row(d, id)))
@@ -131,7 +74,8 @@ pub async fn quality_definition_update_many(
             tx.commit()?;
             Ok(())
         })
-        .await?;
+        .await
+        .map_err(limits::quality_taken)?;
     let Json(out) = super::catalog::quality_definitions(State(state)).await?;
     Ok(super::typed_ok(Value::Array(out)))
 }
@@ -162,31 +106,11 @@ async fn quality_profile_failures(state: &AppState, body: &Value) -> ApiResult<V
             json!(p.cutoff),
         ));
     }
-    let items = |code: &str, message: &str| rule("Items", code, message, body["items"].clone());
-    if !p.items.iter().any(|i| i.allowed) {
-        failures.push(items(
-            "AllowedValidator`1",
-            "Must contain at least one allowed quality",
-        ));
-    }
-    if p.items
-        .iter()
-        .any(|i| i.name.as_deref().is_some_and(|n| !n.trim().is_empty()) && i.items.len() <= 1)
-    {
-        failures.push(items(
-            "GroupItemValidator`1",
-            "Groups must contain multiple qualities",
-        ));
-    }
-    if p.items
-        .iter()
-        .any(|i| i.name.as_deref().is_some_and(|n| !n.trim().is_empty()) && i.quality.is_some())
-    {
-        failures.push(items(
-            "QualityNameValidator`1",
-            "Individual qualities should not be named",
-        ));
-    }
+    failures.extend(limits::quality_items_failures(
+        state.personality(),
+        &p.items,
+        &body["items"],
+    ));
     if formats
         .iter()
         .any(|f| !p.format_items.iter().any(|i| i.format == f.id))
@@ -198,6 +122,7 @@ async fn quality_profile_failures(state: &AppState, body: &Value) -> ApiResult<V
             body["formatItems"].clone(),
         ));
     }
+    limits::check_scores(&p.format_items)?;
     let positive: i64 = p.format_items.iter().map(|f| f.score).filter(|s| *s > 0).sum();
     let best = p.format_items.iter().map(|f| f.score).max().unwrap_or(0);
     if positive < p.min_format_score && best < p.min_format_score {
@@ -205,6 +130,9 @@ async fn quality_profile_failures(state: &AppState, body: &Value) -> ApiResult<V
             "",
             "Minimum Custom Format Score can never be satisfied",
         ));
+    }
+    if failures.is_empty() {
+        super::config_writes::check_language(&body["language"]["id"])?;
     }
     Ok(failures)
 }
@@ -499,7 +427,7 @@ pub async fn collection_update(
             c.root_folder_path = sent["rootFolderPath"].as_str().map(str::to_string);
             c.search_on_add = sent["searchOnAdd"].as_bool().unwrap_or(false);
             c.minimum_availability = super::movie_writes::minimum_availability(&sent["minimumAvailability"]);
-            c.tags = crate::routes::settings_writes::ints(&sent, "tags");
+            c.tags = limits::tags_of(&sent["tags"]);
             movies::update_collection(conn, &c)?;
             Ok(true)
         })

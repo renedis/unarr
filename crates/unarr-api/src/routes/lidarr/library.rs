@@ -199,7 +199,7 @@ fn artist_resource(state: &AppState, a: &Artist, data: &ArtistData, zero_stats: 
 
 /// A `Guid` as .NET reads one from a query (32 hex digits, with or
 /// without dashes, braces or parentheses), written as `Guid.ToString()`.
-fn guid(v: &str) -> Option<String> {
+pub(super) fn guid(v: &str) -> Option<String> {
     let t = v.trim();
     let t = t
         .strip_prefix('{')
