@@ -159,6 +159,14 @@ async fn an_unknown_implementation_stores_nothing() {
             // The original's own answer, recorded, for a metadata consumer.
             let expected = if kind == "metadata" { 500 } else { 400 };
             assert_eq!(status, expected, "{case}");
+            // The same over a stored one.
+            if let Some(stored) = before.as_array().unwrap().first() {
+                let mut stored = stored.clone();
+                stored["implementation"] = json!("NoSuchThing");
+                let url = format!("{kind}/{}?forceSave=true", stored["id"]);
+                let (status, answer) = send(&state, "PUT", &url, &stored).await;
+                assert_eq!(status, 400, "{} {url}: {answer}", personality.app_name());
+            }
             assert_eq!(get(&state, kind).await, before, "{case}");
         }
     }
@@ -388,6 +396,17 @@ async fn a_value_past_a_limit_of_the_original_stores_nothing() {
 
 #[tokio::test]
 async fn a_condition_the_original_refuses_is_not_saved() {
+    // A number as text is the number: Recyclarr and the like send the guides' values.
+    let sonarr = state(Sonarr);
+    let format = json!({
+        "name": "Italian",
+        "specifications": [{
+            "name": "Italian", "implementation": "LanguageSpecification", "negate": false, "required": false,
+            "fields": [{"name": "value", "value": "5"}],
+        }],
+    });
+    let (status, answer) = send(&sonarr, "POST", "customformat", &format).await;
+    assert_eq!(status, 201, "{answer}");
     for (personality, path, implementation, fields, text) in [
         (
             Sonarr,

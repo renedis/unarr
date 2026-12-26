@@ -419,6 +419,13 @@ mod tests {
     #[test]
     fn missing_elements_take_defaults() {
         let cfg = parse("<Config><ApiKey>k</ApiKey></Config>", 7878).unwrap();
+        assert_eq!(cfg.log_size_limit, 1);
+        let set = parse(
+            "<Config><ApiKey>k</ApiKey><LogSizeLimit>10</LogSizeLimit></Config>",
+            7878,
+        )
+        .unwrap();
+        assert_eq!(set.log_size_limit, 10);
         assert_eq!(cfg.port, 7878);
         assert_eq!(cfg.bind_address, "*");
         assert!(cfg.launch_browser);

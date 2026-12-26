@@ -50,7 +50,8 @@ Static audit, read-only, 2026-11-10. Nothing was compiled or run.
 | ConsoleLogLevel | ReconfigureLogging.cs:33-35 | NOT APPLIED, and not stored: `config.rs:93` answers the constant `""`, not parsed by `config_xml.rs` | as above, console only | low |
 | ConsoleLogFormat | ConfigFileProvider.cs:234 (Standard/Clef) | NOT APPLIED, not parsed (grep `ConsoleLogFormat\|clef`: nothing) | none unless a log shipper expects CLEF | low |
 | LogDbEnabled, LogSql | `S:NzbDrone.Host/Startup.cs:224`; :248 | NOT APPLIED, not parsed. Unarr has no log database (`GET /log` is the in-memory buffer, `api/logbuf.rs`) | none | low |
-| LogRotate, LogSizeLimit | :249-250 | known, documented as fixed defaults (DESIGN §14 Logs) | - | - |
+| LogRotate | :249 | known, documented as a fixed default (DESIGN §14 Logs) | - | - |
+| LogSizeLimit | :250 | saved and followed (DESIGN §14 Logs) | - | - |
 | TrustCgnatIpAddresses (xml) | ConfigFileProvider.cs:486 (legacy source of the Config-table value) | see section 2 | - | - |
 | Branch, UpdateAutomatically, UpdateMechanism, UpdateScriptPath | - | OUT OF SCOPE | - | - |
 | AnalyticsEnabled, FilterSentryEvents | - | OUT OF SCOPE (always off, DESIGN §11) | - | - |

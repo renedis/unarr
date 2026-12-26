@@ -221,7 +221,6 @@ pub(crate) fn quality_items_failures(
     failures
 }
 
-/// `Quality.All`.
 /// `Quality.FindById` refuses a quality the application does not have.
 fn check_quality(personality: Personality, id: &Value) -> ApiResult<()> {
     match id.as_i64() {
@@ -301,6 +300,7 @@ pub(crate) fn check_scores(items: &[unarr_core::model::ProfileFormatItem]) -> Ap
     Ok(())
 }
 
+/// `Quality.All`.
 fn known_qualities(personality: Personality) -> Vec<i64> {
     match personality {
         Personality::Radarr => unarr_core::movies::quality::MovieQuality::all()
@@ -404,7 +404,14 @@ pub(crate) fn check_specifications(
 }
 
 fn unmet(demand: &Demand, schema: &Value, settings: &Value) -> Option<ValidationFailure> {
-    let size = |key: &str| settings[key].as_f64().unwrap_or(0.0);
+    // A number sent as text is read as the number.
+    let size = |key: &str| {
+        let value = &settings[key];
+        value
+            .as_f64()
+            .or_else(|| value.as_str()?.trim().parse().ok())
+            .unwrap_or(0.0)
+    };
     let said = |key: &str, message: String| {
         ValidationFailure::setting(&upper_first(key), &message, settings[key].clone())
     };
