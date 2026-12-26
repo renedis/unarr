@@ -2122,24 +2122,20 @@ pub async fn delay_profile_update(
 ) -> ApiResult<Response> {
     check(delay_profile_failures(&state, &body, id).await?)?;
     let b = body.clone();
-    // Radarr's `DelayProfileService.Update` writes the order the resource
-    // carries, nothing when it carries none.
-    let sent_order = radarr(&state).then(|| int(&body, "order"));
+    // `DelayProfileService.Update` writes the order the resource carries.
+    let order = int(&body, "order");
     let done = state
         .db()
         .call(move |conn| {
-            let Some(old) = store::providers::list_delay_profiles(conn)?
-                .into_iter()
-                .find(|p| p.id == id)
-            else {
+            if !store::providers::list_delay_profiles(conn)?
+                .iter()
+                .any(|p| p.id == id)
+            {
                 return Ok(false);
-            };
+            }
             let tx = conn.unchecked_transaction()?;
             store::catalog::delete_row(&tx, "delay_profiles", id)?;
-            store::providers::insert_delay_profile(
-                &tx,
-                &delay_profile(&b, id, sent_order.unwrap_or(old.order)),
-            )?;
+            store::providers::insert_delay_profile(&tx, &delay_profile(&b, id, order))?;
             tx.commit()?;
             Ok(true)
         })

@@ -445,9 +445,6 @@ pub async fn metadata_update(
     ) {
         updated.settings = schemas::read_fields(schema, &body["fields"], Some(&existing.settings));
     }
-    if body["tags"].is_array() {
-        updated.tags = crate::routes::limits::tags_of(&body["tags"]);
-    }
     if let (Some(enable), Some(attributes)) = (body["enable"].as_bool(), updated.attributes.as_object_mut()) {
         attributes.insert("enable".into(), json!(enable));
     }

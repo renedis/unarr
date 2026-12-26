@@ -503,7 +503,7 @@ async fn a_repeated_tag_is_kept_once_and_an_unknown_one_too() {
         let state = state(personality);
         let mut paths = vec!["notification", "indexer"];
         paths.extend(match personality {
-            Sonarr => &["series", "delayprofile", "releaseprofile", "metadata"][..],
+            Sonarr => &["series", "delayprofile", "releaseprofile"][..],
             Radarr => &["releaseprofile"][..],
             Lidarr => &["releaseprofile"][..],
             Prowlarr => &["applications", "indexerProxy"][..],

@@ -36,6 +36,7 @@ an original (issue #9) is an entry of its own. How a version is cut:
   followed. It was always 1 MB.
 - Sonarr, Radarr, Lidarr and Prowlarr: a tag sent twice is saved once. A Sonarr
   series with a repeated or an unknown tag no longer fails with an error 500.
+- Sonarr and Lidarr: the order sent with a delay profile is saved.
 - Sonarr, Radarr, Lidarr and Prowlarr: deleting an id that cannot exist (0, a
   negative one, one too large) answers an error, as the originals.
 

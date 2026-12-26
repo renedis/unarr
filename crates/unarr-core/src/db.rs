@@ -803,8 +803,8 @@ mod tests {
         conn.execute_batch(
             "INSERT INTO quality_profiles (id, name, cutoff, items) VALUES (1, 'Any', 1, '[]');
              INSERT INTO tags (id, label) VALUES (7, 'drama');
-             INSERT INTO series (id, tvdb_id, title, title_slug, clean_title, path, quality_profile_id, added)
-             VALUES (3, 1001, 'Show', 'show', 'show', '/tv/Show', 1, '2026-01-01T00:00:00Z');
+             INSERT INTO series (id, tvdb_id, title, title_slug, clean_title, path, quality_profile_id, status, added)
+             VALUES (3, 1001, 'Show', 'show', 'show', '/tv/Show', 1, 'ended', '2026-01-01T00:00:00Z');
              INSERT INTO series_tags (series_id, tag_id) VALUES (3, 7);",
         )
         .unwrap();

@@ -141,17 +141,16 @@ fn shared_rules(
             failures.push(f);
         }
     }
-    // `ValidId`, then `QualityProfileExistsValidator` (0 passes).
-    if quality_profile_id < 0 {
+    // `ValidId`, then `QualityProfileExistsValidator`.
+    if quality_profile_id <= 0 {
         failures.push(ValidationFailure::greater_than(
             "QualityProfileId",
             json!(quality_profile_id),
             0,
         ));
-    } else if quality_profile_id != 0
-        && !store::catalog::list_quality_profiles(conn)?
-            .iter()
-            .any(|p| p.id == quality_profile_id)
+    } else if !store::catalog::list_quality_profiles(conn)?
+        .iter()
+        .any(|p| p.id == quality_profile_id)
     {
         failures.push(ValidationFailure::rule(
             "QualityProfileId",

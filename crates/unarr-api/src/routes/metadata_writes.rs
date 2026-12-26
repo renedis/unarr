@@ -19,7 +19,6 @@ use unarr_core::store;
 use unarr_core::validation::ValidationFailure;
 
 use crate::error::{ApiError, ApiResult};
-use crate::routes::limits;
 use crate::routes::providers::provider_resource;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -98,7 +97,8 @@ fn to_model(state: &AppState, body: &Value, id: i64, existing: Option<&Provider>
         implementation,
         config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
         settings,
-        tags: limits::tags_of(&body["tags"]),
+        // The originals' table has no column for them.
+        tags: Vec::new(),
         attributes: Value::Object(attributes),
     })
 }

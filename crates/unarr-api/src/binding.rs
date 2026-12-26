@@ -27,14 +27,16 @@ const LISTS: [(Method, &str); 9] = [
     (Method::POST, "/search/bulk"),
 ];
 
-/// The numbers that are no `int` in the originals' resources: the `long`,
-/// `double` and `decimal` properties, and `value`, which is an `object`.
-const WIDE: [&str; 15] = [
+/// The numbers that are no `int` read from the originals' resources: the
+/// `long`, `double` and `decimal` properties, and Sonarr's
+/// `languageProfileId`, which has no setter. `value` is an `object`.
+const WIDE: [&str; 16] = [
     "agehours",
     "ageminutes",
     "audiobitrate",
     "bitrate",
     "freespace",
+    "languageprofileid",
     "maxsize",
     "minsize",
     "popularity",
