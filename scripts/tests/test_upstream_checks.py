@@ -364,6 +364,7 @@ class TheCopies(unittest.TestCase):
         found = {}
 
         def process(cmd, logfile, env=None, cwd=None):
+            found["command"] = cmd
             # What unarrd would import, at the moment it starts.
             for app in checks.APPS:
                 with contextlib.closing(sqlite3.connect(data / app / f"{app}.db")) as c:
@@ -372,7 +373,8 @@ class TheCopies(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(checks, "Process", process), \
                 mock.patch.object(checks, "wait_up"):
             data = Path(tmp) / "data"
-            checks.start_unarrd(Path("unarrd"), data, Path(tmp) / "log", checks.APPS)
+            checks.start_unarrd(Path("unarrd"), data, Path(tmp) / "log", checks.APPS, wrap=("within",))
+        self.assertEqual(["within", "unarrd"], found["command"][:2])
         for app in checks.APPS:
             got = [found[app].get(k) for k in ("proxyenabled", "proxyhostname", "proxyport")]
             self.assertEqual(got, ["True", "127.0.0.1", "18989"], app)

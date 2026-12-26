@@ -15,6 +15,7 @@ and every decision, [releasing.md](releasing.md) how a version is cut,
     make run           # run unarrd from source on the Sonarr fixture
     make run-both      # Sonarr on 8989, Radarr on 7878 and Prowlarr on 9696, on the fixtures
     make compare-unusual  # the same unusual requests to the originals and to Unarr, what differs (APP=sonarr|radarr|lidarr|prowlarr)
+    make compare-unusual-data  # the same with usual requests on unusual data: feeds, files on disk, rows of the database
     make golden        # re-record the Sonarr contract-test goldens (golden-radarr, golden-prowlarr for the others)
     make bazarr        # replay Bazarr's requests against a running unarrd (bazarr-radarr for movies)
     make anonymize     # anonymised copy of a backup zip or config dir (FROM=..., APP=sonarr|radarr|prowlarr, OUT=...)
@@ -60,6 +61,26 @@ lost data first, each with a request to repeat it (`report.json` has every
 case). The exit status is 1 when a difference is not in
 `scripts/compare-unusual-known.json`, the list of the wanted ones, each with
 its reason. A defect does not go there.
+
+`make compare-unusual-data` keeps the requests usual and makes the data
+unusual. It takes the same arguments, writes the same report (under
+`.cache/compare-unusual-data`) and shares the known list, where its entries
+say `"of": "data"`. Each scene (`--only`) plants the same data for both
+sides, has them work on it and compares what comes out:
+
+| Scene | What is planted | What is compared |
+|---|---|---|
+| `releases` | dates, sizes, titles, attributes and languages in the feeds | the search, its rejections and scores, RSS, health |
+| `formats` | patterns and languages of custom formats | which formats match which title |
+| `library` | links, folders missing or unreadable, odd names, two files for one item | the files and the media linked to them after a rescan, *Manual Import* |
+| `files` | the same, before an import, a rename, a move, a deletion | what is left on the disk, history |
+| `state` | dates missing or far, ids of nothing, disabled lists and indexers | every list, wanted, calendar, health, a refresh |
+| `broken` | rows that a list cannot be read with | the lists, and whether the application starts |
+| `queue` | delays, the blocklist, finished downloads, *Clean Library* | the queue and its messages, the library, the disk |
+
+Each side has its own disk: `/tv`, `/movies`, `/music` and `/downloads` are
+folders of `.cache/compare-unusual-data/<app>` in a mount namespace. To look
+at a scene by hand, add `--keep`: both servers stay up after the first one.
 
 ## Workspace
 

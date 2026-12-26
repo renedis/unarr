@@ -670,6 +670,12 @@ def matches(entry: dict, app: str, d: Difference) -> bool:
         for key, value in [("request", d.request), ("case", d.case.name), ("field", d.case.field), ("original", d.original), ("unarr", d.unarr)])
 
 
+def known_entries(of: str) -> list[dict]:
+    """The entries of the known list for the requests or for the data
+    (scripts/compare-unusual-data.py), which name themselves with `of`."""
+    return [e for e in json.loads(KNOWN.read_text(encoding="utf-8")) if e.get("of", "requests") == of]
+
+
 def apply_known(entries: list[dict], app: str, differences: list[Difference]) -> list[dict]:
     """Marks what is known; returns the entries for this application that
     matched nothing."""
@@ -1361,7 +1367,7 @@ def compare(app: str, args, out: Path) -> dict:
     finally:
         servers.stop()
 
-    known = json.loads(KNOWN.read_text(encoding="utf-8"))
+    known = known_entries("requests")
     unused = apply_known(known, app, differences)
     return {"app": app, "seconds": round(time.monotonic() - began), "requests": requests, "starts": servers.starts,
             "cases": len(reads) + sum(g.total or 0 for g in every), "problems": sorted(set(problems)), "groups": grouped(differences),
@@ -1386,18 +1392,18 @@ def curl(case: Case, port: str, file: str | None) -> str:
 OUTCOMES, FIELDS = 8, 6
 
 
-def markdown(result: dict, out: Path, against: str) -> str:
+def markdown(result: dict, out: Path, against: str, title: str = "Unusual requests", ranks: list[str] = RANKS) -> str:
     """The report; the bodies too long for a line go to files beside it."""
-    lines = [f"# Unusual requests, {result['app'].capitalize()}: original and {against.capitalize()}", "",
+    lines = [f"# {title}, {result['app'].capitalize()}: original and {against.capitalize()}", "",
              f"{result['cases']} cases, {result['requests']} requests to each side, {result['seconds']} s, "
              f"{result['starts']} starts. {result['differences']} cases differ, {result['known']} more by decision.", ""]
     number = 0
     wanted = [g for g in result["groups"] if not g["known"]]
-    for rank, title in enumerate(RANKS):
+    for rank, heading in enumerate(ranks):
         groups = [g for g in wanted if g["rank"] == rank]
         if not groups:
             continue
-        lines += [f"## {title}", ""]
+        lines += [f"## {heading}", ""]
         for g in groups:
             number += 1
             case, file = g["example"], None
@@ -1415,6 +1421,9 @@ def markdown(result: dict, out: Path, against: str) -> str:
             if len(g["details"]) > OUTCOMES:
                 rest = g["details"][OUTCOMES:]
                 lines.append(f"- {len(rest)} other outcomes, {sum(sum(d['cases'].values()) for d in rest)} cases: in report.json")
+            if not case.path:  # what is on the disk: no request shows it
+                lines.append("")
+                continue
             lines += ["", f"To repeat one ({f'{case.field}, ' if case.field else ''}{case.name}):", "",
                       f"    {curl(case, 'PORT', os.path.relpath(file, REPO) if file else None)}", ""]
     kept: dict[str, int] = {}
@@ -1427,6 +1436,33 @@ def markdown(result: dict, out: Path, against: str) -> str:
         if rows:
             lines += [f"## {title}", "", *rows, ""]
     return "\n".join(lines)
+
+
+def require_built(parser, args, apps, originals) -> None:
+    """Stops when a side is not there to be started."""
+    for app in apps:
+        if not originals.original_binary(app).is_file():
+            parser.error(f"no {originals.original_binary(app)}: run 'make ui' first")
+    if args.against == "unarr" and not args.unarrd.is_file():
+        parser.error(f"no {args.unarrd}: run 'make build' first")
+
+
+def report_all(apps, args, compared, **words) -> int:
+    """Compares each application and writes its report; 1 when one differs."""
+    worst = 0
+    for app in apps:
+        out = args.out / app
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        result = compared(app, args, out)
+        (out / "report.md").write_text(markdown(result, out, args.against, **words), encoding="utf-8")
+        groups = [{**g, "example": {**vars(g["example"]), "sent": None, "body": (g["example"].body or b"").decode()}} for g in result["groups"]]
+        (out / "report.json").write_text(json.dumps({**result, "groups": groups}, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"{app}: {result['cases']} cases, {result['requests']} requests, {result['seconds']} s: {result['differences']} differ in "
+              f"{sum(not g['known'] for g in result['groups'])} groups, {result['known']} more by decision, "
+              f"{len(result['unused'])} known entries unused; {os.path.relpath(out / 'report.md')}", flush=True)
+        worst = max(worst, int(result["differences"] > 0))
+    return worst
 
 
 def main() -> int:
@@ -1442,27 +1478,10 @@ def main() -> int:
     args.unarrd, args.out = args.unarrd.resolve(), args.out.resolve()
     originals = load_script("compare-originals")
     apps = args.app or APPS
-    for app in apps:
-        if not originals.original_binary(app).is_file():
-            parser.error(f"no {originals.original_binary(app)}: run 'make ui' first")
-    if args.against == "unarr" and not args.unarrd.is_file():
-        parser.error(f"no {args.unarrd}: run 'make build' first")
+    require_built(parser, args, apps, originals)
     if not args.network:
         originals.isolate()
-    worst = 0
-    for app in apps:
-        out = args.out / app
-        shutil.rmtree(out, ignore_errors=True)
-        out.mkdir(parents=True)
-        result = compare(app, args, out)
-        (out / "report.md").write_text(markdown(result, out, args.against), encoding="utf-8")
-        groups = [{**g, "example": {**vars(g["example"]), "sent": None, "body": (g["example"].body or b"").decode()}} for g in result["groups"]]
-        (out / "report.json").write_text(json.dumps({**result, "groups": groups}, indent=1, ensure_ascii=False), encoding="utf-8")
-        print(f"{app}: {result['cases']} cases, {result['requests']} requests, {result['seconds']} s: {result['differences']} differ in "
-              f"{sum(not g['known'] for g in result['groups'])} groups, {result['known']} more by decision, "
-              f"{len(result['unused'])} known entries unused; {os.path.relpath(out / 'report.md')}", flush=True)
-        worst = max(worst, int(result["differences"] > 0))
-    return worst
+    return report_all(apps, args, compare)
 
 
 if __name__ == "__main__":

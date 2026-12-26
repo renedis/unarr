@@ -20,5 +20,63 @@
     "original": "500*",
     "unarr": "200*",
     "reason": "An unknown sort key of a paged list falls back to the list's default (docs/DESIGN.md, section 28)."
+  },
+  {
+    "of": "data",
+    "app": "sonarr",
+    "request": "GET search",
+    "case": "date: year of two digits, *",
+    "field": "publishDate",
+    "original": "publishDate = 19*",
+    "unarr": "publishDate = 20*",
+    "reason": "Sonarr 4's .NET is older: a year of two digits from 30 to 49 is 20xx, as in Radarr (CHANGELOG, 0.4.0)."
+  },
+  {
+    "of": "data",
+    "app": "sonarr",
+    "request": "GET search",
+    "case": "date: fraction after a comma",
+    "original": "<absent>",
+    "reason": "Sonarr 4's .NET is older: a comma may stand before the fraction of a second, as in Radarr (CHANGELOG, 0.4.0)."
+  },
+  {
+    "of": "data",
+    "app": "lidarr",
+    "request": "GET *format matches",
+    "original": "also: *",
+    "unarr": "none of those",
+    "reason": "Lidarr's custom formats are kept and not evaluated (docs/DESIGN.md, section 29)."
+  },
+  {
+    "of": "data",
+    "app": "lidarr",
+    "request": "GET queue",
+    "case": "held back: *",
+    "unarr": "<absent>",
+    "reason": "Lidarr's pending releases are kept and processed, not listed in the queue (docs/DESIGN.md, section 29)."
+  },
+  {
+    "of": "data",
+    "app": "lidarr",
+    "request": "GET health*",
+    "case": "RemovedArtistCheck",
+    "unarr": "<absent>",
+    "reason": "Lidarr's RemovedArtistCheck is not ported (docs/phase-6-lidarr.md)."
+  },
+  {
+    "of": "data",
+    "app": "lidarr",
+    "request": "GET *",
+    "case": "*: with subtitles beside",
+    "field": "only *",
+    "reason": "Lidarr's extra files are not imported (README, What it does not do)."
+  },
+  {
+    "of": "data",
+    "app": "prowlarr",
+    "request": "GET with a row that cannot be read",
+    "case": "indexers, with indexer: definition missing",
+    "original": "500*",
+    "reason": "An indexer whose definition is not there is listed with an error, where the original's whole list fails (CHANGELOG)."
   }
 ]
