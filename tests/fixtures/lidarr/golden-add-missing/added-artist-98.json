@@ -1,0 +1,347 @@
+{
+  "body": {
+    "added": "2026-12-26T08:39:19Z",
+    "artistName": "The La’s",
+    "artistType": "Group",
+    "cleanName": "thelas",
+    "disambiguation": "",
+    "discogsId": 0,
+    "ended": true,
+    "foreignArtistId": "ff3e88b3-7354-4f30-967c-1a61ebc8c642",
+    "genres": [
+      "Jangle Pop",
+      "Indie Rock",
+      "Britpop",
+      "Indie Pop",
+      "Rock",
+      "Skiffle",
+      "Merseybeat"
+    ],
+    "id": 98,
+    "images": [
+      {
+        "coverType": "clearlogo",
+        "extension": ".png",
+        "remoteUrl": "/config/MediaCover/98/clearlogo.png",
+        "url": "/MediaCover/98/clearlogo.png?lastWrite=639338711598590756"
+      },
+      {
+        "coverType": "poster",
+        "extension": ".jpg",
+        "remoteUrl": "/config/MediaCover/98/poster.jpg",
+        "url": "/MediaCover/98/poster.jpg?lastWrite=639338711598744579"
+      },
+      {
+        "coverType": "fanart",
+        "extension": ".jpg",
+        "remoteUrl": "/config/MediaCover/98/fanart.jpg",
+        "url": "/MediaCover/98/fanart.jpg?lastWrite=639338711598659603"
+      }
+    ],
+    "lastAlbum": {
+      "albumType": "Album",
+      "anyReleaseOk": true,
+      "artist": {
+        "added": "2026-12-26T08:39:19Z",
+        "artistName": "The La’s",
+        "artistType": "Group",
+        "cleanName": "thelas",
+        "disambiguation": "",
+        "discogsId": 0,
+        "ended": true,
+        "foreignArtistId": "ff3e88b3-7354-4f30-967c-1a61ebc8c642",
+        "genres": [
+          "Jangle Pop",
+          "Indie Rock",
+          "Britpop",
+          "Indie Pop",
+          "Rock",
+          "Skiffle",
+          "Merseybeat"
+        ],
+        "id": 98,
+        "images": [],
+        "lastAlbum": null,
+        "links": [
+          {
+            "name": "discogs",
+            "url": "https://www.discogs.com/artist/107074"
+          },
+          {
+            "name": "bbc",
+            "url": "https://www.bbc.co.uk/music/artists/ff3e88b3-7354-4f30-967c-1a61ebc8c642"
+          },
+          {
+            "name": "imdb",
+            "url": "https://www.imdb.com/name/nm3082462/"
+          },
+          {
+            "name": "wikidata",
+            "url": "https://www.wikidata.org/wiki/Q1860769"
+          },
+          {
+            "name": "allmusic",
+            "url": "https://www.allmusic.com/artist/mn0000104455"
+          },
+          {
+            "name": "rateyourmusic",
+            "url": "https://rateyourmusic.com/artist/the_las"
+          },
+          {
+            "name": "songkick",
+            "url": "https://www.songkick.com/artists/86292"
+          },
+          {
+            "name": "spotify",
+            "url": "https://open.spotify.com/artist/47Z8LEl3LnQkcpva0xSthT"
+          },
+          {
+            "name": "deezer",
+            "url": "https://www.deezer.com/artist/7570"
+          },
+          {
+            "name": "archive",
+            "url": "https://web.archive.org/web/20010428064808/http://www.geocities.com/the_las/"
+          },
+          {
+            "name": "setlist",
+            "url": "https://www.setlist.fm/setlists/the-las-3d6bddf.html"
+          },
+          {
+            "name": "tidal",
+            "url": "https://tidal.com/artist/27561"
+          },
+          {
+            "name": "youtube",
+            "url": "https://music.youtube.com/channel/UCb3W8Vtown7Y7n5pf5JxBwA"
+          },
+          {
+            "name": "apple",
+            "url": "https://music.apple.com/de/artist/343575"
+          },
+          {
+            "name": "apple",
+            "url": "https://music.apple.com/de/artist/343575"
+          },
+          {
+            "name": "qobuz",
+            "url": "https://www.qobuz.com/de-de/interpreter/-/62496"
+          },
+          {
+            "name": "qobuz",
+            "url": "https://www.qobuz.com/de-de/interpreter/-/62496"
+          },
+          {
+            "name": "ototoy",
+            "url": "https://ototoy.jp/_/default/a/680444"
+          },
+          {
+            "name": "apple",
+            "url": "https://music.apple.com/gb/artist/343575"
+          },
+          {
+            "name": "soundcloud",
+            "url": "https://soundcloud.com/the-las"
+          },
+          {
+            "name": "last",
+            "url": "https://www.last.fm/music/+noredirect/The+La%E2%80%99s"
+          },
+          {
+            "name": "qobuz",
+            "url": "https://open.qobuz.com/artist/62496"
+          }
+        ],
+        "metadataProfileId": 1,
+        "monitorNewItems": "all",
+        "monitored": true,
+        "nextAlbum": null,
+        "path": "/music/The La’s",
+        "qualityProfileId": 2,
+        "ratings": {
+          "value": 7.0,
+          "votes": 2
+        },
+        "sortName": "las",
+        "status": "ended",
+        "tadbId": 0,
+        "tags": []
+      },
+      "artistId": 98,
+      "disambiguation": "",
+      "duration": 4654000,
+      "foreignAlbumId": "d3d6e1aa-8ac1-448e-9961-ce3b142be4c8",
+      "genres": [],
+      "id": 2025,
+      "images": [],
+      "links": [],
+      "media": [
+        {
+          "mediumFormat": "Digital Media",
+          "mediumName": "",
+          "mediumNumber": 1
+        }
+      ],
+      "mediumCount": 1,
+      "monitored": true,
+      "overview": "",
+      "profileId": 2,
+      "ratings": {
+        "value": 0,
+        "votes": 0
+      },
+      "releaseDate": "2017-09-22T00:00:00Z",
+      "releases": [
+        {
+          "albumId": 2025,
+          "country": [
+            "[Worldwide]"
+          ],
+          "disambiguation": "",
+          "duration": 4654000,
+          "foreignReleaseId": "7c866762-e44c-4b2a-ae22-ebfa3c877b12",
+          "format": "Digital Media",
+          "id": 14932,
+          "label": [
+            "Setanta"
+          ],
+          "media": [
+            {
+              "mediumFormat": "Digital Media",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": true,
+          "status": "Official",
+          "title": "1987",
+          "trackCount": 25
+        }
+      ],
+      "secondaryTypes": [
+        "Compilation"
+      ],
+      "title": "1987"
+    },
+    "links": [
+      {
+        "name": "discogs",
+        "url": "https://www.discogs.com/artist/107074"
+      },
+      {
+        "name": "bbc",
+        "url": "https://www.bbc.co.uk/music/artists/ff3e88b3-7354-4f30-967c-1a61ebc8c642"
+      },
+      {
+        "name": "imdb",
+        "url": "https://www.imdb.com/name/nm3082462/"
+      },
+      {
+        "name": "wikidata",
+        "url": "https://www.wikidata.org/wiki/Q1860769"
+      },
+      {
+        "name": "allmusic",
+        "url": "https://www.allmusic.com/artist/mn0000104455"
+      },
+      {
+        "name": "rateyourmusic",
+        "url": "https://rateyourmusic.com/artist/the_las"
+      },
+      {
+        "name": "songkick",
+        "url": "https://www.songkick.com/artists/86292"
+      },
+      {
+        "name": "spotify",
+        "url": "https://open.spotify.com/artist/47Z8LEl3LnQkcpva0xSthT"
+      },
+      {
+        "name": "deezer",
+        "url": "https://www.deezer.com/artist/7570"
+      },
+      {
+        "name": "archive",
+        "url": "https://web.archive.org/web/20010428064808/http://www.geocities.com/the_las/"
+      },
+      {
+        "name": "setlist",
+        "url": "https://www.setlist.fm/setlists/the-las-3d6bddf.html"
+      },
+      {
+        "name": "tidal",
+        "url": "https://tidal.com/artist/27561"
+      },
+      {
+        "name": "youtube",
+        "url": "https://music.youtube.com/channel/UCb3W8Vtown7Y7n5pf5JxBwA"
+      },
+      {
+        "name": "apple",
+        "url": "https://music.apple.com/de/artist/343575"
+      },
+      {
+        "name": "apple",
+        "url": "https://music.apple.com/de/artist/343575"
+      },
+      {
+        "name": "qobuz",
+        "url": "https://www.qobuz.com/de-de/interpreter/-/62496"
+      },
+      {
+        "name": "qobuz",
+        "url": "https://www.qobuz.com/de-de/interpreter/-/62496"
+      },
+      {
+        "name": "ototoy",
+        "url": "https://ototoy.jp/_/default/a/680444"
+      },
+      {
+        "name": "apple",
+        "url": "https://music.apple.com/gb/artist/343575"
+      },
+      {
+        "name": "soundcloud",
+        "url": "https://soundcloud.com/the-las"
+      },
+      {
+        "name": "last",
+        "url": "https://www.last.fm/music/+noredirect/The+La%E2%80%99s"
+      },
+      {
+        "name": "qobuz",
+        "url": "https://open.qobuz.com/artist/62496"
+      }
+    ],
+    "metadataProfileId": 1,
+    "monitorNewItems": "all",
+    "monitored": true,
+    "nextAlbum": null,
+    "path": "/music/The La’s",
+    "qualityProfileId": 2,
+    "ratings": {
+      "value": 7.0,
+      "votes": 2
+    },
+    "rootFolderPath": "/music",
+    "sortName": "las",
+    "statistics": {
+      "albumCount": 11,
+      "percentOfTracks": 1.0344827586206897,
+      "sizeOnDisk": 54981,
+      "totalTrackCount": 290,
+      "trackCount": 290,
+      "trackFileCount": 3
+    },
+    "status": "ended",
+    "tadbId": 0,
+    "tags": []
+  },
+  "recordedAt": "2026-12-26T08:39:34Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/artist/98"
+  },
+  "status": 200
+}

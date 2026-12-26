@@ -1,0 +1,73 @@
+# Issue #280: the artists and albums the library does not have, added from
+# the files on disk (Unmapped Files, Add missing), recorded from the real
+# Lidarr on the fixture, `make golden-lidarr-add-missing`. The files are
+# tests/fixtures/music/missing. Format as ../golden/requests.txt.
+# The root folders are not watched: a scan of the whole of /music would
+# drop the fixture's files, none of them on this disk.
+config-mediamanagement-put PUT /api/v1/config/mediamanagement/1 bodies/config-mediamanagement-put.json
+
+# An artist by the MusicBrainz ids of the tags (Alan Watts), one by names
+# (The La's), an album the library does not have of an artist it has (The
+# Glove), and one whose name is close to an album it has. First a scan
+# that adds nothing, then Add missing.
+mock - POST /mock/fs/write?path=/music/Alan%20Watts/Om/01.mp3&music=missing/om/01.mp3
+mock - POST /mock/fs/write?path=/music/Alan%20Watts/Om/02.mp3&music=missing/om/02.mp3
+mock - POST /mock/fs/write?path=/music/Alan%20Watts/Om/03.mp3&music=missing/om/03.mp3
+mock - POST /mock/fs/write?path=/music/The%20La%E2%80%99s/There%20She%20Goes/01.mp3&music=missing/there-she-goes/01.mp3
+mock - POST /mock/fs/write?path=/music/The%20La%E2%80%99s/There%20She%20Goes/02.mp3&music=missing/there-she-goes/02.mp3
+mock - POST /mock/fs/write?path=/music/The%20La%E2%80%99s/There%20She%20Goes/03.mp3&music=missing/there-she-goes/03.mp3
+mock - POST /mock/fs/write?path=/music/The%20Glove/Like%20an%20Animal/01.mp3&music=missing/like-an-animal/01.mp3
+mock - POST /mock/fs/write?path=/music/The%20Glove/Like%20an%20Animal/02.mp3&music=missing/like-an-animal/02.mp3
+mock - POST /mock/fs/write?path=/music/The%20Glove/Sessions/01.mp3&music=missing/close-to-another/01.mp3
+mock - POST /mock/fs/write?path=/music/The%20Glove/Sessions/02.mp3&music=missing/close-to-another/02.mp3
+command-not-adding POST /api/v1/command bodies/command-not-adding.json
+sleep 10
+command-not-adding-get GET /api/v1/command/{id:command-not-adding}
+not-adding-trackfiles-unmapped GET /api/v1/trackfile?unmapped=true
+command-add-missing POST /api/v1/command bodies/command-add-missing.json
+sleep 15
+command-add-missing-get GET /api/v1/command/{id:command-add-missing}
+added-artist-97 GET /api/v1/artist/97
+added-album-97 GET /api/v1/album?artistId=97
+added-trackfiles-97 GET /api/v1/trackfile?artistId=97
+added-artist-98 GET /api/v1/artist/98
+added-album-98 GET /api/v1/album?artistId=98
+added-trackfiles-98 GET /api/v1/trackfile?artistId=98
+added-artist-82 GET /api/v1/artist/82
+added-album-82 GET /api/v1/album?artistId=82
+added-trackfiles-82 GET /api/v1/trackfile?artistId=82
+added-trackfiles-unmapped GET /api/v1/trackfile?unmapped=true
+
+# The metadata server fails: on the album it is asked for by its id, on
+# the artist to add, on the album to add of an artist now in the library.
+# In the same scan another album of that artist, by names, which is added.
+# Then the scheduled scan's filter: nothing is asked again.
+mock - POST /mock/fs/write?path=/music/New/1/01.mp3&music=missing/album-lookup-fails/01.mp3
+mock - POST /mock/fs/write?path=/music/New/2/01.mp3&music=missing/artist-fails/01.mp3
+mock - POST /mock/fs/write?path=/music/New/2/02.mp3&music=missing/artist-fails/02.mp3
+mock - POST /mock/fs/write?path=/music/New/3/01.mp3&music=missing/album-fails/01.mp3
+mock - POST /mock/fs/write?path=/music/New/4/01.mp3&music=missing/listen-dream/01.mp3
+mock - POST /mock/fs/write?path=/music/New/4/02.mp3&music=missing/listen-dream/02.mp3
+mock - POST /mock/fs/write?path=/music/New/4/03.mp3&music=missing/listen-dream/03.mp3
+mock - POST /mock/fs/write?path=/music/New/4/04.mp3&music=missing/listen-dream/04.mp3
+command-server-errors POST /api/v1/command bodies/command-server-errors.json
+sleep 15
+command-server-errors-get GET /api/v1/command/{id:command-server-errors}
+errors-artist-not-added GET /api/v1/artist?mbId=b7b19d40-b192-404b-8ba6-b32f11ada274
+errors-album-97 GET /api/v1/album?artistId=97
+errors-trackfiles-97 GET /api/v1/trackfile?artistId=97
+errors-trackfiles-unmapped GET /api/v1/trackfile?unmapped=true
+command-known-again POST /api/v1/command bodies/command-known-again.json
+sleep 8
+command-known-again-get GET /api/v1/command/{id:command-known-again}
+known-trackfiles-unmapped GET /api/v1/trackfile?unmapped=true
+
+# A root folder with other defaults, whose adding scans it.
+mock - POST /mock/fs/write?path=/downloads/shelf/Whale/01.mp3&music=missing/whale-city/01.mp3
+tag-create POST /api/v1/tag bodies/tag-create.json
+rootfolder-create POST /api/v1/rootfolder bodies/rootfolder-create.json
+sleep 15
+shelf-artist-99 GET /api/v1/artist/99
+shelf-album-99 GET /api/v1/album?artistId=99
+shelf-trackfiles-99 GET /api/v1/trackfile?artistId=99
+shelf-trackfiles-unmapped GET /api/v1/trackfile?unmapped=true

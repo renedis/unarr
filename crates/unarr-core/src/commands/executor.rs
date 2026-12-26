@@ -1750,7 +1750,32 @@ impl Runtime {
                 let (events, message) =
                     tokio::task::spawn_blocking(move || crate::music::import::scan::scan(&env, &options))
                         .await??;
+                use crate::music::import::events::MusicImportEvent;
+                let mut added = Vec::new();
+                for e in &events {
+                    match e {
+                        MusicImportEvent::ArtistAdded { artist_id } => added.push(*artist_id),
+                        MusicImportEvent::AlbumUpdated { album_id } => {
+                            self.ensure_album_covers(*album_id).await;
+                        }
+                        _ => {}
+                    }
+                }
                 self.emit_music_import_events(side, events).await;
+                // `BulkRefreshArtistCommand`.
+                if !added.is_empty() {
+                    self.queue
+                        .push(
+                            CommandBody::RefreshArtist {
+                                artist_ids: added,
+                                is_new_artist: true,
+                            },
+                            CommandPriority::Normal,
+                            CommandTrigger::Unspecified,
+                            self.now(),
+                        )
+                        .await?;
+                }
                 progress(message);
                 // `ArtistScannedHandler`: what an add asked for.
                 if let Some(ids) = artist_ids {
@@ -1904,6 +1929,7 @@ impl Runtime {
             }),
             fpcalc: crate::music::fingerprint::detected(),
             allow_fingerprinting: allow,
+            metadata: Some(self.lidarr_metadata().await),
             config,
             tags: {
                 tags.changes = self.watch_reporter();

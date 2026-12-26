@@ -1,0 +1,103 @@
+{
+  "body": [
+    {
+      "albumId": 2014,
+      "artistId": 98,
+      "customFormatScore": 0,
+      "customFormats": [],
+      "dateAdded": "2026-12-26T08:39:19Z",
+      "id": 43933,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": true,
+      "qualityWeight": 14,
+      "size": 18328
+    },
+    {
+      "albumId": 2014,
+      "artistId": 98,
+      "customFormatScore": 0,
+      "customFormats": [],
+      "dateAdded": "2026-12-26T08:39:19Z",
+      "id": 43936,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": true,
+      "qualityWeight": 14,
+      "size": 18326
+    },
+    {
+      "albumId": 2014,
+      "artistId": 98,
+      "customFormatScore": 0,
+      "customFormats": [],
+      "dateAdded": "2026-12-26T08:39:19Z",
+      "id": 43938,
+      "indexerFlags": 0,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/03.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": true,
+      "qualityWeight": 14,
+      "size": 18327
+    }
+  ],
+  "recordedAt": "2026-12-26T08:39:34Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trackfile?artistId=98"
+  },
+  "status": 200
+}

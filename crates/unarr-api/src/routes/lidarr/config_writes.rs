@@ -15,6 +15,7 @@ use unarr_core::validation::ValidationFailure;
 
 use super::config;
 use crate::error::{ApiError, ApiResult};
+use crate::routes::limits;
 use crate::routes::settings_writes::{
     accepted, at_least, check, chmod_failure, host_overrides, int, object, recycle_bin_failures, rule,
     save_config, save_host_overrides, text, Kind,
@@ -24,26 +25,8 @@ use crate::state::AppState;
 /// `PUT /config/ui/{id}`: the theme lives with the host settings.
 pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
-    let language = int(&body, "uiLanguage");
-    let mut failures = Vec::new();
-    // `Language.All`: Unknown (0) to Arabic (31), Any (-1), Original (-2).
-    if !(-2..=31).contains(&language) {
-        failures.push(ValidationFailure::bare("UILanguage", "Invalid UI Language value"));
-    }
-    if language < 1 {
-        let mut f = rule(
-            "UILanguage",
-            "GreaterThanOrEqualValidator",
-            "The UI Language value cannot be less than 1",
-            json!(language),
-        );
-        f.placeholders = vec![
-            ("comparisonProperty".into(), json!("")),
-            ("comparisonValue".into(), json!(1)),
-        ];
-        failures.push(f);
-    }
-    check(failures)?;
+    // `Language.All`: to Arabic (31).
+    check(limits::ui_language_failures(int(&body, "uiLanguage"), 31))?;
     use Kind::*;
     save_config(
         &state,
@@ -130,19 +113,7 @@ pub async fn media_management(State(state): State<AppState>, Json(body): Json<Va
         0,
     ));
     failures.extend(chmod_failure(&body));
-    if body["useScriptImport"].as_bool().unwrap_or(false) {
-        let script = text(&body, "scriptImportPath");
-        if !script.starts_with('/') {
-            let mut f = rule(
-                "ScriptImportPath",
-                "PathValidator",
-                &format!("Invalid Path: '{script}'"),
-                json!(script),
-            );
-            f.placeholders = vec![("path".into(), json!(script))];
-            failures.push(f);
-        }
-    }
+    failures.extend(limits::script_import_failure(&body));
     failures.extend(at_least(
         "MinimumFreeSpaceWhenImporting",
         int(&body, "minimumFreeSpaceWhenImporting"),

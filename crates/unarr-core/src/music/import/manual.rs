@@ -316,7 +316,7 @@ pub fn update_items(env: &DecisionEnv, items: &[UpdateItem]) -> Vec<ManualItem> 
             new_download: true,
             single_release: true,
             include_existing: !replace_existing_files,
-            add_new_artists: false,
+            ..Default::default()
         };
         let files: Vec<String> = group.iter().map(|i| i.path.clone()).collect();
         let decisions = decide::import_decisions(env, files, &overrides, None, None, &config);
@@ -622,6 +622,7 @@ mod tests {
                 acoustid: None,
                 fpcalc: None,
                 allow_fingerprinting: AllowFingerprinting::Never,
+                metadata: None,
                 config,
                 tags: Default::default(),
                 now: chrono::Utc::now(),

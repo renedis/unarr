@@ -1,0 +1,203 @@
+{
+ "id": "d1934cfb-0a49-47ea-b6c1-e1af0685b549",
+ "oldids": [],
+ "disambiguation": "",
+ "title": "Like an Animal",
+ "aliases": [],
+ "type": "Single",
+ "secondarytypes": [],
+ "releasedate": "1983-08-09",
+ "artistid": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+ "rating": {
+  "Count": 1,
+  "Value": 10.0
+ },
+ "links": [
+  {
+   "target": "https://www.discogs.com/master/32288",
+   "type": "discogs"
+  },
+  {
+   "target": "https://www.wikidata.org/wiki/Q6547244",
+   "type": "wikidata"
+  }
+ ],
+ "genres": [
+  "Electronic",
+  "Post-Punk",
+  "Rock",
+  "Synth-Pop"
+ ],
+ "images": [
+  {
+   "CoverType": "Cover",
+   "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/621dc1dc-f19e-4ba2-a68b-14f6323d1188/46690261738-1200.jpg",
+   "remoteUrl": "https://coverartarchive.org/release/621dc1dc-f19e-4ba2-a68b-14f6323d1188/46690261738-1200.jpg"
+  }
+ ],
+ "Releases": [
+  {
+   "Id": "621dc1dc-f19e-4ba2-a68b-14f6323d1188",
+   "OldIds": [],
+   "Title": "Like an Animal",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "United Kingdom"
+   ],
+   "Label": [
+    "Wonderland"
+   ],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "12\" Vinyl"
+    }
+   ],
+   "ReleaseDate": "1983-08-09",
+   "TrackCount": 3,
+   "Tracks": [
+    {
+     "Id": "066e3047-e2e4-3f93-94c0-0316f76ea739",
+     "OldIds": [],
+     "ArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+     "RecordingId": "fac35fc5-4db2-4e96-9038-cd951f6ad9cd",
+     "OldRecordingIds": [],
+     "TrackName": "Like an Animal (club, What club? mix)",
+     "TrackNumber": "A",
+     "TrackPosition": 1,
+     "DurationMs": 396000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "0de4f003-f8e0-3865-8ed8-bfacf6a2e266",
+     "OldIds": [],
+     "ArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+     "RecordingId": "8dff8bfb-56c0-46c8-86ab-dc97d6c8cb05",
+     "OldRecordingIds": [],
+     "TrackName": "Like an Animal",
+     "TrackNumber": "B1",
+     "TrackPosition": 2,
+     "DurationMs": 284000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "907582ca-0a64-3029-a285-387b6918b3fa",
+     "OldIds": [],
+     "ArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+     "RecordingId": "ba70bfa9-3315-4978-a4a4-3373d5366312",
+     "OldRecordingIds": [],
+     "TrackName": "Mouth to Mouth",
+     "TrackNumber": "B2",
+     "TrackPosition": 3,
+     "DurationMs": 335000,
+     "MediumNumber": 1
+    }
+   ]
+  },
+  {
+   "Id": "90df8b57-575a-44f9-bcaa-fa23ff1fd88b",
+   "OldIds": [],
+   "Title": "Like an Animal",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "United Kingdom"
+   ],
+   "Label": [
+    "Polydor",
+    "Wonderland"
+   ],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "7\" Vinyl"
+    }
+   ],
+   "ReleaseDate": "1983-08-12",
+   "TrackCount": 2,
+   "Tracks": [
+    {
+     "Id": "8709cbea-5a0b-4cb3-b8ba-fca495f34832",
+     "OldIds": [],
+     "ArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+     "RecordingId": "8dff8bfb-56c0-46c8-86ab-dc97d6c8cb05",
+     "OldRecordingIds": [],
+     "TrackName": "Like an Animal",
+     "TrackNumber": "A",
+     "TrackPosition": 1,
+     "DurationMs": null,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "a3807bb3-e912-43e6-aaba-2367ac3c8422",
+     "OldIds": [],
+     "ArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+     "RecordingId": "ba70bfa9-3315-4978-a4a4-3373d5366312",
+     "OldRecordingIds": [],
+     "TrackName": "Mouth to Mouth",
+     "TrackNumber": "B",
+     "TrackPosition": 2,
+     "DurationMs": null,
+     "MediumNumber": 1
+    }
+   ]
+  }
+ ],
+ "overview": null,
+ "artists": [
+  {
+   "artistaliases": [],
+   "artistname": "The Glove",
+   "disambiguation": "",
+   "genres": [
+    "New Wave",
+    "Rock",
+    "Synth-Pop",
+    "Electronic"
+   ],
+   "id": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+   "images": [],
+   "links": [
+    {
+     "target": "https://en.wikipedia.org/wiki/The_Glove",
+     "type": "wikipedia"
+    },
+    {
+     "target": "https://myspace.com/thegl0ve",
+     "type": "myspace"
+    },
+    {
+     "target": "https://www.discogs.com/artist/136501",
+     "type": "discogs"
+    },
+    {
+     "target": "http://www.theglove.de/",
+     "type": "theglove"
+    },
+    {
+     "target": "https://www.wikidata.org/wiki/Q182815",
+     "type": "wikidata"
+    },
+    {
+     "target": "https://rateyourmusic.com/artist/the_glove",
+     "type": "rateyourmusic"
+    }
+   ],
+   "oldids": [],
+   "overview": null,
+   "rating": {
+    "Count": 3,
+    "Value": 9.3
+   },
+   "sortname": "Glove, The",
+   "status": "ended",
+   "type": "Group"
+  }
+ ],
+ "releasestatuses": [
+  "Official"
+ ]
+}

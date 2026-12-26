@@ -7,6 +7,7 @@
 //! application against this router.
 
 pub mod auth;
+pub(crate) mod binding;
 mod blocking;
 #[cfg(test)]
 #[path = "../../unarr-core/tests/common/callsites.rs"]
@@ -646,6 +647,10 @@ pub fn router(state: AppState) -> Router {
         // A route with a limit of its own (the backup upload) keeps it.
         .layer(axum::extract::DefaultBodyLimit::max(API_BODY_LIMIT))
         .route_layer(axum::middleware::from_fn(reject_put_without_id))
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            binding::refuse_unreadable,
+        ))
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), saved_at))
         // A panic in an action is the exception handler's 500, which
         // `finish` then sends as the originals send theirs.

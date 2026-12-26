@@ -906,7 +906,7 @@ pub fn should_monitor_new_album(
     }
 }
 
-fn insert_album_summary(
+pub(super) fn insert_album_summary(
     conn: &Connection,
     a: &RemoteAlbum,
     metadata_id: i64,

@@ -1,0 +1,300 @@
+{
+  "body": [
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43921,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/Alan Watts/Om/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18710
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43922,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/Alan Watts/Om/03.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18716
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43923,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/Alan Watts/Om/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18688
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43924,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Like an Animal/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18687
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43925,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Like an Animal/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18687
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43926,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18326
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43927,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/03.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18327
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43928,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The La’s/There She Goes/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18328
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43929,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18337
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43930,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18329
+    }
+  ],
+  "recordedAt": "2026-12-26T08:39:19Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trackfile?unmapped=true"
+  },
+  "status": 200
+}

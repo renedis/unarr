@@ -95,7 +95,7 @@ pub async fn host(State(state): State<AppState>) -> ApiResult<Json<serde_json::V
         "password": user.as_ref().map(|u| u.password.clone()).unwrap_or_default(),
         "passwordConfirmation": "",
         "logLevel": h.log_level,
-        "logSizeLimit": 1,
+        "logSizeLimit": h.log_size_limit(),
         "consoleLogLevel": h.console_log_level,
         "branch": h.branch,
         "apiKey": h.api_key,

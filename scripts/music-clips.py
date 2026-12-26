@@ -6,8 +6,9 @@
 Generated tones, a few seconds per track, in the formats the maintainer's
 library has (MP3, FLAC, WMA, WavPack, M4A), tagged as MusicBrainz Picard
 tags them with the ids of a release of the fixture (Franz Ferdinand,
-"Remixes", tests/fixtures/lidarr/lidarr.db), and untagged. Nothing in them
-comes from a real recording.
+"Remixes", tests/fixtures/lidarr/lidarr.db), and untagged; and shorter ones
+tagged with releases the fixture does not have (`missing/`, issue #280).
+Nothing in them comes from a real recording.
 
 Encoders: ffmpeg (6.1: libmp3lame, flac, wmav2, wavpack, aac), named per
 format below. Tags: mutagen 1.47.0 (scripts/music-clips-requirements.txt),
@@ -50,6 +51,46 @@ TRACKS = [
     ("Outsiders (Remixed by Isolée)", "685ad532-33a1-403e-9790-2d800c72c64b", "5a2a700d-04da-3f72-907a-9db90d8957a6"),
 ]
 SECONDS = 6
+# The releases of `missing/`, none of them in the fixture: artist, album,
+# year, artist id, release group id, release id, tracks (title, recording
+# id); without ids where the names alone are to find it.
+MISSING = {
+    # An artist the library does not have, by its ids.
+    "om": ("Alan Watts", "Om: The Sound of Hinduism", "2003", "26e149d7-98bb-4d47-aa14-2030b1824376",
+           "08d8059e-343c-45d0-8755-c45ae721c4ca", "89054d83-3de3-424f-9826-676acfa1df19",
+           [("Om", "55a6652b-69f6-4882-ab26-2744d5e94593"),
+            ("Tambouras for Meditation", "aa64a1dd-acf1-42d2-850d-6ebe253c86db"),
+            ("Readings From Hindu Scriptures", "b2544413-3884-46c0-a5ad-6b1f63700e27")]),
+    # Another, by names.
+    "there-she-goes": ("The La’s", "There She Goes", "1990", None, None, None,
+                       [("There She Goes", None), ("Freedom Song", None), ("All by Myself", None)]),
+    # An album the library does not have of an artist it has.
+    "like-an-animal": ("The Glove", "Like an Animal", "1983", "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+                       "d1934cfb-0a49-47ea-b6c1-e1af0685b549", "90df8b57-575a-44f9-bcaa-fa23ff1fd88b",
+                       [("Like an Animal", "8dff8bfb-56c0-46c8-86ab-dc97d6c8cb05"),
+                        ("Mouth to Mouth", "ba70bfa9-3315-4978-a4a4-3373d5366312")]),
+    # The same by names, of an artist the scan before added.
+    "listen-dream": ("Alan Watts", "Listen, Dream", "2019", None, None, None,
+                     [("Listen", None), ("Dream", None), ("Listen (instrumental)", None), ("Dream (instrumental)", None)]),
+    # For another root folder.
+    "whale-city": ("WHALE CITY", "There She Goes", "2019", "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+                   "397a8760-7a24-4657-a9b9-d1003d856d3b", "de1b09c8-487e-4e13-8ba4-37569a68fe13",
+                   [("There She Goes", "4698dbd2-ee85-45e2-87ae-f3a1cbc45ead")]),
+    # The metadata server fails: on the album looked up, on the artist to
+    # add, on the album to add (tests/fixtures/metadata/README.md).
+    "album-lookup-fails": ("Nobody at Home", "Unavailable", "2020", "11111111-1111-4111-8111-111111111111",
+                           "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333",
+                           [("Unavailable", "44444444-4444-4444-8444-444444444444")]),
+    "artist-fails": ("Matt Lange", "There She Goes", "2014", "b7b19d40-b192-404b-8ba6-b32f11ada274",
+                     "61a1ed62-8d66-49ca-97af-42190d4e49ec", "41c7fd33-0a72-417c-a9e7-7708969d00ae",
+                     [("There She Goes", "b7b4e2fa-7f9d-475f-8660-6b3863536ec2"),
+                      ("Falling Into Place", "8fe65757-9102-4082-8c4f-37dc0a20866a")]),
+    # A name close to an album the library has ("Blue Sunshine"): the
+    # server is not asked.
+    "close-to-another": ("The Glove", "Blue Sunshine Sessions", "2006", None, None, None,
+                         [("Rehearsal", None), ("Another Rehearsal", None)]),
+    "album-fails": ("Alan Watts", "Life Is a Journey", "2021", None, None, None, [("Life Is a Journey", None)]),
+}
 # A chord per track, so that each clip has a fingerprint of its own.
 CHORDS = [(220, 277, 330), (247, 311, 370), (262, 330, 392), (294, 370, 440)]
 
@@ -100,6 +141,31 @@ def id3(path: Path, i: int, v2_version: int = 4) -> None:
         t.add(TXXX(encoding=1 if v2_version == 3 else 3, desc=desc, text=value))
     t.add(UFID(owner="http://musicbrainz.org", data=recording.encode()))
     t.save(path, v2_version=v2_version, v1=0)
+
+
+def missing(out: Path) -> None:
+    for folder, (artist, album, year, artist_id, album_id, release_id, tracks) in MISSING.items():
+        for i, (title, recording) in enumerate(tracks):
+            path = out / folder / f"{i + 1:02}.mp3"
+            ffmpeg(i, path, ["-t", "1", *MP3_CBR])
+            t = ID3()
+            t.add(TIT2(encoding=3, text=title))
+            t.add(TPE1(encoding=3, text=artist))
+            t.add(TPE2(encoding=3, text=artist))
+            t.add(TALB(encoding=3, text=album))
+            t.add(TRCK(encoding=3, text=f"{i + 1}/{len(tracks)}"))
+            t.add(TPOS(encoding=3, text="1/1"))
+            t.add(TDRC(encoding=3, text=year))
+            if album_id:
+                for desc, value in [
+                    ("MusicBrainz Album Id", release_id),
+                    ("MusicBrainz Artist Id", artist_id),
+                    ("MusicBrainz Album Artist Id", artist_id),
+                    ("MusicBrainz Release Group Id", album_id),
+                ]:
+                    t.add(TXXX(encoding=3, desc=desc, text=value))
+                t.add(UFID(owner="http://musicbrainz.org", data=recording.encode()))
+            t.save(path, v2_version=4, v1=0)
 
 
 def common(i: int) -> dict[str, str]:
@@ -237,7 +303,7 @@ def main() -> None:
     if not shutil.which("ffmpeg"):
         sys.exit("music-clips: ffmpeg is missing")
     out: Path = args.out
-    for sub in ("tagged", "untagged", "formats"):
+    for sub in ("tagged", "untagged", "formats", "missing"):
         shutil.rmtree(out / sub, ignore_errors=True)
     # The release whole, tagged, in MP3 (ID3v2.4), and the same untagged.
     for i, (title, _, _) in enumerate(TRACKS):
@@ -261,6 +327,7 @@ def main() -> None:
     ape(f / "01.wv", 0)
     ffmpeg(0, f / "01.m4a", M4A)
     mp4(f / "01.m4a", 0)
+    missing(out / "missing")
     for p in sorted(out.rglob("*")):
         if p.is_file() and p.suffix != ".md" and p.suffix != ".json":
             print(f"{p.relative_to(out)}  {p.stat().st_size}")

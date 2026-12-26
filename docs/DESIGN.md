@@ -1477,9 +1477,9 @@ been 20 MB since 20 November 2026 (section 21.11).
   `GET /log`, the daemon writes log files where the originals keep theirs
   and under their names: `<data>/sonarr/logs/sonarr.txt` in the originals'
   layout (`date|Level|logger|message`), info and above, rolled into
-  `sonarr.0.txt`, `sonarr.1.txt`... above one megabyte, fifty archives
-  kept (`LogSizeLimit` and `LogRotate`'s defaults; neither is a setting
-  yet); `sonarr.debug.txt` and `sonarr.trace.txt` exist when the process
+  `sonarr.0.txt`, `sonarr.1.txt`... above the Log Size Limit of the
+  settings (one megabyte unless changed), fifty archives kept
+  (`LogRotate`'s default, not a setting yet); `sonarr.debug.txt` and `sonarr.trace.txt` exist when the process
   logs at those levels (the saved Log Level, or `RUST_LOG` when set). The names follow the personality, so
   what reads `sonarr.txt` today finds it, and Radarr's and Lidarr's will
   be `radarr.txt` and `lidarr.txt` in their own folders. A data folder
@@ -4206,8 +4206,9 @@ could not settle it. What changed, and what was decided on the way:
   reads them.
 - **Not done here, for 6d**: `config/naming/examples` and the
   reprocessing `POST /manualimport`; possibly also extras (lyrics, other
-  files), root folder watching, `DownloadedAlbumsScan` and the metadata
-  server in scans that add artists (`AddNewArtists`).
+  files), root folder watching and `DownloadedAlbumsScan`. (Root folder
+  watching and the scans that add artists, `AddNewArtists`, came later:
+  `docs/phase-6-lidarr.md`.)
 
 ## 32. Decisions taken in phase 6d (second half)
 

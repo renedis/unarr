@@ -1,0 +1,8 @@
+{
+  "name": "RescanFolders",
+  "folders": [
+    "/music/New"
+  ],
+  "filter": "matched",
+  "addNewArtists": true
+}

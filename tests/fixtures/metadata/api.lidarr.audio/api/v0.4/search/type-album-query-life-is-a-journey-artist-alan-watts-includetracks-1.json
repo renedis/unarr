@@ -1,0 +1,1744 @@
+[
+ {
+  "id": "75fa1610-52eb-4852-96fd-e171d2ca83fb",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "Life Is a Journey",
+  "aliases": [],
+  "type": "Single",
+  "secondarytypes": [],
+  "releasedate": "2021-07-05",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/49aa0dac-3eff-45ab-a2a1-b480a61c7639/43007784269-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/49aa0dac-3eff-45ab-a2a1-b480a61c7639/43007784269-1200.jpg"
+   }
+  ],
+  "Releases": [
+   {
+    "Id": "49aa0dac-3eff-45ab-a2a1-b480a61c7639",
+    "OldIds": [],
+    "Title": "Life Is a Journey",
+    "Status": "Official",
+    "Disambiguation": "",
+    "Country": [
+     "[Worldwide]"
+    ],
+    "Label": [],
+    "Media": [
+     {
+      "Position": 1,
+      "Name": "",
+      "Format": "Digital Media"
+     }
+    ],
+    "ReleaseDate": "2021-07-05",
+    "TrackCount": 1,
+    "Tracks": [
+     {
+      "Id": "2f55f81d-e11b-41d1-8051-5693e0550911",
+      "OldIds": [],
+      "ArtistId": "26e149d7-98bb-4d47-aa14-2030b1824376",
+      "RecordingId": "5cd8db13-2b34-4dcb-81bc-790484756554",
+      "OldRecordingIds": [],
+      "TrackName": "Life Is a Journey",
+      "TrackNumber": "1",
+      "TrackPosition": 1,
+      "DurationMs": 288000,
+      "MediumNumber": 1
+     }
+    ]
+   }
+  ],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "bfaafbe9-b42e-4e0c-9079-55cec1be0164",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "Eastern Wisdom and Modern Life",
+  "aliases": [
+   "Alan Watts on Eastern Wisdom and Modern Life"
+  ],
+  "type": "Other",
+  "secondarytypes": [
+   "Spokenword"
+  ],
+  "releasedate": "2003-04-28",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [
+   {
+    "target": "https://www.imdb.com/title/tt15318850/",
+    "type": "imdb"
+   }
+  ],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/d468b7f7-8298-484a-91b7-f6cdf214c135/35407409029-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/d468b7f7-8298-484a-91b7-f6cdf214c135/35407409029-1200.jpg"
+   }
+  ],
+  "Releases": [
+   {
+    "Id": "3db8e9f2-3ac2-4725-b3b4-0a2eaf6db705",
+    "OldIds": [],
+    "Title": "Alan Watts on Eastern Wisdom and Modern Life",
+    "Status": "Official",
+    "Disambiguation": "Hoopla",
+    "Country": [
+     "United States"
+    ],
+    "Label": [
+     "Gaiam TV"
+    ],
+    "Media": [
+     {
+      "Position": 1,
+      "Name": "",
+      "Format": "Digital Media"
+     }
+    ],
+    "ReleaseDate": "0001-01-01",
+    "TrackCount": 18,
+    "Tracks": []
+   },
+   {
+    "Id": "d468b7f7-8298-484a-91b7-f6cdf214c135",
+    "OldIds": [],
+    "Title": "Alan Watts on Eastern Wisdom and Modern Life",
+    "Status": "Official",
+    "Disambiguation": "iTunes",
+    "Country": [
+     "United States"
+    ],
+    "Label": [],
+    "Media": [
+     {
+      "Position": 1,
+      "Name": "",
+      "Format": "Digital Media"
+     }
+    ],
+    "ReleaseDate": "2003-04-28",
+    "TrackCount": 18,
+    "Tracks": []
+   }
+  ],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "fc5d3b40-2ced-4b04-a14a-44de8b1924e9",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "4×4 by Watts: Eastern Wisdom and Modern Life, Volume 1",
+  "aliases": [],
+  "type": "Other",
+  "secondarytypes": [
+   "Compilation",
+   "Spokenword"
+  ],
+  "releasedate": "1998-08-25",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/fac47664-4ed2-4f58-b368-6cabcb791dff/35409124237-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/fac47664-4ed2-4f58-b368-6cabcb791dff/35409124237-1200.jpg"
+   }
+  ],
+  "Releases": [],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "256f51e0-559b-4f81-a06c-038d8a8c37a9",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "4×4 by Watts: Eastern Wisdom and Modern Life",
+  "aliases": [],
+  "type": "Other",
+  "secondarytypes": [
+   "Compilation",
+   "Spokenword"
+  ],
+  "releasedate": "1998-08-25",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/0a147494-14ab-42cc-8967-b95c27fa3c24/35409325924-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/0a147494-14ab-42cc-8967-b95c27fa3c24/35409325924-1200.jpg"
+   }
+  ],
+  "Releases": [],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "03221b05-bbfb-4f43-aa13-1884333deba8",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "4×4 by Watts: Eastern Wisdom and Modern Life, Volume 2",
+  "aliases": [],
+  "type": "Other",
+  "secondarytypes": [
+   "Compilation",
+   "Spokenword"
+  ],
+  "releasedate": "1998-08-25",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/96196765-7114-4041-b226-85b6e370c386/35409924775-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/96196765-7114-4041-b226-85b6e370c386/35409924775-1200.jpg"
+   }
+  ],
+  "Releases": [],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "6d1cb393-882c-4249-9829-9ddb5c0a1f7e",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "4×4 by Watts: Eastern Wisdom and Modern Life, Volume 3",
+  "aliases": [],
+  "type": "Other",
+  "secondarytypes": [
+   "Compilation",
+   "Spokenword"
+  ],
+  "releasedate": "1998-08-25",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/cd78766c-efd5-45fd-8b8d-47d207a3e15e/35410029105-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/cd78766c-efd5-45fd-8b8d-47d207a3e15e/35410029105-1200.jpg"
+   }
+  ],
+  "Releases": [],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ },
+ {
+  "id": "17449ce3-5657-4e9e-95e4-34954f5558b0",
+  "oldids": [],
+  "disambiguation": "",
+  "title": "4×4 by Watts: Eastern Wisdom and Modern Life, Volume 4",
+  "aliases": [],
+  "type": "Other",
+  "secondarytypes": [
+   "Compilation",
+   "Spokenword"
+  ],
+  "releasedate": "1998-03-21",
+  "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+  "rating": {
+   "Count": 0,
+   "Value": null
+  },
+  "links": [],
+  "genres": [],
+  "images": [
+   {
+    "CoverType": "Cover",
+    "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/d8709980-d748-409c-9026-d01344b33f71/35410071959-1200.jpg",
+    "remoteUrl": "https://coverartarchive.org/release/d8709980-d748-409c-9026-d01344b33f71/35410071959-1200.jpg"
+   }
+  ],
+  "Releases": [],
+  "overview": null,
+  "artists": [
+   {
+    "artistaliases": [],
+    "artistname": "Alan Watts",
+    "disambiguation": "",
+    "genres": [],
+    "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+    "images": [],
+    "links": [
+     {
+      "target": "https://www.discogs.com/artist/239965",
+      "type": "discogs"
+     },
+     {
+      "target": "http://viaf.org/viaf/2478279",
+      "type": "viaf"
+     },
+     {
+      "target": "https://www.wikidata.org/wiki/Q354867",
+      "type": "wikidata"
+     },
+     {
+      "target": "https://d-nb.info/gnd/118629506",
+      "type": "d-nb"
+     },
+     {
+      "target": "https://nla.gov.au/anbd.aut-an36526726",
+      "type": "gov"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+      "type": "amazon"
+     },
+     {
+      "target": "https://www.last.fm/music/Alan+Watts",
+      "type": "last"
+     },
+     {
+      "target": "https://rateyourmusic.com/artist/alan-watts",
+      "type": "rateyourmusic"
+     },
+     {
+      "target": "https://www.whosampled.com/Alan-Watts/",
+      "type": "whosampled"
+     },
+     {
+      "target": "https://www.musik-sammler.de/artist/alan-watts/",
+      "type": "musik-sammler"
+     },
+     {
+      "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+      "type": "bbc"
+     },
+     {
+      "target": "https://www.allmusic.com/artist/mn0000511069",
+      "type": "allmusic"
+     },
+     {
+      "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+      "type": "spotify"
+     },
+     {
+      "target": "https://books.apple.com/us/author/id2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.deezer.com/artist/1300870",
+      "type": "deezer"
+     },
+     {
+      "target": "https://alanwatts.org/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://tidal.com/artist/4125033",
+      "type": "tidal"
+     },
+     {
+      "target": "https://www.songkick.com/artists/109591",
+      "type": "songkick"
+     },
+     {
+      "target": "https://www.beatport.com/artist/alan-watts/641927",
+      "type": "beatport"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1026377000",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015690554",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1562868377",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1279524148",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1151282249",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1015691582",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/1264835656",
+      "type": "apple"
+     },
+     {
+      "target": "https://music.apple.com/us/artist/2021996",
+      "type": "apple"
+     },
+     {
+      "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+      "type": "worldcat"
+     },
+     {
+      "target": "https://ci.nii.ac.jp/author/DA00168337",
+      "type": "ac"
+     },
+     {
+      "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+      "type": "go"
+     },
+     {
+      "target": "http://id.loc.gov/authorities/names/n80002299",
+      "type": "loc"
+     },
+     {
+      "target": "https://www.bandsintown.com/a/166315",
+      "type": "bandsintown"
+     },
+     {
+      "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+      "type": "45cat"
+     },
+     {
+      "target": "https://www.discogs.com/artist/3192839",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5157184",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/5286949",
+      "type": "discogs"
+     },
+     {
+      "target": "https://www.discogs.com/artist/7822951",
+      "type": "discogs"
+     },
+     {
+      "target": "https://openlibrary.org/authors/OL422625A",
+      "type": "openlibrary"
+     },
+     {
+      "target": "https://alanwatts.com/",
+      "type": "alanwatts"
+     },
+     {
+      "target": "https://www.facebook.com/AlanWattsAuthor",
+      "type": "facebook"
+     },
+     {
+      "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+      "type": "oclc"
+     },
+     {
+      "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+      "type": "bnf"
+     },
+     {
+      "target": "https://www.imdb.com/name/nm3687362/",
+      "type": "imdb"
+     },
+     {
+      "target": "http://snaccooperative.org/ark:/99166/w670960w",
+      "type": "snaccooperative"
+     },
+     {
+      "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+      "type": "wikimedia"
+     }
+    ],
+    "oldids": [],
+    "overview": null,
+    "rating": {
+     "Count": 0,
+     "Value": null
+    },
+    "sortname": "Watts, Alan",
+    "status": "ended",
+    "type": "Person"
+   }
+  ],
+  "releasestatuses": [
+   "Official"
+  ]
+ }
+]

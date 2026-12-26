@@ -7,7 +7,7 @@
 //! AcoustID), and asks the database one query at a time.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -17,8 +17,9 @@ use serde_json::Value;
 use crate::db::Db;
 use crate::music::identification::candidates::{Library, LibraryArtist, RemoteAlbums};
 use crate::music::identification::model::{
-    AlbumInfo, ArtistRef, ExistingFile, Medium, ReleaseInfo, TrackInfo,
+    AlbumInfo, ArtistRef, ExistingFile, LocalAlbumRelease, Medium, ReleaseInfo, TrackInfo,
 };
+use crate::music::metadata::{map_album, uuid_text, AlbumResource, LidarrMetadata, MetadataError};
 use crate::music::parser::clean_artist_name;
 
 /// `DateTime?` as the database keeps it, to the day.
@@ -144,6 +145,16 @@ impl DbLibrary {
         });
         self.albums.borrow_mut().insert(id, album.clone());
         Some(album)
+    }
+
+    /// `AlbumService.FindById(foreignAlbumId)`.
+    pub fn album_id_by_foreign_id(&self, id: &str) -> Option<i64> {
+        let id = id.to_string();
+        self.query(move |conn| {
+            let mut stmt = conn.prepare_cached("SELECT id FROM albums WHERE foreign_album_id = ?1")?;
+            let mut rows = stmt.query_map([id], |r| r.get(0))?;
+            rows.next().transpose()
+        })
     }
 
     /// The release of that id, with its album and tracks.
@@ -432,5 +443,98 @@ impl RemoteAlbums for NoRemote {
     }
     fn search(&self, _: &str, _: &str) -> Result<Vec<Arc<ReleaseInfo>>, String> {
         Ok(Vec::new())
+    }
+}
+
+type Found = Result<Vec<Arc<ReleaseInfo>>, String>;
+
+/// `SkyHookProxy` as `ISearchForNewAlbum`, for a scan that adds artists:
+/// one request at a time, from the scan's blocking worker. An album of the
+/// library is given with the library's releases.
+pub struct ServerAlbums<'a> {
+    library: &'a DbLibrary,
+    metadata: LidarrMetadata,
+    handle: tokio::runtime::Handle,
+    /// The files to look up, `None` for all.
+    only: Option<HashSet<String>>,
+    /// The last question and its answer: a group is asked about again
+    /// once fingerprinted, with the same words when that found nothing.
+    last: RefCell<Option<(Vec<String>, Found)>>,
+}
+
+impl<'a> ServerAlbums<'a> {
+    pub fn new(
+        library: &'a DbLibrary,
+        metadata: LidarrMetadata,
+        handle: tokio::runtime::Handle,
+        only: Option<HashSet<String>>,
+    ) -> ServerAlbums<'a> {
+        ServerAlbums {
+            library,
+            metadata,
+            handle,
+            only,
+            last: RefCell::new(None),
+        }
+    }
+
+    fn ask(
+        &self,
+        question: Vec<String>,
+        request: impl std::future::Future<Output = Result<Vec<AlbumResource>, MetadataError>>,
+    ) -> Found {
+        if let Some((_, answer)) = self.last.borrow().as_ref().filter(|(q, _)| *q == question) {
+            return answer.clone();
+        }
+        let answer = match self.handle.block_on(request) {
+            Ok(albums) => Ok(albums.iter().flat_map(|a| self.releases(a)).collect()),
+            Err(MetadataError::NotFound(_)) => Ok(Vec::new()),
+            Err(e) => Err(e.to_string()),
+        };
+        *self.last.borrow_mut() = Some((question, answer.clone()));
+        answer
+    }
+
+    fn releases(&self, album: &AlbumResource) -> Vec<Arc<ReleaseInfo>> {
+        match self.library.album_id_by_foreign_id(&album.id) {
+            Some(id) => self.library.releases_by_album(id),
+            None => map_album(album, 0, &|id| {
+                self.library.artist_by_foreign_id(id).map_or(0, |a| a.id)
+            }),
+        }
+    }
+}
+
+impl RemoteAlbums for ServerAlbums<'_> {
+    fn asks_about(&self, local: &LocalAlbumRelease) -> bool {
+        self.only
+            .as_ref()
+            .is_none_or(|only| local.local_tracks.iter().any(|t| only.contains(&t.path)))
+    }
+
+    fn search_by_mbid(&self, album_mbid: &str) -> Found {
+        // The id is a file's tag: anything else would be a path of the URL.
+        let Some(id) = uuid_text(album_mbid.trim()) else {
+            return Ok(Vec::new());
+        };
+        if let Some(album) = self.library.album_id_by_foreign_id(&id) {
+            return Ok(self.library.releases_by_album(album));
+        }
+        self.ask(vec![id.clone()], async {
+            Ok(vec![self.metadata.album(&id).await?])
+        })
+    }
+
+    fn search_by_recording_ids(&self, ids: &[String]) -> Found {
+        let mut question = vec!["recordings".to_string()];
+        question.extend_from_slice(ids);
+        self.ask(question, self.metadata.search_by_recording_ids(ids))
+    }
+
+    fn search(&self, album: &str, artist: &str) -> Found {
+        self.ask(
+            vec!["search".into(), album.into(), artist.into()],
+            self.metadata.search_albums(album, artist),
+        )
     }
 }

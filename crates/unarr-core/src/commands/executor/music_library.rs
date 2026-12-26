@@ -128,7 +128,7 @@ impl Runtime {
 
     /// `EnsureAlbumCovers`: `MediaCover/Albums/{albumId}/`, the cover
     /// alone.
-    async fn ensure_album_covers(&self, album_id: i64) {
+    pub(super) async fn ensure_album_covers(&self, album_id: i64) {
         let Some(root) = self.media_cover_dir.read().map(|d| d.clone()).ok().flatten() else {
             return;
         };

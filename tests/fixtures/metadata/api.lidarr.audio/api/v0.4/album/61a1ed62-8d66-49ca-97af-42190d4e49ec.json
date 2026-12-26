@@ -1,0 +1,191 @@
+{
+ "id": "61a1ed62-8d66-49ca-97af-42190d4e49ec",
+ "oldids": [],
+ "disambiguation": "",
+ "title": "There She Goes",
+ "aliases": [],
+ "type": "EP",
+ "secondarytypes": [],
+ "releasedate": "2014-12-10",
+ "artistid": "b7b19d40-b192-404b-8ba6-b32f11ada274",
+ "rating": {
+  "Count": 0,
+  "Value": null
+ },
+ "links": [],
+ "genres": [
+  "Electronic"
+ ],
+ "images": [
+  {
+   "CoverType": "Cover",
+   "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/41c7fd33-0a72-417c-a9e7-7708969d00ae/28736702539-1200.jpg",
+   "remoteUrl": "https://coverartarchive.org/release/41c7fd33-0a72-417c-a9e7-7708969d00ae/28736702539-1200.jpg"
+  }
+ ],
+ "Releases": [
+  {
+   "Id": "41c7fd33-0a72-417c-a9e7-7708969d00ae",
+   "OldIds": [],
+   "Title": "There She Goes",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "[Worldwide]"
+   ],
+   "Label": [
+    "isoRhythm"
+   ],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "Digital Media"
+    }
+   ],
+   "ReleaseDate": "2014-12-10",
+   "TrackCount": 2,
+   "Tracks": [
+    {
+     "Id": "2db4cf6a-85ab-457b-8934-21beec85f4d5",
+     "OldIds": [],
+     "ArtistId": "b7b19d40-b192-404b-8ba6-b32f11ada274",
+     "RecordingId": "b7b4e2fa-7f9d-475f-8660-6b3863536ec2",
+     "OldRecordingIds": [],
+     "TrackName": "There She Goes",
+     "TrackNumber": "1",
+     "TrackPosition": 1,
+     "DurationMs": 562000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "eb73041e-bb63-4a9f-a4db-13ef96270359",
+     "OldIds": [],
+     "ArtistId": "b7b19d40-b192-404b-8ba6-b32f11ada274",
+     "RecordingId": "8fe65757-9102-4082-8c4f-37dc0a20866a",
+     "OldRecordingIds": [],
+     "TrackName": "Falling Into Place",
+     "TrackNumber": "2",
+     "TrackPosition": 2,
+     "DurationMs": 473000,
+     "MediumNumber": 1
+    }
+   ]
+  }
+ ],
+ "overview": null,
+ "artists": [
+  {
+   "artistaliases": [],
+   "artistname": "Matt Lange",
+   "disambiguation": "",
+   "genres": [
+    "Trance"
+   ],
+   "id": "b7b19d40-b192-404b-8ba6-b32f11ada274",
+   "images": [],
+   "links": [
+    {
+     "target": "https://www.discogs.com/artist/1426021",
+     "type": "discogs"
+    },
+    {
+     "target": "https://www.beatport.com/artist/matt-lange/103682",
+     "type": "beatport"
+    },
+    {
+     "target": "https://itunes.apple.com/us/artist/id325712400",
+     "type": "apple"
+    },
+    {
+     "target": "https://play.google.com/store/music/artist?id=Ag3dnlnggxv4542wbela2xj55lu",
+     "type": "google"
+    },
+    {
+     "target": "https://www.wikidata.org/wiki/Q16731226",
+     "type": "wikidata"
+    },
+    {
+     "target": "https://www.allmusic.com/artist/mn0002362289",
+     "type": "allmusic"
+    },
+    {
+     "target": "http://www.mattlange.net/",
+     "type": "mattlange"
+    },
+    {
+     "target": "https://www.facebook.com/mattlangeaudio",
+     "type": "facebook"
+    },
+    {
+     "target": "https://twitter.com/mattlange",
+     "type": "twitter"
+    },
+    {
+     "target": "https://soundcloud.com/mattlange",
+     "type": "soundcloud"
+    },
+    {
+     "target": "https://www.instagram.com/matt_lange/",
+     "type": "instagram"
+    },
+    {
+     "target": "https://open.spotify.com/artist/2AmHV6vxRxvHdlxSHxnHE9",
+     "type": "spotify"
+    },
+    {
+     "target": "https://www.deezer.com/artist/518069",
+     "type": "deezer"
+    },
+    {
+     "target": "https://www.traxsource.com/artist/46297",
+     "type": "traxsource"
+    },
+    {
+     "target": "https://tidal.com/artist/3960080",
+     "type": "tidal"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/325712400",
+     "type": "apple"
+    },
+    {
+     "target": "https://catalogue.bnf.fr/ark:/12148/cb17041552t",
+     "type": "bnf"
+    },
+    {
+     "target": "https://college.berklee.edu/electronic-production-design/visiting-artist-matt-lange",
+     "type": "berklee"
+    },
+    {
+     "target": "https://www.linkedin.com/in/mattlangeaudio",
+     "type": "linkedin"
+    },
+    {
+     "target": "https://musictech.com/features/matt-lange-interview/",
+     "type": "musictech"
+    },
+    {
+     "target": "https://music.youtube.com/channel/UCAVG-wCCTVgpj-HZfRF7Xiw",
+     "type": "youtube"
+    },
+    {
+     "target": "https://isorhythm.bandcamp.com/",
+     "type": "bandcamp"
+    }
+   ],
+   "oldids": [],
+   "overview": null,
+   "rating": {
+    "Count": 0,
+    "Value": null
+   },
+   "sortname": "Lange, Matt",
+   "status": "active",
+   "type": "Person"
+  }
+ ],
+ "releasestatuses": [
+  "Official"
+ ]
+}

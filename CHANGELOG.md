@@ -13,16 +13,6 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 **Fixed**
 
-- Prowlarr: a tag can be deleted. Every delete answered that the tag did not
-  exist and kept it. A tag still used by an indexer, a notification, an
-  indexer proxy or an application is refused, as in the original.
-- Prowlarr: saving an indexer without its settings, or with a definition that
-  does not exist, is refused and changes nothing. It was saved broken and
-  could not be opened again. An indexer already broken that way stays in the
-  list: delete it, or save it again with its definition. *Differs* from the
-  original, whose whole list fails when a stored indexer names no definition.
-- Sonarr, Radarr, Lidarr and Prowlarr: when the database cannot be read,
-  deleting a tag reports the error, not that the tag does not exist.
 - Sonarr, Radarr, Lidarr and Prowlarr: a row of the original's database that
   cannot be read no longer stops the start (a series without the date it was
   added, a tag twice on a series, a pending release that is no JSON). Its bad
@@ -56,6 +46,35 @@ an original (issue #9) is an entry of its own. How a version is cut:
   similar names alone. *Differs* from the original.
 - Lidarr: *Manual Import* gives one file to all the tracks chosen, not to the
   first alone.
+- Lidarr: *Unmapped Files, Add missing* and the scheduled scan add the artists and albums the library does not have.
+- Prowlarr: a tag can be deleted. Every delete answered that the tag did not
+  exist and kept it. A tag still used by an indexer, a notification, an
+  indexer proxy or an application is refused, as in the original.
+- Prowlarr: saving an indexer without its settings, or with a definition that
+  does not exist, is refused and changes nothing. It was saved broken and
+  could not be opened again. An indexer already broken that way stays in the
+  list: delete it, or save it again with its definition. *Differs* from the
+  original, whose whole list fails when a stored indexer names no definition.
+- Sonarr, Radarr, Lidarr and Prowlarr: when the database cannot be read,
+  deleting a tag reports the error, not that the tag does not exist.
+- Sonarr, Radarr, Lidarr and Prowlarr: a save the original refuses is refused
+  and changes nothing: a request that is not the resource it should be, a
+  provider, a custom format or an auto tagging condition of an unknown kind,
+  and a number too large. A value stored before is still read. *Differs*
+  from the originals where they save what they then cannot read and answer
+  500: here it is a 400 and nothing is saved.
+- Sonarr, Radarr, Lidarr and Prowlarr: the limits of the originals are checked
+  when saving, with their messages: priorities, download clients, quality
+  profiles and sizes, metadata profiles, the language of the UI, conditions,
+  remote paths, ports and trusted networks. Radarr, Lidarr and Prowlarr no
+  longer take *Basic* as the authentication method, as the originals.
+- Sonarr, Radarr, Lidarr and Prowlarr: the *Log Size Limit* is saved and
+  followed. It was always 1 MB.
+- Sonarr, Radarr, Lidarr and Prowlarr: a tag sent twice is saved once. A Sonarr
+  series with a repeated or an unknown tag no longer fails with an error 500.
+- Sonarr and Lidarr: the order sent with a delay profile is saved.
+- Sonarr, Radarr, Lidarr and Prowlarr: deleting an id that cannot exist (0, a
+  negative one, one too large) answers an error, as the originals.
 
 ## 0.4.0 — 2026-12-25
 

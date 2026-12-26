@@ -624,10 +624,17 @@ fn import_hub_key(message: &Value) -> Option<String> {
     let resource = body["resource"].as_object()?;
     match name {
         "queue/status" | "version" => None,
+        // A file a scan lists unmapped: the original tells the hub, Unarr
+        // does not (`docs/phase-6-lidarr.md`, "The missing artists").
+        "trackfile" if body["resource"]["albumId"] == 0 => None,
         "command" => (resource.get("status")? == "completed").then(|| {
             format!(
                 "command {} ended",
-                resource.get("name").map(|v| v.to_string()).unwrap_or_default()
+                // `BulkRefreshArtist` is `RefreshArtist` here.
+                resource
+                    .get("name")
+                    .map(|v| v.to_string().replace("BulkRefreshArtist", "RefreshArtist"))
+                    .unwrap_or_default()
             )
         }),
         _ => Some(format!(
@@ -660,6 +667,33 @@ async fn lidarr_rename_goldens_match() {
         Some("UPDATE naming_config SET rename_tracks = 1"),
     )
     .await;
+}
+
+/// How an answer of the missing artists' recording compares.
+fn add_missing_mode(name: &str) -> Mode {
+    match name {
+        // The original lists a folder in the order the disk enumerates it,
+        // which gives the files' rows their ids.
+        n if n.contains("trackfiles") => Mode::Multiset(&["id", "dateAdded"]),
+        n if n.starts_with("command") => import_mode(if n.ends_with("-get") {
+            n
+        } else {
+            "command-rescan-folders"
+        }),
+        n if n.starts_with("rootfolder") => settings_mode(n),
+        n => library_mode(n),
+    }
+}
+
+/// Issue #280: the artists and albums the library does not have, added
+/// from the files on disk by a `RescanFolders` with `addNewArtists`: by
+/// the tags' MusicBrainz ids and by names, an album of an artist the
+/// library has, the metadata server failing at each step, the scheduled
+/// scan's filter, a root folder with other defaults
+/// (`tests/fixtures/lidarr/golden-add-missing`).
+#[tokio::test]
+async fn lidarr_add_missing_goldens_match() {
+    replay_music_goldens("golden-add-missing", None).await;
 }
 
 /// How a settings golden compares.
@@ -1274,6 +1308,7 @@ async fn replay_music_goldens(set: &str, setup: Option<&'static str>) {
             "golden-library" => library_mode(&g.name),
             "golden-clients" => clients_mode(&g.name),
             "golden-pending" => pending_mode(&g.name),
+            "golden-add-missing" => add_missing_mode(&g.name),
             _ => import_mode(&g.name),
         };
         let (mut want, mut body) = (g.body.clone(), body);

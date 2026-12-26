@@ -1,0 +1,123 @@
+{
+ "id": "397a8760-7a24-4657-a9b9-d1003d856d3b",
+ "oldids": [
+  "62fdc8b2-9cd0-499f-905c-9e2f0809b3c1"
+ ],
+ "disambiguation": "",
+ "title": "There She Goes",
+ "aliases": [],
+ "type": "Single",
+ "secondarytypes": [],
+ "releasedate": "2019-06-14",
+ "artistid": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+ "rating": {
+  "Count": 0,
+  "Value": null
+ },
+ "links": [],
+ "genres": [],
+ "images": [],
+ "Releases": [
+  {
+   "Id": "de1b09c8-487e-4e13-8ba4-37569a68fe13",
+   "OldIds": [],
+   "Title": "There She Goes",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "[Worldwide]"
+   ],
+   "Label": [
+    "Golden Umbrella"
+   ],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "Digital Media"
+    }
+   ],
+   "ReleaseDate": "2019-06-14",
+   "TrackCount": 1,
+   "Tracks": [
+    {
+     "Id": "f729b789-66a4-4087-963b-03a3a1bb15fb",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "4698dbd2-ee85-45e2-87ae-f3a1cbc45ead",
+     "OldRecordingIds": [],
+     "TrackName": "There She Goes",
+     "TrackNumber": "1",
+     "TrackPosition": 1,
+     "DurationMs": 198000,
+     "MediumNumber": 1
+    }
+   ]
+  }
+ ],
+ "overview": null,
+ "artists": [
+  {
+   "artistaliases": [],
+   "artistname": "WHALE CITY",
+   "disambiguation": "",
+   "genres": [
+    "Alternative Pop",
+    "Pop",
+    "Power Pop"
+   ],
+   "id": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+   "images": [],
+   "links": [
+    {
+     "target": "https://wearewhalecity.com/",
+     "type": "wearewhalecity"
+    },
+    {
+     "target": "https://www.facebook.com/whalecitymusic",
+     "type": "facebook"
+    },
+    {
+     "target": "https://www.youtube.com/channel/UCi6LQJ_l1aZrpMgQLLpsa_w",
+     "type": "youtube"
+    },
+    {
+     "target": "https://www.instagram.com/whalecitymusic/",
+     "type": "instagram"
+    },
+    {
+     "target": "https://open.spotify.com/artist/3ldwrMVcnEUj8MzkuZ3r5N",
+     "type": "spotify"
+    },
+    {
+     "target": "https://itunes.apple.com/us/artist/id1436549348",
+     "type": "apple"
+    },
+    {
+     "target": "https://soundcloud.com/whalecity-music",
+     "type": "soundcloud"
+    },
+    {
+     "target": "https://www.backstagepro.de/whale-city",
+     "type": "backstagepro"
+    },
+    {
+     "target": "https://www.songkick.com/artists/9886104",
+     "type": "songkick"
+    }
+   ],
+   "oldids": [],
+   "overview": null,
+   "rating": {
+    "Count": 0,
+    "Value": null
+   },
+   "sortname": "Whale City",
+   "status": "active",
+   "type": "Group"
+  }
+ ],
+ "releasestatuses": [
+  "Official"
+ ]
+}

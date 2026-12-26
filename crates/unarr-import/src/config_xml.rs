@@ -82,6 +82,9 @@ pub fn parse(xml: &str, default_port: u16) -> anyhow::Result<HostConfig> {
         trusted_networks: string("TrustedNetworks", ""),
         branch: string("Branch", "main"),
         log_level: string("LogLevel", "info"),
+        log_size_limit: text("LogSizeLimit")
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(1),
         ssl_cert_path: string("SslCertPath", ""),
         ssl_cert_password: string("SslCertPassword", ""),
         ssl_key_path: string("SslKeyPath", ""),
@@ -203,6 +206,7 @@ pub fn elements<'a>(cfg: &HostConfig, keys: impl IntoIterator<Item = &'a str>) -
             "trustedNetworks" => cfg.trusted_networks.clone(),
             "branch" => cfg.branch.clone(),
             "logLevel" => cfg.log_level.clone(),
+            "logSizeLimit" => cfg.log_size_limit.to_string(),
             "consoleLogLevel" => cfg.console_log_level.clone(),
             "sslCertPath" => cfg.ssl_cert_path.clone(),
             "sslCertPassword" => cfg.ssl_cert_password.clone(),
@@ -415,6 +419,13 @@ mod tests {
     #[test]
     fn missing_elements_take_defaults() {
         let cfg = parse("<Config><ApiKey>k</ApiKey></Config>", 7878).unwrap();
+        assert_eq!(cfg.log_size_limit, 1);
+        let set = parse(
+            "<Config><ApiKey>k</ApiKey><LogSizeLimit>10</LogSizeLimit></Config>",
+            7878,
+        )
+        .unwrap();
+        assert_eq!(set.log_size_limit, 10);
         assert_eq!(cfg.port, 7878);
         assert_eq!(cfg.bind_address, "*");
         assert!(cfg.launch_browser);

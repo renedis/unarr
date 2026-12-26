@@ -374,6 +374,7 @@ mod tests {
             acoustid: None,
             fpcalc: None,
             allow_fingerprinting: AllowFingerprinting::Never,
+            metadata: None,
             config: MediaManagementConfig::default(),
             tags: Default::default(),
             now: chrono::Utc::now(),

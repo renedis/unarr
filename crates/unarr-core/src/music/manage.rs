@@ -24,6 +24,20 @@ pub fn monitor_type(name: &str) -> &'static str {
     }
 }
 
+/// `MonitorTypes`, as a root folder's default names it.
+pub fn monitor_type_of(v: i64) -> &'static str {
+    match v {
+        1 => "future",
+        2 => "missing",
+        3 => "existing",
+        4 => "latest",
+        5 => "first",
+        6 => "none",
+        7 => "unknown",
+        _ => "all",
+    }
+}
+
 /// `NewItemMonitorTypes` (0 all, 1 none, 2 new) by its API name.
 pub fn new_item_monitor(name: &str) -> i64 {
     match name.to_ascii_lowercase().as_str() {

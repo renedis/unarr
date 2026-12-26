@@ -422,6 +422,18 @@ pub async fn metadata_update(
         return Err(crate::error::ApiError::Validation(failures));
     }
     let existing = found(all.into_iter().find(|p| p.id == id))?;
+    // One the original does not have cannot be read back.
+    let implementation = body["implementation"]
+        .as_str()
+        .unwrap_or(&existing.implementation);
+    let kind = SchemaKind::Provider(ProviderKind::Metadata);
+    if implementation != existing.implementation
+        && schemas::lookup(state.personality(), kind, implementation).is_none()
+    {
+        return Err(crate::error::ApiError::BadRequest(format!(
+            "Unknown implementation {implementation:?}"
+        )));
+    }
     let mut updated = existing.clone();
     if let Some(name) = body["name"].as_str() {
         updated.name = name.to_string();
@@ -432,9 +444,6 @@ pub async fn metadata_update(
         &existing.implementation,
     ) {
         updated.settings = schemas::read_fields(schema, &body["fields"], Some(&existing.settings));
-    }
-    if let Some(tags) = body["tags"].as_array() {
-        updated.tags = tags.iter().filter_map(Value::as_i64).collect();
     }
     if let (Some(enable), Some(attributes)) = (body["enable"].as_bool(), updated.attributes.as_object_mut()) {
         attributes.insert("enable".into(), json!(enable));

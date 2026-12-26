@@ -7,9 +7,10 @@
 //! The modules follow the original's classes: `local` holds `LocalTrack`
 //! and the decision and result shapes, `library` what identification reads
 //! of the database, `decide` the `ImportDecisionMaker` with the
-//! specifications, `approve` `ImportApprovedTracks`, `completed` the
-//! completed download handling, `manual` the manual import, `scan` the
-//! disk scan, `rename` and `retag` the two previews.
+//! specifications, `approve` `ImportApprovedTracks`, `missing` the artists
+//! and albums it adds, `completed` the completed download handling,
+//! `manual` the manual import, `scan` the disk scan, `rename` and `retag`
+//! the two previews.
 
 pub mod approve;
 pub mod completed;
@@ -19,6 +20,7 @@ pub mod filedate;
 pub mod library;
 pub mod local;
 pub mod manual;
+mod missing;
 pub mod rename;
 pub mod retag;
 pub mod scan;

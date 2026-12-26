@@ -1,0 +1,37 @@
+{
+  "body": {
+    "body": {
+      "addNewArtists": true,
+      "filter": "known",
+      "folders": [
+        "/music/New"
+      ],
+      "isExclusive": false,
+      "isLongRunning": true,
+      "isTypeExclusive": false,
+      "name": "RescanFolders",
+      "requiresDiskAccess": true,
+      "sendUpdatesToClient": true,
+      "suppressMessages": false,
+      "trigger": "manual",
+      "updateScheduledTask": true
+    },
+    "commandName": "Rescan Folders",
+    "id": 522748,
+    "name": "RescanFolders",
+    "priority": "normal",
+    "queued": "2026-12-26T08:39:49Z",
+    "result": "unknown",
+    "sendUpdatesToClient": true,
+    "status": "queued",
+    "trigger": "manual",
+    "updateScheduledTask": true
+  },
+  "recordedAt": "2026-12-26T08:39:49Z",
+  "request": {
+    "body": "bodies/command-known-again.json",
+    "method": "POST",
+    "path": "/api/v1/command"
+  },
+  "status": 201
+}

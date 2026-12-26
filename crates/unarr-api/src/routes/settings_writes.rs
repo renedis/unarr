@@ -14,6 +14,7 @@ use unarr_core::validation::ValidationFailure;
 
 use crate::error::{found, ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
 use unarr_core::model::{CustomFormat, QualityProfile};
@@ -416,6 +417,7 @@ pub async fn media_management(State(state): State<AppState>, Json(body): Json<Va
             &startup,
         ));
     }
+    failures.extend(limits::script_import_failure(&body));
     failures.extend(at_least(
         "MinimumFreeSpaceWhenImporting",
         int(&body, "minimumFreeSpaceWhenImporting"),
@@ -528,20 +530,10 @@ pub async fn import_list(State(state): State<AppState>, Json(body): Json<Value>)
 /// `PUT /config/ui/{id}`: the theme lives with the host settings.
 pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
-    let language = int(&body, "uiLanguage");
-    if language < 1 {
-        let mut f = rule(
-            "UILanguage",
-            "GreaterThanOrEqualValidator",
-            "The UI Language value cannot be less than 1",
-            json!(language),
-        );
-        f.placeholders = vec![
-            ("comparisonProperty".into(), json!("")),
-            ("comparisonValue".into(), json!(1)),
-        ];
-        check(vec![f])?;
-    }
+    check(limits::ui_language_failures(
+        int(&body, "uiLanguage"),
+        unarr_core::quality::LAST_RELEASED_LANGUAGE_ID,
+    ))?;
     use Kind::*;
     save_config(
         &state,
@@ -860,6 +852,9 @@ pub fn apply_host_overrides(h: &mut unarr_core::config::HostConfig, o: &Map<Stri
     }
     if let Some(v) = s("logLevel") {
         h.log_level = v;
+    }
+    if let Some(v) = o.get("logSizeLimit").and_then(Value::as_i64) {
+        h.log_size_limit = v;
     }
     if let Some(v) = s("consoleLogLevel") {
         h.console_log_level = v;
@@ -1269,6 +1264,18 @@ pub async fn host(
             json!(url_base),
         ));
     }
+    let networks = text(&body, "trustedNetworks");
+    if networks
+        .split(',')
+        .any(|n| !n.trim().is_empty() && crate::forwarded::parse_network(n).is_none())
+    {
+        failures.push(rule(
+            "TrustedNetworks",
+            "PredicateValidator",
+            "Must be a comma separated list of IP addresses or networks in CIDR notation, such as 172.17.0.1, 10.0.0.0/8 or fc00::/7",
+            json!(networks),
+        ));
+    }
     failures.extend(instance_name_failures(state.personality(), &body));
     // Prowlarr checks the branch after the log size, and names its own.
     let branch_failure = text(&body, "branch").trim().is_empty().then(|| {
@@ -1286,13 +1293,29 @@ pub async fn host(
     // Forms and Basic log somebody in: without a name and a password
     // nobody could pass the login the save would switch on.
     let method = text(&body, "authenticationMethod");
-    if method.eq_ignore_ascii_case("forms") || method.eq_ignore_ascii_case("basic") {
+    // Sonarr's pin alone still takes Basic.
+    let sonarr = state.personality() == unarr_core::Personality::Sonarr;
+    let basic = method.eq_ignore_ascii_case("basic");
+    if method.eq_ignore_ascii_case("forms") || (basic && sonarr) {
         for (property, key) in [("Username", "username"), ("Password", "password")] {
             let value = text(&body, key);
             if value.is_empty() {
                 failures.push(ValidationFailure::not_empty(property, json!(value)));
             }
         }
+    }
+    if basic && !sonarr {
+        let mut f = rule(
+            "AuthenticationMethod",
+            "NotEqualValidator",
+            "'Basic' is no longer supported, switch to 'Forms' instead.",
+            json!(method),
+        );
+        f.placeholders = vec![
+            ("comparisonProperty".into(), json!("")),
+            ("comparisonValue".into(), json!("basic")),
+        ];
+        failures.push(f);
     }
     // `IsMatchingPassword`: the stored hash sent back as it was shown, or
     // a new password typed twice.
@@ -1320,7 +1343,21 @@ pub async fn host(
         failures.push(f);
     }
     if body.get("enableSsl").and_then(Value::as_bool).unwrap_or(false) {
-        failures.extend(between("SslPort", int(&body, "sslPort"), 1, 65535));
+        let ssl_port = int(&body, "sslPort");
+        failures.extend(between("SslPort", ssl_port, 1, 65535));
+        if ssl_port == port {
+            let mut f = rule(
+                "SslPort",
+                "NotEqualValidator",
+                &format!("'Ssl Port' must not be equal to '{port}'."),
+                json!(ssl_port),
+            );
+            f.placeholders = vec![
+                ("comparisonProperty".into(), json!("Port")),
+                ("comparisonValue".into(), json!(port)),
+            ];
+            failures.push(f);
+        }
     }
     failures.extend(ssl_cert_path_failures(state.personality(), &body).await?);
     let radarr = state.personality() == unarr_core::Personality::Radarr;
@@ -1402,6 +1439,7 @@ pub async fn host(
         "trustedNetworks",
         "branch",
         "logLevel",
+        "logSizeLimit",
         "consoleLogLevel",
         "sslCertPath",
         "sslCertPassword",
@@ -1815,6 +1853,18 @@ fn remote_path_mapping_failures(
     if remote.trim().is_empty() {
         failures.push(ValidationFailure::not_empty("RemotePath", json!(remote)));
     }
+    if matches!(personality, Radarr | Lidarr) {
+        for (fails, end) in [(remote.starts_with(' '), "start"), (remote.ends_with(' '), "end")] {
+            if fails || remote.trim().is_empty() {
+                failures.push(rule(
+                    "RemotePath",
+                    "PredicateValidator",
+                    &format!("Remote Path '{remote}' must not {end} with a space"),
+                    json!(remote),
+                ));
+            }
+        }
+    }
     let local = text(body, "localPath");
     let with = |code: &str, message: String| {
         let mut f = rule("LocalPath", code, &message, json!(local));
@@ -1838,6 +1888,18 @@ fn remote_path_mapping_failures(
         );
         f.placeholders.push(("systemFolder".into(), json!(system)));
         f.placeholders.push(("relationship".into(), json!(relationship)));
+        failures.push(f);
+    } else if local == "/" && matches!(personality, Radarr | Lidarr) {
+        let mut f = rule(
+            "LocalPath",
+            "NotEqualValidator",
+            "Cannot be set to '/'",
+            json!(local),
+        );
+        f.placeholders = vec![
+            ("comparisonProperty".into(), json!("")),
+            ("comparisonValue".into(), json!("/")),
+        ];
         failures.push(f);
     }
     failures
@@ -1959,7 +2021,7 @@ fn delay_profile(body: &Value, id: i64, order: i64) -> unarr_core::model::DelayP
         usenet_delay: int(body, "usenetDelay"),
         torrent_delay: int(body, "torrentDelay"),
         order,
-        tags: ints(body, "tags"),
+        tags: limits::tags_of(&body["tags"]),
         bypass_if_highest_quality: body
             .get("bypassIfHighestQuality")
             .and_then(Value::as_bool)
@@ -1978,7 +2040,7 @@ async fn delay_profile_failures(
     id: i64,
 ) -> ApiResult<Vec<ValidationFailure>> {
     let mut failures = Vec::new();
-    let tags = ints(body, "tags");
+    let tags = limits::tags_of(&body["tags"]);
     if id != 1 && tags.is_empty() {
         failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
     }
@@ -2060,24 +2122,20 @@ pub async fn delay_profile_update(
 ) -> ApiResult<Response> {
     check(delay_profile_failures(&state, &body, id).await?)?;
     let b = body.clone();
-    // Radarr's `DelayProfileService.Update` writes the order the resource
-    // carries, nothing when it carries none.
-    let sent_order = radarr(&state).then(|| int(&body, "order"));
+    // `DelayProfileService.Update` writes the order the resource carries.
+    let order = int(&body, "order");
     let done = state
         .db()
         .call(move |conn| {
-            let Some(old) = store::providers::list_delay_profiles(conn)?
-                .into_iter()
-                .find(|p| p.id == id)
-            else {
+            if !store::providers::list_delay_profiles(conn)?
+                .iter()
+                .any(|p| p.id == id)
+            {
                 return Ok(false);
-            };
+            }
             let tx = conn.unchecked_transaction()?;
             store::catalog::delete_row(&tx, "delay_profiles", id)?;
-            store::providers::insert_delay_profile(
-                &tx,
-                &delay_profile(&b, id, sent_order.unwrap_or(old.order)),
-            )?;
+            store::providers::insert_delay_profile(&tx, &delay_profile(&b, id, order))?;
             tx.commit()?;
             Ok(true)
         })
@@ -2243,7 +2301,7 @@ fn release_profile(body: &Value, id: i64) -> unarr_core::model::ReleaseProfile {
         required: strings(body, "required"),
         ignored: strings(body, "ignored"),
         indexer_id: int(body, "indexerId"),
-        tags: ints(body, "tags"),
+        tags: limits::tags_of(&body["tags"]),
     }
 }
 
@@ -2530,7 +2588,7 @@ async fn auto_tagging_failures(state: &AppState, body: &Value, id: i64) -> ApiRe
         .await?;
     let taken: Vec<(i64, String)> = all.into_iter().map(|a| (a.id, a.name)).collect();
     let mut failures = named_failures(body, id, &taken);
-    let tags = ints(body, "tags");
+    let tags = limits::tags_of(&body["tags"]);
     if tags.is_empty() {
         failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
     }
@@ -2542,21 +2600,26 @@ fn auto_tagging_row(
     personality: unarr_core::Personality,
     body: &Value,
     id: i64,
-) -> unarr_core::model::AutoTagging {
-    unarr_core::model::AutoTagging {
+) -> ApiResult<unarr_core::model::AutoTagging> {
+    limits::check_specifications(
+        personality,
+        SchemaKind::AutoTaggingSpecification,
+        &body["specifications"],
+    )?;
+    Ok(unarr_core::model::AutoTagging {
         id,
         name: text(body, "name"),
         remove_tags_automatically: body
             .get("removeTagsAutomatically")
             .and_then(Value::as_bool)
             .unwrap_or(false),
-        tags: ints(body, "tags"),
+        tags: limits::tags_of(&body["tags"]),
         specifications: stored_specifications(
             personality,
             SchemaKind::AutoTaggingSpecification,
             &body["specifications"],
         ),
-    }
+    })
 }
 
 async fn auto_tagging_json(state: &AppState, id: i64) -> ApiResult<Value> {
@@ -2579,7 +2642,7 @@ pub async fn auto_tagging_create(
     let id = insert_new(
         &state,
         "auto_tagging",
-        auto_tagging_row(state.personality(), &body, 0),
+        auto_tagging_row(state.personality(), &body, 0)?,
         |r, id| r.id = id,
         store::providers::insert_auto_tagging,
     )
@@ -2599,7 +2662,7 @@ pub async fn auto_tagging_update(
         &state,
         "auto_tagging",
         id,
-        auto_tagging_row(state.personality(), &body, id),
+        auto_tagging_row(state.personality(), &body, id)?,
         store::providers::insert_auto_tagging,
     )
     .await?
@@ -2665,6 +2728,11 @@ fn custom_format_row(personality: unarr_core::Personality, body: &Value, id: i64
             exception: "System.Reflection.TargetInvocationException".into(),
         });
     }
+    limits::check_specifications(
+        personality,
+        SchemaKind::CustomFormatSpecification,
+        &body["specifications"],
+    )?;
     Ok(CustomFormat {
         id,
         name: text(body, "name"),
@@ -2874,6 +2942,7 @@ pub async fn quality_definition_update(
     Path(id): Path<i64>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
+    limits::check_quality_definitions(state.personality(), std::slice::from_ref(&body))?;
     if !replace(
         &state,
         "quality_definitions",
@@ -2881,8 +2950,11 @@ pub async fn quality_definition_update(
         quality_definition_row(&body, id),
         store::catalog::insert_quality_definition,
     )
-    .await?
-    {
+    .await
+    .map_err(|e| match e {
+        ApiError::Internal(e) => limits::quality_taken(e),
+        e => e,
+    })? {
         return Err(ApiError::NotFound);
     }
     Ok(accepted(definition_out(state, id).await?))
@@ -2895,10 +2967,9 @@ pub async fn quality_definition_update_many(
     State(state): State<AppState>,
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
-    let rows: Vec<_> = body
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
+    let sent = body.as_array().map(Vec::as_slice).unwrap_or(&[]);
+    limits::check_quality_definitions(state.personality(), sent)?;
+    let rows: Vec<_> = sent
         .iter()
         .filter_map(|d| d["id"].as_i64().map(|id| quality_definition_row(d, id)))
         .collect();
@@ -2914,7 +2985,8 @@ pub async fn quality_definition_update_many(
             tx.commit()?;
             Ok(())
         })
-        .await?;
+        .await
+        .map_err(limits::quality_taken)?;
     Ok(accepted(Value::Array(definitions_out(state).await?)))
 }
 
@@ -2928,7 +3000,10 @@ fn profile_items(v: &Value) -> Vec<unarr_core::model::ProfileItem> {
         .map(|i| unarr_core::model::ProfileItem {
             id: i["id"].as_i64().filter(|id| *id > 0),
             name: i["name"].as_str().map(str::to_string),
-            quality: i["quality"]["id"].as_i64(),
+            // One without an id is 0, *Unknown*, as the originals bind it.
+            quality: i["quality"]
+                .as_object()
+                .and_then(|q| q.get("id").map_or(Some(0), Value::as_i64)),
             items: profile_items(&i["items"]),
             allowed: i["allowed"].as_bool().unwrap_or(false),
         })
@@ -2983,12 +3058,10 @@ async fn quality_profile_failures(
         profiles.into_iter().map(|p| (p.id, p.name)).collect()
     };
     let mut failures = named_failures(body, id, &taken);
-    let allowed_code = if lidarr(state) {
-        "AllowedValidator`1"
-    } else {
-        "AllowedValidator"
-    };
     let p = quality_profile_row(body, id);
+    if !lidarr(state) {
+        failures.extend(at_least("MinUpgradeFormatScore", p.min_upgrade_format_score, 1));
+    }
     let cutoff_ok = p.items.iter().any(|i| {
         i.allowed && (i.quality == Some(p.cutoff) || (i.quality.is_none() && i.id == Some(p.cutoff)))
     });
@@ -3000,26 +3073,15 @@ async fn quality_profile_failures(
             json!(p.cutoff),
         ));
     }
-    if p.items.is_empty() {
-        failures.push(rule(
-            "Items",
-            allowed_code,
-            "Must contain at least one quality",
-            body["items"].clone(),
-        ));
-    } else if !p.items.iter().any(|i| i.allowed) {
-        failures.push(rule(
-            "Items",
-            allowed_code,
-            "Must contain at least one allowed quality",
-            body["items"].clone(),
-        ));
-    }
-    let mut sent: Vec<i64> = p.format_items.iter().map(|f| f.format).collect();
-    let mut known: Vec<i64> = formats.iter().map(|f| f.id).collect();
-    sent.sort_unstable();
-    known.sort_unstable();
-    if sent != known {
+    failures.extend(limits::quality_items_failures(
+        state.personality(),
+        &p.items,
+        &body["items"],
+    ));
+    if formats
+        .iter()
+        .any(|f| !p.format_items.iter().any(|i| i.format == f.id))
+    {
         failures.push(rule(
             "FormatItems",
             "PredicateValidator",
@@ -3027,6 +3089,7 @@ async fn quality_profile_failures(
             body["formatItems"].clone(),
         ));
     }
+    limits::check_scores(&p.format_items)?;
     let positive: i64 = p.format_items.iter().map(|f| f.score).filter(|s| *s > 0).sum();
     let best = p.format_items.iter().map(|f| f.score).max().unwrap_or(0);
     if positive < p.min_format_score && best < p.min_format_score {

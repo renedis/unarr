@@ -252,6 +252,7 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
         filter,
         include_existing: true,
         add_new_artists: options.add_new_artists,
+        server_filter: Some(options.filter),
         ..Default::default()
     };
     let decisions = decide::import_decisions(
@@ -262,9 +263,7 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
         None,
         &config,
     );
-    let approved = decisions.iter().filter(|d| d.approved()).count();
-    message = format!("Importing {approved} tracks");
-    let (_, ev) = approve::import(
+    let (results, ev) = approve::import(
         env,
         decisions.clone(),
         false,
@@ -272,6 +271,9 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
         crate::mediafiles::local::ImportMode::Auto,
     );
     events.extend(ev);
+    // Counted once the missing artists and albums are added.
+    let approved = results.iter().filter(|r| r.decision.approved()).count();
+    message = format!("Importing {approved} tracks");
     // New files no album took are kept unmapped; known files that changed
     // are updated.
     let mut known: std::collections::HashMap<String, TrackFile> = std::collections::HashMap::new();

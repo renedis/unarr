@@ -81,6 +81,9 @@ SPELLED = {"the-la-s": "the la's"}
 HAND_MADE = {
     "api.radarr.video/v1/list/imdb/ur0000001": "hand-made, with a made-up list id",
     "api.radarr.video/v1/list/imdb/top250": "hand-made, two movies of four fields each where the real list has whole movies",
+    "api.lidarr.audio/api/v0.4/album/22222222-2222-4222-8222-222222222222": "hand-made, a 503 for a made-up id",
+    "api.lidarr.audio/api/v0.4/album/75fa1610-52eb-4852-96fd-e171d2ca83fb": "hand-made, a 503 for an album the server has",
+    "api.lidarr.audio/api/v0.4/artist/b7b19d40-b192-404b-8ba6-b32f11ada274": "hand-made, a 503 for an artist the server has",
 }
 
 ISSUE_TITLE = "Metadata servers: an answer no longer has the recorded shape"

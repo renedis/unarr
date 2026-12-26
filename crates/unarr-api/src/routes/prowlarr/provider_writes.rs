@@ -22,6 +22,7 @@ use unarr_core::validation::{self, ValidationFailure};
 use super::indexers::not_found;
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
+use crate::routes::limits;
 use crate::routes::providers::provider_resource;
 use crate::schemas::{self, SchemaKind};
 use crate::state::AppState;
@@ -227,6 +228,9 @@ async fn validate_resource(state: &AppState, kind: Kind, body: &Value, id: i64, 
             failures.push(ValidationFailure::not_empty(property, body[key].clone()));
         }
     }
+    if kind == Kind::DownloadClient {
+        failures.extend(limits::priority_failure(state.personality(), body));
+    }
     if post && !body["fields"].is_array() {
         failures.push(ValidationFailure::not_null("Fields"));
     }
@@ -263,19 +267,13 @@ fn to_model(
         implementation,
         config_contract: body["configContract"].as_str().unwrap_or("").to_string(),
         settings,
-        tags: tags_of(&body["tags"]),
+        // The original's table of download clients has no column for them.
+        tags: match kind {
+            Kind::DownloadClient => Vec::new(),
+            _ => limits::tags_of(&body["tags"]),
+        },
         attributes: kind.attributes(body, existing),
     })
-}
-
-fn tags_of(v: &Value) -> Vec<i64> {
-    let mut out: Vec<i64> = Vec::new();
-    for t in v.as_array().into_iter().flatten().filter_map(Value::as_i64) {
-        if !out.contains(&t) {
-            out.push(t);
-        }
-    }
-    out
 }
 
 fn verify(failures: Vec<ValidationFailure>, include_warnings: bool) -> ApiResult<()> {
@@ -488,7 +486,7 @@ pub async fn bulk_update(state: AppState, kind: Kind, request: Request) -> ApiRe
                 .as_str()
             {
                 "remove" => p.tags.retain(|t| !tags.contains(t)),
-                "replace" => p.tags = tags_of(&json!(tags)),
+                "replace" => p.tags = limits::tags_of(&json!(tags)),
                 _ => {
                     for t in tags {
                         if !p.tags.contains(&t) {
@@ -518,7 +516,10 @@ pub async fn bulk_update(state: AppState, kind: Kind, request: Request) -> ApiRe
         }
         updated.push(p);
     }
-    let saved = updated.clone();
+    let mut saved = updated.clone();
+    if kind == Kind::DownloadClient {
+        saved.iter_mut().for_each(|p| p.tags.clear());
+    }
     state
         .db()
         .call(move |c| {

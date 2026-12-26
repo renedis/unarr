@@ -1,0 +1,41 @@
+{
+  "body": {
+    "body": {
+      "addNewArtists": true,
+      "filter": "known",
+      "folders": [
+        "/music/New"
+      ],
+      "isExclusive": false,
+      "isLongRunning": true,
+      "isTypeExclusive": false,
+      "name": "RescanFolders",
+      "requiresDiskAccess": true,
+      "sendUpdatesToClient": true,
+      "suppressMessages": false,
+      "trigger": "manual",
+      "updateScheduledTask": true
+    },
+    "commandName": "Rescan Folders",
+    "duration": "00:00:00.0120098",
+    "ended": "2026-12-26T08:39:49Z",
+    "id": 522748,
+    "message": "Importing 0 tracks",
+    "name": "RescanFolders",
+    "priority": "normal",
+    "queued": "2026-12-26T08:39:49Z",
+    "result": "successful",
+    "sendUpdatesToClient": true,
+    "started": "2026-12-26T08:39:49Z",
+    "stateChangeTime": "2026-12-26T08:39:49Z",
+    "status": "completed",
+    "trigger": "manual",
+    "updateScheduledTask": true
+  },
+  "recordedAt": "2026-12-26T08:39:57Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/command/522748"
+  },
+  "status": 200
+}
