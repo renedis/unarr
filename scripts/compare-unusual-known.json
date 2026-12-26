@@ -1,0 +1,24 @@
+[
+  {
+    "app": "*",
+    "request": "P* *",
+    "original": "500*; nothing *",
+    "unarr": "400*; nothing *",
+    "reason": "Where the original fails with a 500 because it cannot read a value, Unarr's 400 is wanted (#274)."
+  },
+  {
+    "app": "*",
+    "request": "PUT */config/host/*",
+    "field": "update*",
+    "reason": "Unarr does not update itself (README, What it does not do): the update settings are shown and not kept."
+  },
+  {
+    "app": "lidarr",
+    "request": "GET *",
+    "case": "unknown",
+    "field": "sortKey",
+    "original": "500*",
+    "unarr": "200*",
+    "reason": "An unknown sort key of a paged list falls back to the list's default (docs/DESIGN.md, section 28)."
+  }
+]

@@ -14,6 +14,7 @@ and every decision, [releasing.md](releasing.md) how a version is cut,
     make ui-smoke      # every page of the embedded UIs in a headless browser, on the fixtures (CI runs it too)
     make run           # run unarrd from source on the Sonarr fixture
     make run-both      # Sonarr on 8989, Radarr on 7878 and Prowlarr on 9696, on the fixtures
+    make compare-unusual  # the same unusual requests to the originals and to Unarr, what differs (APP=sonarr|radarr|lidarr|prowlarr)
     make golden        # re-record the Sonarr contract-test goldens (golden-radarr, golden-prowlarr for the others)
     make bazarr        # replay Bazarr's requests against a running unarrd (bazarr-radarr for movies)
     make anonymize     # anonymised copy of a backup zip or config dir (FROM=..., APP=sonarr|radarr|prowlarr, OUT=...)
@@ -35,6 +36,30 @@ The contract tests replay requests recorded from the real originals
 anonymised real database (`make anonymize` produces one from a backup).
 `make golden` re-records the responses by running the pinned official
 release.
+
+## Unusual requests
+
+The goldens replay usual requests. `make compare-unusual` sends unusual ones
+to the pinned original and to `unarrd`, each on its own fresh copy of the
+fixture: parameters altered, one field altered in every settings page and
+kind of resource that can be saved, bodies that are not the object expected,
+ids that do not exist. The values are one of each class of the field's type
+(`CLASSES` and `ENUMS` in the script), and the limits, each with its neighbour
+on the wrong side, that the original names when it refuses one. After a save
+it also compares what is stored. Both
+sides reach the mock and nothing else.
+
+    make compare-unusual                              # the four applications
+    make compare-unusual APP=radarr                   # one
+    make compare-unusual APP=radarr ARGS="--only 'config/*'"
+    make compare-unusual ARGS="--against original"    # the check of the check: no difference
+
+It needs `make ui` and root, for the fixtures' folders. The report is
+`.cache/compare-unusual/<app>/report.md`: the differences grouped by cause,
+lost data first, each with a request to repeat it (`report.json` has every
+case). The exit status is 1 when a difference is not in
+`scripts/compare-unusual-known.json`, the list of the wanted ones, each with
+its reason. A defect does not go there.
 
 ## Workspace
 
