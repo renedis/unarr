@@ -45,9 +45,9 @@ an original (issue #9) is an entry of its own. How a version is cut:
 - Lidarr: an artist's path with two slashes, a dot step or a slash at the end
   no longer loses its files at a rescan. *Differs* from the original, which
   adds the same file twice.
-- Lidarr: a rescan keeps the files of an artist whose folder is there but
-  holds no music, or cannot be read. *Differs* from the original in a rescan
-  of all, which forgets the first unless it fails.
+- Lidarr: a rescan of all keeps the files of an artist whose folder is there
+  but holds no music, and any rescan those in a folder that cannot be read.
+  *Differs* from the original, which forgets the first unless it fails.
 - Lidarr: a rescan of a folder with `_` or `%` in its name leaves the files of
   similar names alone. *Differs* from the original.
 - Lidarr: *Manual Import* gives one file to all the tracks chosen, not to the

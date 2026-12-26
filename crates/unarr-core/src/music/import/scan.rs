@@ -104,10 +104,18 @@ fn artist_of_album(env: &DecisionEnv, album_id: i64) -> (i64, String) {
 /// no history is written for them, as the recording shows. Returns
 /// whether a track lost its file.
 ///
-/// Not in Lidarr: a file out of sight keeps its row, and so do those of an
-/// artist whose folder is there without a single audio file, as when that
-/// folder is scanned alone ("Scan folder is empty").
-fn clean(env: &DecisionEnv, folder: &str, on_disk: &[String], events: &mut Vec<MusicImportEvent>) -> bool {
+/// Not in Lidarr: a file out of sight keeps its row. With `keep_empty`, a
+/// rescan of all, so do those of an artist whose folder is there without a
+/// single audio file, as when that folder is scanned alone ("Scan folder is
+/// empty"). A scan of named folders, as the watcher asks when a file is
+/// deleted, forgets them.
+fn clean(
+    env: &DecisionEnv,
+    folder: &str,
+    on_disk: &[String],
+    keep_empty: bool,
+    events: &mut Vec<MusicImportEvent>,
+) -> bool {
     let mut unlinked = false;
     let on_disk: std::collections::HashSet<String> = on_disk.iter().map(|p| path_key(p)).collect();
     let mut empty: std::collections::HashMap<String, bool> = std::collections::HashMap::new();
@@ -117,7 +125,8 @@ fn clean(env: &DecisionEnv, folder: &str, on_disk: &[String], events: &mut Vec<M
         .filter_map(|f| {
             let (artist_id, artist_path) = artist_of_album(env, f.album_id);
             let artist_folder = path_key(&artist_path);
-            let kept = !artist_folder.is_empty()
+            let kept = keep_empty
+                && !artist_folder.is_empty()
                 && *empty.entry(artist_folder).or_insert_with_key(|artist_folder| {
                     let below = format!("{artist_folder}/");
                     Path::new(artist_folder).is_dir() && !on_disk.iter().any(|p| p.starts_with(&below))
@@ -182,6 +191,7 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
     let mut message = String::new();
     let mut media_files: Vec<String> = Vec::new();
     let mut unlinked = false;
+    let keep_empty = options.folders.is_none();
     for folder in &folders {
         let root = {
             let folder = folder.clone();
@@ -207,7 +217,7 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
                 return Ok((events, message));
             }
             tracing::debug!("Specified scan folder ({folder}) doesn't exist.");
-            unlinked |= clean(env, folder, &[], &mut events);
+            unlinked |= clean(env, folder, &[], keep_empty, &mut events);
             continue;
         }
         message = format!("Scanning {folder}");
@@ -216,7 +226,7 @@ pub fn scan(env: &DecisionEnv, options: &ScanOptions) -> anyhow::Result<(Vec<Mus
             tracing::warn!("Scan folder {folder} is empty.");
             continue;
         }
-        unlinked |= clean(env, folder, &files, &mut events);
+        unlinked |= clean(env, folder, &files, keep_empty, &mut events);
         // One that cannot be looked at would be read as empty, of no quality.
         media_files.extend(files.into_iter().filter(|f| std::fs::metadata(f).is_ok()));
     }

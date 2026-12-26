@@ -906,8 +906,21 @@ mod tests {
         std::fs::remove_file(artist.join("old.mp3")).unwrap();
         library.scan(None);
         assert_eq!(library.files_of_tracks(), [1]);
-        // With another file there, the one missing is gone.
+        // The watcher names the root folder: the file was deleted.
+        library.scan(Some(vec![library
+            .root
+            .join("music")
+            .to_string_lossy()
+            .into_owned()]));
+        assert_eq!(library.files_of_tracks(), [0]);
+    }
+
+    #[test]
+    fn a_rescan_of_all_forgets_a_missing_file_with_others_beside_it() {
+        let library = Library::new("file-gone");
+        let artist = library.root.join("music/Artist");
         std::fs::write(artist.join("b.mp3"), b"b").unwrap();
+        std::fs::remove_file(artist.join("old.mp3")).unwrap();
         library.scan(None);
         assert_eq!(library.files_of_tracks(), [0]);
     }
