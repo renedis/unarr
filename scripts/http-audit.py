@@ -240,6 +240,18 @@ def golden_gets(requests: Path) -> list[tuple[str, str, str, dict[str, str], byt
     return out
 
 
+def comparable_headers(base: str, response: http.client.HTTPResponse) -> dict[str, str]:
+    """An answer's headers without what names the server it came from."""
+    headers = {k.lower(): v for k, v in response.getheaders()}
+    # A redirect names the server it came from: each its own.
+    if "location" in headers:
+        headers["location"] = headers["location"].replace(base.rstrip("/"), "<base>")
+    # A list of header names, which have no case.
+    if "vary" in headers:
+        headers["vary"] = headers["vary"].lower()
+    return headers
+
+
 def ask(base: str, method: str, path: str, headers: dict[str, str], body: bytes | None):
     url = urllib.parse.urlsplit(base)
     conn = http.client.HTTPConnection(url.hostname, url.port, timeout=30)
@@ -247,14 +259,7 @@ def ask(base: str, method: str, path: str, headers: dict[str, str], body: bytes 
         conn.request(method, path, body=body, headers=headers)
         response = conn.getresponse()
         response.read()
-        headers = {k.lower(): v for k, v in response.getheaders()}
-        # A redirect names the server it came from: each its own.
-        if "location" in headers:
-            headers["location"] = headers["location"].replace(base.rstrip("/"), "<base>")
-        # A list of header names, which have no case.
-        if "vary" in headers:
-            headers["vary"] = headers["vary"].lower()
-        return response.status, headers
+        return response.status, comparable_headers(base, response)
     finally:
         conn.close()
 

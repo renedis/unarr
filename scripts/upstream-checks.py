@@ -295,9 +295,12 @@ def http_get(url: str, timeout: float = 10) -> tuple[int, bytes]:
         return e.code, e.read()
 
 
-def wait_up(url: str, seconds: float = 240) -> None:
+def wait_up(url: str, seconds: float = 240, process: Process | None = None) -> None:
+    """Until `url` answers; no longer than `process`, which serves it, lives."""
     end = time.monotonic() + seconds
     while time.monotonic() < end:
+        if process is not None and process.proc.poll() is not None:
+            die(f"{url}: its process ended with {process.proc.returncode}, see {process.log.name}")
         try:
             if http_get(url, 5)[0] == 200:
                 return
@@ -360,27 +363,31 @@ def original_port(app: str, audit: bool = False) -> int:
 
 
 def start_original(app: str, port: int, logfile: Path, repo: Path | None = None,
-                   cache: Path | None = None) -> Process:
+                   cache: Path | None = None, extra: dict[str, str] | None = None) -> Process:
     """The pinned original of `repo`, on a copy of its fixture, through the
-    fixture script (`shell`): the one way the repository runs an original."""
+    fixture script (`shell`): the one way the repository runs an original.
+    `extra` is added to the script's environment."""
     repo = repo or WORK
     # No network but the loopback: the mock answers for the Servarr services.
     env = dict(os.environ, **{f"{app.upper()}_PORT": str(port)}, SHELL_VIA_MOCK="1")
     if cache is not None:
         env["UNARR_CACHE"] = str(cache)
+    env.update(extra or {})
     p = Process(["bash", str(repo / "scripts" / f"{app}-fixture.sh"), "shell"], logfile, env, repo)
     try:
-        wait_up(f"http://127.0.0.1:{port}/api/{API[app]}/system/status", 300)
+        wait_up(f"http://127.0.0.1:{port}/api/{API[app]}/system/status", 300, p)
     except ChecksError:
         p.stop()
         raise
     return p
 
 
-def start_unarrd(unarrd: Path, data: Path, logfile: Path, apps: tuple[str, ...] = ("sonarr", "radarr")) -> Process:
+def start_unarrd(unarrd: Path, data: Path, logfile: Path, apps: tuple[str, ...] = ("sonarr", "radarr"),
+                 prepare=None) -> Process:
     """unarrd built from the branch, with `apps` (Sonarr and Radarr unless
     said), on fresh copies of the fixtures, as `make run-both` starts it
-    (Sonarr 8989, Radarr 7878, Prowlarr 9696, Lidarr 8686)."""
+    (Sonarr 8989, Radarr 7878, Prowlarr 9696, Lidarr 8686).
+    `prepare(app, database)` changes each copy before the start."""
     confinement = load_script("confine_to_mock_for_checks", "confine-to-mock.py")
     shutil.rmtree(data, ignore_errors=True)
     for app in apps:
@@ -391,11 +398,13 @@ def start_unarrd(unarrd: Path, data: Path, logfile: Path, apps: tuple[str, ...] 
         # copy's own settings its requests go to the fixture's real hosts, or
         # fail where the original's, through the mock, do not.
         confinement.confine(data / app / f"{app}.db", app=app)
+        if prepare is not None:
+            prepare(app, data / app / f"{app}.db")
     p = Process([str(unarrd), "--data", str(data), "--personalities", ",".join(apps), "--bind", "127.0.0.1"],
                 logfile, dict(os.environ, RUST_LOG=os.environ.get("RUST_LOG", "info")))
     try:
         for app in apps:
-            wait_up(f"http://127.0.0.1:{UNARR_PORTS[app]}/api/{API[app]}/system/status", 300)
+            wait_up(f"http://127.0.0.1:{UNARR_PORTS[app]}/api/{API[app]}/system/status", 300, p)
     except ChecksError:
         p.stop()
         raise
