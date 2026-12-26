@@ -132,25 +132,84 @@ def log(*a) -> None:
 
 # ---------------------------------------------------------------- alterations
 
-def value_alterations(value) -> list[tuple[str, object]]:
-    """The ways one field's value is altered: `(case, value)`."""
+# The classes a value of each type is taken from, after "removed", "null" and
+# "empty text", which every field gets: `(case, value)`. What a limit adds is
+# in `limits_of`, what an enum adds in `value_alterations`.
+INT_MAX = 2**31 - 1
+CLASSES = {
+    "boolean": [("text for a boolean", "zz"), ("number for a boolean", 1)],
+    "number": [("text for a number", "zz"), ("boolean for a number", True), ("number 0", 0), ("number -1", -1),
+               ("largest number", INT_MAX), ("number too large", INT_MAX + 1)],
+    # An enum is a text here: "zz" is its unknown name, 1 its number.
+    "text": [("unknown text", "zz"), ("number for a text", 1), ("boolean for a text", True), ("only spaces", "   ")],
+    "list": [("text for a list", "zz"), ("object for a list", {}), ("empty list", [])],
+    "object": [("text for an object", "zz"), ("list for an object", []), ("empty object", {})],
+    "null": [("unknown text", "zz"), ("number for a text", 1)],
+}
+# The enums that are saved, by field: names that are valid wherever the field
+# is. The options of a provider's field come with it (`selectOptions`).
+ENUMS = {
+    "certificateValidation": ("enabled", "disabled"), "updateMechanism": ("builtIn", "script"),
+    "downloadPropersAndRepacks": ("preferAndUpgrade", "doNotUpgrade", "doNotPrefer"), "fileDate": ("none",),
+    "rescanAfterRefresh": ("always", "afterManual", "never"), "episodeTitleRequired": ("always", "bulkSeasonReleases", "never"),
+    "preferredProtocol": ("usenet", "torrent"), "seriesType": ("standard", "daily", "anime"), "monitorNewItems": ("all", "none"),
+    "shouldMonitor": ("none",), "listSyncLevel": ("disabled", "logOnly", "keepAndUnmonitor"),
+    "minimumAvailability": ("announced", "inCinemas", "released"), "monitor": ("movieOnly", "movieAndCollection", "none"),
+    "colonReplacementFormat": ("delete", "dash", "spaceDash"), "movieRuntimeFormat": ("hoursMinutes", "minutes"),
+    "defaultMonitorOption": ("all", "future", "none"), "defaultNewItemMonitorOption": ("all", "none"),
+    "writeAudioTags": ("no", "newFiles", "allFiles"), "allowFingerprinting": ("never", "newFiles", "allFiles"),
+    "syncLevel": ("disabled",),
+}
+NO_MEMBER = 99
+UNKNOWN_ID = 99999
+LIMITS = [  # what the originals' validators say, and the limit as `(valid, not valid)`
+    (re.compile(r"between '?(-?\d+)'? and '?(-?\d+)"), lambda low, high: [(low, low - 1), (high, high + 1)]),
+    (re.compile(r"greater than or equal to '?(-?\d+)"), lambda n: [(n, n - 1)]),
+    (re.compile(r"greater than '?(-?\d+)"), lambda n: [(n + 1, n)]),
+    (re.compile(r"less than or equal to '?(-?\d+)"), lambda n: [(n, n + 1)]),
+    (re.compile(r"less than '?(-?\d+)"), lambda n: [(n - 1, n)]),
+]
+
+
+def limits_of(body) -> list[tuple[str, int]]:
+    """The cases at the limits a refusal names: each limit and its neighbour
+    on the wrong side. Taken from the original's own words, they are those of
+    the pinned version."""
+    out: list[tuple[str, int]] = []
+    for error in body if isinstance(body, list) else []:
+        for pattern, pairs in LIMITS:
+            found = pattern.search(str(error.get("errorMessage"))) if isinstance(error, dict) else None
+            if found:
+                for valid, wrong in pairs(*map(int, found.groups())):
+                    out += [(f"at the limit {valid}", valid), (f"past the limit {wrong}", wrong)]
+                break
+    return out
+
+
+def value_alterations(value, name: str = "", options=()) -> list[tuple[str, object]]:
+    """The ways one field's value is altered: `(case, value)`; its name and its
+    options tell an enum."""
     out: list[tuple[str, object]] = [("removed", REMOVED)]
     if value is not None:
         out.append(("null", None))
     if isinstance(value, bool):
-        out += [("text for a boolean", "zz"), ("boolean as text", str(not value).lower()), ("number for a boolean", 1)]
+        out += [*CLASSES["boolean"], ("boolean as text", str(not value).lower())]
     elif isinstance(value, (int, float)):
-        out += [("text for a number", "zz"), ("number as text", str(value + 1)), ("boolean for a number", True),
-                ("fraction", int(value) + 0.5), ("number too large", 99999999999)]
+        out += [*CLASSES["number"], ("number as text", str(value + 1)), ("fraction", int(value) + 0.5)]
     elif isinstance(value, str):
-        # An enum is a text here: "zz" is its unknown name, 1 its number.
-        out += [("unknown text", "zz"), ("number for a text", 1), ("boolean for a text", True)]
+        out += [*CLASSES["text"], *([("spaces around", f" {value} ")] if value.strip() else [])]
     elif isinstance(value, list):
-        out += [("text for a list", "zz"), ("object for a list", {}), ("empty list", [])]
-    elif isinstance(value, dict):
-        out += [("text for an object", "zz"), ("list for an object", []), ("empty object", {})]
+        out += CLASSES["list"]
+        if name == "tags" or value and all(type(v) is int for v in value):
+            some = value[0] if value else 1
+            out += [("unknown id in a list", [*value, UNKNOWN_ID]), ("the same id twice", [some, some])]
     else:
-        out += [("unknown text", "zz"), ("number for a text", 1)]
+        out += CLASSES["object" if isinstance(value, dict) else "null"]
+    names = ENUMS.get(name, ()) if isinstance(value, str) else ()
+    valid = [o.get("value") for o in options or ()] if type(value) is int else names
+    if valid:
+        out += [("another valid name", v) for v in valid if v != value][:1] + [("number of no member", NO_MEMBER)]
+        out += [("valid name in other case", value.upper())] if names else []
     out.append(("empty text", ""))
     return [(case, new) for case, new in out if new is REMOVED or type(new) is not type(value) or new != value]
 
@@ -230,19 +289,24 @@ class Case:
     field: str = ""
     body: bytes | None = None
     sent: object = REMOVED  # the field's altered value
+    at: tuple = ()  # where the field is
 
 
 def body_cases(method: str, path: str, route: str, body: dict, deep: bool = True) -> list[Case]:
     """Every altered form of one body."""
-    def case(name, sent_body, where="", sent=REMOVED):
+    def case(name, sent_body, where="", sent=REMOVED, place=()):
         raw = sent_body if isinstance(sent_body, bytes) else json.dumps(sent_body).encode()
-        return Case(name, method, path, route, where, raw, sent)
+        return Case(name, method, path, route, where, raw, sent, place)
 
     out = []
     for where in field_paths(body, deep=deep):
         value, name = at(body, where), path_name(body, where)
-        for label, new in value_alterations(value):
-            out.append(case(label, altered(body, where, new), name, new))
+        entry = at(body, where[:-1])
+        for label, new in value_alterations(value, str(where[-1]), entry.get("selectOptions") if where[-1] == "value" else ()):
+            # The unknown text again, and it breaks the original's list each time.
+            if where[-1] == "implementation" and label == "spaces around":
+                continue
+            out.append(case(label, altered(body, where, new), name, new, where))
         key = where[-1]
         new = other_value(value)
         out.append(case("name in other case", altered(body, where, new, key[0].upper() + key[1:]), name, new))
@@ -260,7 +324,7 @@ def body_cases(method: str, path: str, route: str, body: dict, deep: bool = True
     return out
 
 
-UNUSUAL_IDS = ("0", "-1", "999999", "zz", "99999999999")
+UNUSUAL_IDS = ("0", "-1", "999999", "zz", str(INT_MAX + 1))
 
 
 def query_alterations(name: str, value: str) -> list[tuple[str, str, list[str]]]:
@@ -273,7 +337,7 @@ def query_alterations(name: str, value: str) -> list[tuple[str, str, list[str]]]
     elif value.lower() in ("true", "false"):
         new = [("text", "zz"), ("number", "1"), ("upper case", value.upper())]
     elif re.fullmatch(r"-?\d+", value):
-        new = [("0", "0"), ("-1", "-1"), ("text", "zz"), ("unknown", "999999"), ("too large", "99999999999"), ("fraction", "1.5")]
+        new = [("0", "0"), ("-1", "-1"), ("text", "zz"), ("unknown", "999999"), ("largest", str(INT_MAX)), ("too large", str(INT_MAX + 1)), ("fraction", "1.5")]
     elif re.match(r"\d{4}-\d\d-\d\d", value):
         new = [("not a date", "zz"), ("no such day", "2026-13-45"), ("month first", "10/02/2026"), ("day alone", "2026-10-02"),
                ("month as a word", "2 Oct 2026")]
@@ -481,6 +545,10 @@ FAMILIES = [
     ("a name in another case", re.compile(r"name in other case")),
     ("a trailing comma", re.compile(r"trailing comma")),
     ("a number as text", re.compile(r"(id: )?number as text")),
+    ("a number at or past a limit", re.compile(r"number 0|number -1|largest number|(at|past) the limit .*|number of no member")),
+    ("another valid value", re.compile(r"another valid name|valid name in other case")),
+    ("spaces", re.compile(r"only spaces|spaces around")),
+    ("ids in a list", re.compile(r"unknown id in a list|the same id twice")),
     ("another id in the body", re.compile(r"id: .*")),
     ("an unusual id in the path", re.compile(r"id \S+")),
     ("a body that is not the object", re.compile(r"not JSON|empty body|.* for the object")),
@@ -573,7 +641,7 @@ def difference(case: Case, original: Answer, unarr: Answer, stored: tuple[dict, 
         a, b = f"{a}; {left[0]}", f"{b}; {left[1]}"
         if apart:
             family = family_of(case)
-            corrupt = family == "a value of another type" and re.search("stored as (sent|text)", left[1]) and not re.search("stored as (sent|text)", left[0])
+            corrupt = family in ("a value of another type", "a number at or past a limit") and re.search("stored as (sent|text)", left[1]) and not re.search("stored as (sent|text)", left[0])
             rank = 0 if corrupt or LOSSES.search(left[1]) and not LOSSES.search(left[0]) else 1
             if left[0] == left[1]:
                 b += " (not the same)"
@@ -729,12 +797,22 @@ class Group:
     pick: int = 0  # which item of the collection
     seed: bytes | None = None
     first: bool = True  # of its resource and kind
+    limits: list = field(default_factory=list)  # found on the way: the case, and those at the limits it names
     next: int = 0
     total: int | None = None
 
     @property
     def lane(self) -> str:
         return LANES.get(self.resource, self.resource)
+
+
+# What an original says at times and not at others, several in a row included.
+PASSING = re.compile(r"error occurred while sending|SSL connection|Unable to (connect|post)|implementationName")
+
+
+def limit_cases(case: Case, body: dict, limits: list[tuple[str, int]]) -> list[Case]:
+    return [Case(name, case.method, case.path, case.route, case.field, json.dumps(altered(body, case.at, new)).encode(), new, case.at)
+            for name, new in limits]
 
 
 class Runner:
@@ -753,10 +831,13 @@ class Runner:
         yet: a connection that failed once is no difference. `once` returns
         the difference, and why the case cannot be undone when it cannot."""
         d, lost = once()
-        if d and not lost and (d.request, d.cause, d.outcome) not in self.confirmed:
-            d, lost = once()
-            if d:
+        tries = 1
+        while d and not lost and (d.request, d.cause, d.outcome) not in self.confirmed:
+            if tries >= (6 if PASSING.search(d.original + d.unarr) else 2):
                 self.confirmed.add((d.request, d.cause, d.outcome))
+                break
+            d, lost = once()
+            tries += 1
         if d:
             self.differences.append(d)
         if lost:
@@ -767,6 +848,28 @@ class Runner:
         self.twice(lambda: (difference(case, *self.pair.ask("GET", case.path), own_content=bool(OWN_CONTENT.search(case.route))), ""))
 
     # Saves.
+    def every(self, group: Group, cases: list[Case], body: dict, once) -> None:
+        """The cases from `group.next` on, then those at the limits the
+        original names on the way; a restart finds them in the group."""
+        for case, limits in group.limits:
+            cases += limit_cases(case, body, limits)
+        while group.next < len(cases):
+            case = cases[group.next]
+            group.next += 1
+            group.total = len(cases)
+            said_by: list[Answer] = []
+            try:
+                self.twice(lambda: once(case, said_by))
+            finally:
+                new = []
+                if case.at and type(case.sent) is int and said_by:
+                    tried = [at(body, case.at), *(c.sent for c in cases if c.at == case.at and type(c.sent) is int)]
+                    new = [(n, v) for n, v in limits_of(said_by[0].body) if v not in tried]
+                if new:
+                    group.limits.append((case, new))
+                    cases += limit_cases(case, body, new)
+                    group.total = len(cases)
+
     def settle(self) -> None:
         """Wait until neither server has a command left to run."""
         for i in (0, 1):
@@ -828,10 +931,10 @@ class Runner:
             return
         before = self.items(path)
         cases = body_cases("PUT", path, route, body)
-        group.total = len(cases)
 
-        def once(case: Case) -> tuple[Difference | None, str]:
+        def once(case: Case, said_by: list[Answer]) -> tuple[Difference | None, str]:
             a, b = self.pair.ask("PUT", path, case.body)
+            said_by.append(a)
             if group.resource in LIBRARY:
                 # A save can start a refresh (another series type does).
                 self.settle()
@@ -846,9 +949,7 @@ class Runner:
                         return d, f"{self.pair.sides[i].name}, {case.name} {case.field}: {str(still)[:200]}"
             return d, ""
 
-        while group.next < len(cases):
-            group.next += 1
-            self.twice(lambda: once(cases[group.next - 1]))
+        self.every(group, cases, body, once)
         if group.seed is not None:
             self.pair.ask("DELETE", path)
 
@@ -917,18 +1018,16 @@ class Runner:
         # from then on: once is enough, and last.
         breaking = [c for c in cases if c.field == "implementation" and c.name == "unknown text"]
         cases = [c for c in cases if c not in breaking] + (breaking if group.first else [])
-        group.total = len(cases)
 
-        def once(case: Case) -> tuple[Difference | None, str]:
+        def once(case: Case, said_by: list[Answer]) -> tuple[Difference | None, str]:
             (a, b), (made, lost) = create(case)
+            said_by.append(a)
             # Against the one created by the usual body; none is a change too.
             left = tuple({"<created>": len(m)} if len(m) != len(r) else delta(r[0], m[0]) for r, m in zip(reference, made))
             d = difference(case, a, b, stored=left, words=creation, usual=known, own_content=group.resource in LIBRARY)
             return d, f"{case.name} {case.field}: {', '.join(lost)}" if lost else ""
 
-        while group.next < len(cases):
-            group.next += 1
-            self.twice(lambda: once(cases[group.next - 1]))
+        self.every(group, cases, body, once)
 
     def deletions(self, group: Group) -> None:
         before = self.collection(group)
@@ -963,13 +1062,14 @@ GIVEN_IDS = {"id", "albumId", "artistId", "artistMetadataId", "movieMetadataId"}
 
 def unnumbered(value):
     """The value without the ids each server gives on its own to what it takes
-    from a metadata server: an album has a `foreignAlbumId` beside its id."""
+    from a metadata server (an album has a `foreignAlbumId` beside its id), and
+    without `addOptions`, kept only until the refresh of what is added starts."""
     if isinstance(value, list):
         return [unnumbered(v) for v in value]
     if not isinstance(value, dict):
         return value
     given = "movieMetadataId" in value or any(k.startswith("foreign") for k in value)
-    return {k: unnumbered(v) for k, v in value.items() if not (given and k in GIVEN_IDS)}
+    return {k: unnumbered(v) for k, v in value.items() if k != "addOptions" and not (given and k in GIVEN_IDS)}
 
 
 def nameless(item):

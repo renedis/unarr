@@ -36,9 +36,45 @@ class Alterations(unittest.TestCase):
         names = lambda v: {n for n, _ in cu.value_alterations(v)}
         self.assertEqual(names(True), {"removed", "null", "text for a boolean", "boolean as text", "number for a boolean", "empty text"})
         self.assertEqual(names(5), {"removed", "null", "text for a number", "number as text", "boolean for a number", "fraction",
-                                    "number too large", "empty text"})
-        self.assertEqual(names("x"), {"removed", "null", "unknown text", "number for a text", "boolean for a text", "empty text"})
-        self.assertEqual(names([1]), {"removed", "null", "text for a list", "object for a list", "empty list", "empty text"})
+                                    "number 0", "number -1", "largest number", "number too large", "empty text"})
+        self.assertEqual(names("x"), {"removed", "null", "unknown text", "number for a text", "boolean for a text", "only spaces",
+                                      "spaces around", "empty text"})
+        self.assertEqual(names([1]), {"removed", "null", "text for a list", "object for a list", "empty list", "unknown id in a list",
+                                      "the same id twice", "empty text"})
+
+    def test_an_enum_gets_its_other_names(self):
+        enum = {"another valid name", "valid name in other case", "number of no member"}
+        self.assertLessEqual(enum, {n for n, _ in cu.value_alterations("daily", "seriesType")})
+        self.assertFalse(enum & {n for n, _ in cu.value_alterations("daily", "title")})
+        chosen = dict(cu.value_alterations(0, "value", [{"value": 0}, {"value": 3}]))
+        self.assertEqual((chosen["another valid name"], chosen["number of no member"]), (3, cu.NO_MEMBER))
+        self.assertEqual(dict(cu.value_alterations([4], "tags"))["unknown id in a list"], [4, cu.UNKNOWN_ID])
+
+    def test_limits_come_from_the_words_of_a_refusal(self):
+        limits = lambda text: [v for _, v in cu.limits_of([{"errorMessage": text}])]
+        self.assertEqual(limits("'Interval' must be between 10 and 120. You entered -1."), [10, 9, 120, 121])
+        self.assertEqual(limits("'Id' must be greater than '0'."), [1, 0])
+        self.assertEqual(limits("'Free' must be greater than or equal to '100'."), [100, 99])
+        self.assertEqual(limits("'Age' must be less than or equal to '86400'."), [86400, 86401])
+        self.assertEqual(limits("'Name' must not be empty."), [])
+
+    def test_the_limits_are_tried_once_and_after_a_restart(self):
+        body = {"id": 1, "days": 3}
+        sent = []
+
+        def once(case, said_by):
+            sent.append(case.sent)
+            text = "'Days' must be between 1 and 90." if type(case.sent) is int and not 1 <= case.sent <= 90 else "'Days' is wrong."
+            said_by.append(cu.Answer(400, {}, [{"errorMessage": text}]))
+            return None, "lost" if case.sent == 90 else ""
+
+        runner, group = cu.Runner("sonarr", None, [], []), cu.Group("x", "item", "/x")
+        cases = lambda: [c for c in cu.body_cases("PUT", "/x/1", "/x/{id}", body) if c.field == "days"]
+        with self.assertRaises(cu.Lost):
+            runner.every(group, cases(), body, once)
+        runner.every(group, cases(), body, once)
+        self.assertEqual([v for v in sent if v in (1, 90, 91) and type(v) is int], [1, 90, 91])
+        self.assertEqual(group.total, len(sent))
 
     def test_an_alteration_always_alters(self):
         for value in (True, False, 0, 1, 1.5, "", "zz", [], {}, None, [1], {"a": 1}):
@@ -118,7 +154,7 @@ class Alterations(unittest.TestCase):
         cases = cu.read_cases(["/api/v3/history?page=1&pageSize=20&eventType=1", "/api/v3/series/5", "/api/v3/series/7"])
         paths = [c.path for c in cases]
         self.assertEqual(len(paths), len(set(paths)))
-        self.assertIn("/api/v3/series/99999999999", paths)
+        self.assertIn("/api/v3/series/2147483648", paths)
         self.assertIn("/api/v3/history?pageSize=20&eventType=1&page=-1", paths)
         # A paged list is asked for an unknown order also where the golden list never names one.
         self.assertTrue(any("sortKey=nosuchkey" in p for p in paths))

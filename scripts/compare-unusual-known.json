@@ -1,9 +1,16 @@
 [
   {
     "app": "*",
-    "request": "*",
+    "request": "GET *",
     "original": "500*",
     "unarr": "400*",
+    "reason": "Where the original fails with a 500 because it cannot read a value, Unarr's 400 is wanted (#274)."
+  },
+  {
+    "app": "*",
+    "request": "P* *",
+    "original": "500*; nothing *",
+    "unarr": "400*; nothing *",
     "reason": "Where the original fails with a 500 because it cannot read a value, Unarr's 400 is wanted (#274)."
   },
   {
