@@ -104,6 +104,16 @@ class Alterations(unittest.TestCase):
             runner.twice(lambda: (one, "cannot be undone"))
         self.assertEqual(len(runner.differences), 3)
 
+    def test_two_texts_of_one_failure(self):
+        a, b, c = (cu.steady([{"propertyName": p, "errorMessage": t}], "2999") for p, t in
+                   (("Host", "Unable to connect to qBittorrent"), ("Username", "Authentication Failure"), ("Host", "Unable to connect")))
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+
+    def test_a_port_moves_and_no_other_number(self):
+        self.assertEqual(cu.moved(b'{"proxyPort": 5, "a": "http://h:5/5", "id": 5, "value":5, "port": 55}', 5, 6),
+                         b'{"proxyPort": 6, "a": "http://h:6/5", "id": 5, "value":6, "port": 55}')
+
     def test_reads(self):
         cases = cu.read_cases(["/api/v3/history?page=1&pageSize=20&eventType=1", "/api/v3/series/5", "/api/v3/series/7"])
         paths = [c.path for c in cases]

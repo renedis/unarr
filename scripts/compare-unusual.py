@@ -115,7 +115,7 @@ MASK = "********"
 SECRET = "unusual-secret"
 REMOVED = object()
 # The mock's port; an original compared with itself has two.
-MOCK, SECOND_MOCK = 18989, 18990
+MOCK, SECOND_MOCK = 18989, 18999
 
 
 def load_script(name: str):
@@ -354,10 +354,17 @@ MOMENT = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?Z?")
 SEALED = re.compile(rb"([?&;]link=|<pubDate>)[^&\"<]+")
 
 
+# The originals say one or the other of the same qBittorrent that refuses them,
+# by the version of its API they remember.
+EITHER = re.compile(r"Unable to connect to qBittorrent|Authentication failure", re.I)
+
+
 def steady(value, since: str):
     """The value without what changes from one answer to the next: the
     volatile names, a moment after `since` (the run's start), a stack trace."""
     if isinstance(value, dict):
+        if EITHER.fullmatch(str(value.get("errorMessage"))):
+            return {"errorMessage": "Unable to connect to qBittorrent, or authentication failure"}
         # An error's description is its exception and stack: its message stays.
         failure = value.keys() == {"message", "description"}
         return {k: steady(v, since) for k, v in value.items() if k not in VOLATILE and not (failure and k == "description")}
@@ -621,6 +628,11 @@ def short(route: str) -> str:
 
 # ------------------------------------------------------------------ the run
 
+def moved(text: bytes, port: int, to: int) -> bytes:
+    """The text with a port, in its field or in an address, turned into another."""
+    return re.sub(rb"((?:[Pp]ort|value)\"\s*:\s*|[\w.]:)%d\b" % port, rb"\g<1>%d" % to, text) if port != to else text
+
+
 class Side:
     """One running server, asked over connections that are kept, one a thread."""
 
@@ -648,7 +660,7 @@ class Pair:
             headers["Content-Type"] = "application/json"
             # Each server's settings name its own port.
             body = body.replace(b'"port": %d' % self.sides[0].port, b'"port": %d' % side.port) if "config/host" in path else body
-            body = body.replace(b"%d" % MOCK, b"%d" % side.mock)
+            body = moved(body, MOCK, side.mock)
         side.sent += 1
         side.connection(fresh).request(method, path, body=body, headers=headers)
 
@@ -656,7 +668,7 @@ class Pair:
         conn = side.connection()
         response = conn.getresponse()
         # Each names itself and, original against original, a mock of its own.
-        raw = response.read().replace(side.base.encode(), b"<base>").replace(b"%d" % side.mock, b"%d" % MOCK)
+        raw = moved(response.read().replace(side.base.encode(), b"<base>"), side.mock, MOCK)
         headers = self.audit.comparable_headers(side.base, response)
         raw = SEALED.sub(rb"\1...", raw)
         try:
