@@ -43,7 +43,10 @@ The goldens replay usual requests. `make compare-unusual` sends unusual ones
 to the pinned original and to `unarrd`, each on its own fresh copy of the
 fixture: parameters altered, one field altered in every settings page and
 kind of resource that can be saved, bodies that are not the object expected,
-ids that do not exist. After a save it also compares what is stored. Both
+ids that do not exist. The values are one of each class of the field's type
+(`CLASSES` and `ENUMS` in the script), and the limits, each with its neighbour
+on the wrong side, that the original names when it refuses one. After a save
+it also compares what is stored. Both
 sides reach the mock and nothing else.
 
     make compare-unusual                              # the four applications

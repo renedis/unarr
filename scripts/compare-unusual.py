@@ -809,6 +809,7 @@ class Group:
     seed: bytes | None = None
     first: bool = True  # of its resource and kind
     fresh: bool = False  # asked once for a fresh copy to start from
+    again: int = -1  # the case asked for again from a fresh copy
     limits: list = field(default_factory=list)  # found on the way: the case, and those at the limits it names
     next: int = 0
     total: int | None = None
@@ -1036,6 +1037,11 @@ class Runner:
 
         def once(case: Case, said_by: list[Answer]) -> tuple[Difference | None, str]:
             (a, b), (made, lost) = create(case)
+            if case.field.lower() != "name" and group.again != group.next and any("Should be unique" in said(x) for x in (a, b)):
+                # An earlier case left one that no list shows.
+                group.again = group.next
+                group.next -= 1
+                raise Lost("its name is taken")
             said_by.append(a)
             # Against the one created by the usual body; none is a change too.
             left = tuple({"<created>": len(m)} if len(m) != len(r) else delta(r[0], m[0]) for r, m in zip(reference, made))
