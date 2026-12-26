@@ -273,3 +273,64 @@ async fn a_server_that_does_not_answer_loses_no_file() {
     assert_eq!(library.count("SELECT count(*) FROM artists").await, artists + 2);
     assert_eq!(library.unmapped().await, 0);
 }
+
+/// `MonitorTypes.Existing` (3) and `NewItemMonitorTypes.None` (1), which the
+/// recording does not have: `AlbumMonitoredService` monitors the albums with
+/// files once the added artist is refreshed and scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_root_folder_that_monitors_existing_albums_monitors_those_with_files() {
+    let library = Library::start("missing-existing").await;
+    library
+        .state
+        .db()
+        .call(|conn| {
+            conn.execute(
+                "UPDATE root_folders SET default_monitor_option = 3, default_new_item_monitor_option = 1",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    library.put("om", "Alan Watts/Om");
+    library.put("there-she-goes", "The La’s/There She Goes");
+    library.scan("matched").await;
+    let (artists, albums, commands) = library
+        .state
+        .db()
+        .call(|conn| {
+            let added = "FROM artists a JOIN artist_metadata m ON m.id = a.artist_metadata_id
+                 WHERE m.foreign_artist_id IN ('26e149d7-98bb-4d47-aa14-2030b1824376',
+                                               'ff3e88b3-7354-4f30-967c-1a61ebc8c642')";
+            let artists = conn
+                .prepare(&format!("SELECT a.monitored, a.monitor_new_items {added}"))?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<Vec<(bool, i64)>, _>>()?;
+            let albums = conn
+                .prepare(&format!(
+                    "SELECT title, monitored, EXISTS (SELECT 1 FROM track_files f WHERE f.album_id = b.id)
+                       FROM albums b WHERE artist_metadata_id IN (SELECT m.id {added})"
+                ))?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<Result<Vec<(String, bool, bool)>, _>>()?;
+            let commands = conn
+                .prepare("SELECT name FROM commands ORDER BY id")?
+                .query_map([], |r| r.get(0))?
+                .collect::<Result<Vec<String>, _>>()?;
+            Ok((artists, albums, commands))
+        })
+        .await
+        .unwrap();
+    assert_eq!(artists, [(true, 1), (true, 1)]);
+    assert_eq!(
+        albums.iter().filter(|(_, _, files)| *files).count(),
+        2,
+        "{albums:#?}"
+    );
+    assert!(albums.len() > 2, "{albums:#?}");
+    for (title, monitored, files) in &albums {
+        assert_eq!(monitored, files, "{title}: {albums:#?}");
+    }
+    assert!(commands.iter().any(|c| c == "RefreshArtist"), "{commands:?}");
+    assert!(!commands.iter().any(|c| c.ends_with("Search")), "{commands:?}");
+}
