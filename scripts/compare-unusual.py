@@ -98,6 +98,17 @@ LANES = {"customformat": "qualityprofile", "album": "library", "artist": "librar
          "collection": "library", "trackfile": "library", "config/naming": "library", "config/mediamanagement": "library",
          # Radarr: the availability delay is part of what a movie answers.
          "config/indexer": "library"}
+# Lanes that run before the others, a set at a time: how certificates are
+# checked is on the host's page, and with a quality that is none in the
+# database the originals cannot read the library or the settings.
+FIRST = ({"config/host"}, {"qualitydefinition"}, {"qualityprofile", "delayprofile", "releaseprofile", "autotagging", "customfilter",
+                                                 "metadataprofile", "notification", "metadata", "downloadclient"})
+
+
+def phase(lane: str) -> int:
+    return next((i for i, lanes in enumerate(FIRST) if lane in lanes), len(FIRST))
+
+
 # A save here starts a refresh: its answer is of before or during it, so only
 # what is read once it has ended is compared.
 LIBRARY = {"series", "movie", "artist", "album"}
@@ -797,6 +808,7 @@ class Group:
     pick: int = 0  # which item of the collection
     seed: bytes | None = None
     first: bool = True  # of its resource and kind
+    fresh: bool = False  # asked once for a fresh copy to start from
     limits: list = field(default_factory=list)  # found on the way: the case, and those at the limits it names
     next: int = 0
     total: int | None = None
@@ -968,6 +980,9 @@ class Runner:
         body = json.loads(group.seed)
         path = group.path
         before = self.collection(group)
+        if any(("<read>", 0) in b for b in before) and not group.fresh:
+            group.fresh = True
+            raise Lost("a list cannot be read after an earlier case")
 
         deleted: list[tuple[int, Answer] | None] = [None, None]
 
@@ -975,12 +990,7 @@ class Runner:
             answers = self.pair.ask("POST", path, case.body)
             if group.resource in LIBRARY:
                 self.settle()
-            for _ in range(40):
-                after = self.collection(group)
-                # A movie can be missing from the list for a moment.
-                if all(answers[i].status != 201 or after[i].keys() - before[i].keys() for i in (0, 1)):
-                    break
-                time.sleep(0.05)
+            after = self.collection(group)
             made = []
             for i in (0, 1):
                 new = [k for k in after[i] if k not in before[i]]
@@ -1325,17 +1335,16 @@ def compare(app: str, args, out: Path) -> dict:
             if wanted(group.resource):
                 lanes.setdefault(group.lane, []).append(group)
         every = [g for gs in lanes.values() for g in gs]
-        # The host's page alone and first: how certificates are checked is on it.
-        later = {k: lanes.pop(k) for k in list(lanes) if k != "config/host"} if "config/host" in lanes else {}
-        while lanes or later:
-            lanes, later = (lanes, later) if lanes else (later, {})
-            with ThreadPoolExecutor(THREADS) as pool:
-                left = list(pool.map(lambda gs: lane(runner, gs), sorted(lanes.values(), key=len, reverse=True)))
-            lanes = {gs[0].lane: gs for gs in left if gs}
-            if lanes:
-                requests += runner.pair.sides[0].sent
-                log(f"{app}: starting again for {', '.join(lanes)}, {time.monotonic() - began:.0f} s")
-                runner = fresh()
+        for number in range(len(FIRST) + 1):
+            now = {k: gs for k, gs in lanes.items() if phase(k) == number}
+            while now:
+                with ThreadPoolExecutor(THREADS) as pool:
+                    left = list(pool.map(lambda gs: lane(runner, gs), sorted(now.values(), key=len, reverse=True)))
+                now = {gs[0].lane: gs for gs in left if gs}
+                if now:
+                    requests += runner.pair.sides[0].sent
+                    log(f"{app}: starting again for {', '.join(now)}, {time.monotonic() - began:.0f} s")
+                    runner = fresh()
         acting: dict[str, list[Case]] = {}
         for case in reads:
             if ACTING.search(case.route):
