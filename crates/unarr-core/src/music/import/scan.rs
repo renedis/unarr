@@ -61,7 +61,16 @@ fn files_with_base_path(env: &DecisionEnv, folder: &str) -> Vec<TrackFile> {
 /// the disk lists, so that one file has one row. A row whose plain path is
 /// another's stays as it is.
 fn resolve_rows(env: &DecisionEnv, folder: &str) {
-    for f in files_with_base_path(env, folder) {
+    let prefix = format!("{}/", folder.trim_end_matches('/'));
+    let odd = env.db.call_blocking(move |conn| {
+        store::track_files_where(
+            conn,
+            "WHERE substr(f.path, 1, length(?1)) = ?1
+               AND (f.path LIKE '%//%' OR f.path LIKE '%/./%' OR f.path LIKE '%/../%') ORDER BY f.id",
+            [prefix],
+        )
+    });
+    for f in odd.unwrap_or_default() {
         let plain = crate::mediafiles::resolve_dots(&f.path).into_owned();
         if plain == f.path {
             continue;

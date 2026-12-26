@@ -84,7 +84,7 @@ const HANDLED_TABLES: &[&str] = &[
 /// The original's timestamp spelling (`2026-03-28 09:00:00Z`, with up to
 /// seven decimals) as Unarr's (`2026-03-28T09:00:00Z`, the decimals kept).
 fn ts(column: &str) -> String {
-    format!("replace(\"{column}\", ' ', 'T')")
+    format!("replace([{column}], ' ', 'T')")
 }
 
 /// The music tables, each copied whole: Unarr's table, its columns, and the
@@ -94,7 +94,8 @@ fn ts(column: &str) -> String {
 type TableCopy = (&'static str, &'static str, Vec<(&'static str, String)>);
 
 fn music_copies() -> Vec<TableCopy> {
-    let c = |s: &str| format!("\"{s}\"");
+    // Not in double quotes: SQLite reads those as text when no column has the name.
+    let c = |s: &str| format!("[{s}]");
     vec![
         (
             "MetadataProfiles",
@@ -106,7 +107,7 @@ fn music_copies() -> Vec<TableCopy> {
                 ("secondary_album_types", c("SecondaryAlbumTypes")),
                 (
                     "release_statuses",
-                    "coalesce(nullif(\"ReleaseStatuses\", ''), '[]')".into(),
+                    "coalesce(nullif([ReleaseStatuses], ''), '[]')".into(),
                 ),
             ],
         ),
@@ -141,9 +142,9 @@ fn music_copies() -> Vec<TableCopy> {
                 ("path", c("Path")),
                 ("monitored", c("Monitored")),
                 ("monitor_new_items", c("MonitorNewItems")),
-                ("quality_profile_id", "coalesce(\"QualityProfileId\", 0)".into()),
+                ("quality_profile_id", "coalesce([QualityProfileId], 0)".into()),
                 ("metadata_profile_id", c("MetadataProfileId")),
-                ("tags", "coalesce(\"Tags\", '[]')".into()),
+                ("tags", "coalesce([Tags], '[]')".into()),
                 ("added", ts("Added")),
                 ("add_options", c("AddOptions")),
                 ("last_info_sync", ts("LastInfoSync")),
@@ -208,7 +209,7 @@ fn music_copies() -> Vec<TableCopy> {
                 ("artist_metadata_id", c("ArtistMetadataId")),
                 ("title", c("Title")),
                 ("explicit", c("Explicit")),
-                ("track_file_id", "coalesce(\"TrackFileId\", 0)".into()),
+                ("track_file_id", "coalesce([TrackFileId], 0)".into()),
                 ("ratings", c("Ratings")),
                 ("duration", c("Duration")),
                 ("medium_number", c("MediumNumber")),

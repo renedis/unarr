@@ -28,6 +28,10 @@ an original (issue #9) is an entry of its own. How a version is cut:
   added, a tag twice on a series, a pending release that is no JSON). Its bad
   value is read as empty or, if it cannot do without, the row is left out; the
   log names it.
+- Sonarr, Radarr, Lidarr and Prowlarr: an original's database that lacks a
+  column Unarr needs, as a later version's may, stops the import with the
+  reason. In Lidarr the column's name was taken as the value of every row.
+  So does a library in which no series or movie can be read.
 - Sonarr, Radarr and Lidarr: when the root folder cannot be read, a rescan
   fails and keeps the files in the library. It forgot them.
 - Sonarr, Radarr and Lidarr: moving an item to another disk moves its links

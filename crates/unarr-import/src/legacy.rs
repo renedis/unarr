@@ -287,11 +287,15 @@ impl LegacyRow<'_> {
         }
     }
 
+    fn needed(&self, name: &str) -> anyhow::Result<usize> {
+        self.index(name)
+            .ok_or_else(|| rusqlite::Error::InvalidColumnName(name.to_string()))
+            .with_context(|| format!("{}.{name} is missing in this database", self.table))
+    }
+
     /// Required column.
     pub(crate) fn req<T: FromSql>(&self, name: &str) -> anyhow::Result<T> {
-        let i = self
-            .index(name)
-            .ok_or_else(|| anyhow::anyhow!("{}.{name} is missing in this database", self.table))?;
+        let i = self.needed(name)?;
         self.row
             .get::<_, T>(i)
             .with_context(|| format!("{}.{name}", self.table))
@@ -360,6 +364,7 @@ impl LegacyRow<'_> {
     /// A date the originals hold as a `DateTime`: a NULL reads as the first
     /// day of the year 1 there.
     pub(crate) fn timestamp_req(&self, name: &str) -> anyhow::Result<DateTime<Utc>> {
+        self.needed(name)?;
         Ok(self.timestamp(name)?.unwrap_or_else(|| {
             NaiveDate::from_ymd_opt(1, 1, 1)
                 .expect("a constant date")
@@ -381,7 +386,8 @@ impl LegacyRow<'_> {
 
 /// Run `SELECT * FROM table` and map every row. A row that cannot be read
 /// is left out with a warning: the originals start on such a database, and
-/// so does Unarr.
+/// so does Unarr. A column that is missing stops the import, and so does a
+/// library in which nothing can be read.
 pub(crate) fn read_table<T>(
     legacy: &Connection,
     table: &'static str,
@@ -420,6 +426,7 @@ fn read_rows<T>(
     let names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let mut rows = stmt.query([])?;
     let mut out = Vec::new();
+    let mut left_out = 0;
     while let Some(row) = rows.next()? {
         let row = LegacyRow {
             row,
@@ -429,9 +436,18 @@ fn read_rows<T>(
         };
         match map(&row) {
             Ok(read) => out.push(read),
-            Err(e) => tracing::warn!("{table} {}: row left out of the import: {e:#}", row.id()),
+            Err(e) if is_missing_column(&e) => return Err(e),
+            Err(e) => {
+                left_out += 1;
+                tracing::warn!("{table} {}: row left out of the import: {e:#}", row.id());
+            }
         }
     }
+    // Not a bad row or two, and an empty library would never be read again.
+    anyhow::ensure!(
+        !(out.is_empty() && left_out > 1 && ["Series", "Movies", "MovieMetadata"].contains(&table)),
+        "none of the {left_out} rows of {table} can be read"
+    );
     Ok(out)
 }
 
@@ -454,6 +470,11 @@ pub(crate) fn write_row(
         Err(e) => Err(e.context(what.to_string())),
         Ok(()) => Ok(tx.execute_batch("RELEASE import_row")?),
     }
+}
+
+/// A database of a version not known yet, not a bad row.
+fn is_missing_column(e: &anyhow::Error) -> bool {
+    matches!(e.downcast_ref(), Some(rusqlite::Error::InvalidColumnName(_)))
 }
 
 fn is_constraint(e: &anyhow::Error) -> bool {
@@ -757,6 +778,57 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    /// A renamed column is a version not known yet, not a bad row: the import
+    /// stops and leaves nothing behind, so that a later one can succeed.
+    #[test]
+    fn a_missing_column_stops_the_import() {
+        let renamed = [
+            ("sonarr/sonarr.db", "Series", "Path", "series"),
+            ("sonarr/sonarr.db", "Series", "Added", "series"),
+            ("radarr/radarr.db", "Movies", "Path", "movies"),
+            ("prowlarr/prowlarr.db", "Indexers", "Name", "providers"),
+            ("lidarr/lidarr.db", "Artists", "Path", "artists"),
+            ("lidarr/lidarr.db", "TrackFiles", "DateAdded", "artists"),
+        ];
+        for (rel, table, column, ours) in renamed {
+            let (_, personality, import) = FIXTURES.into_iter().find(|f| f.0 == rel).unwrap();
+            let dir = temp_dir("missing-column");
+            let copy = wal_copy(rel, &dir);
+            Connection::open(&copy)
+                .unwrap()
+                .execute_batch(&format!("ALTER TABLE {table} RENAME COLUMN {column} TO Renamed"))
+                .unwrap();
+            let db = Db::open_in_memory_for(personality).unwrap();
+            let e = import(&copy, &db).expect_err(&format!("{table}.{column}"));
+            assert!(format!("{e:#}").contains(column), "{e:#}");
+            let rows: i64 = db
+                .call_blocking(move |conn| {
+                    Ok(conn.query_row(&format!("SELECT count(*) FROM {ours}"), [], |r| r.get(0))?)
+                })
+                .unwrap();
+            assert_eq!(rows, 0, "{table}.{column}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// One bad row is left out even when it is the only one; a library in
+    /// which nothing can be read stops the import.
+    #[test]
+    fn a_library_in_which_nothing_can_be_read_stops_the_import() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE Series (Id INTEGER, Path TEXT); INSERT INTO Series VALUES (1, NULL)",
+        )
+        .unwrap();
+        let read = || read_library(&conn, "Series", |r| r.req::<String>("Path"));
+        assert!(read().unwrap().is_empty());
+        conn.execute("INSERT INTO Series VALUES (2, NULL)", []).unwrap();
+        assert!(read().is_err());
+        conn.execute("INSERT INTO Series VALUES (3, '/tv/A')", [])
+            .unwrap();
+        assert_eq!(read().unwrap(), ["/tv/A"]);
     }
 
     /// A row Unarr's constraints refuse is left out whole; the others stay.
