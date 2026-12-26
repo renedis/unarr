@@ -54,19 +54,7 @@ pub fn new_item_monitor(v: i64) -> &'static str {
     }
 }
 
-/// `MonitorTypes`, as a root folder's default names it.
-pub fn monitor_type(v: i64) -> &'static str {
-    match v {
-        1 => "future",
-        2 => "missing",
-        3 => "existing",
-        4 => "latest",
-        5 => "first",
-        6 => "none",
-        7 => "unknown",
-        _ => "all",
-    }
-}
+pub use unarr_core::music::manage::monitor_type_of as monitor_type;
 
 const COVER_TYPES: &[&str] = &[
     "unknown",

@@ -13,6 +13,7 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 **Fixed**
 
+- Lidarr: *Unmapped Files, Add missing* and the scheduled scan add the artists and albums the library does not have.
 - Prowlarr: a tag can be deleted. Every delete answered that the tag did not
   exist and kept it. A tag still used by an indexer, a notification, an
   indexer proxy or an application is refused, as in the original.

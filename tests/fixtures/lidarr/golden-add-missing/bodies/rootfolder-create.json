@@ -1,0 +1,11 @@
+{
+  "name": "Shelf",
+  "path": "/downloads/shelf",
+  "defaultMetadataProfileId": 1,
+  "defaultQualityProfileId": 3,
+  "defaultMonitorOption": "none",
+  "defaultNewItemMonitorOption": "none",
+  "defaultTags": [
+    1
+  ]
+}

@@ -1,0 +1,309 @@
+{
+ "id": "186348c3-6b6c-4c2e-9e8d-02addf4e291c",
+ "oldids": [],
+ "disambiguation": "",
+ "title": "Listen, Dream",
+ "aliases": [],
+ "type": "Single",
+ "secondarytypes": [],
+ "releasedate": "2019-11-22",
+ "artistid": "26e149d7-98bb-4d47-aa14-2030b1824376",
+ "rating": {
+  "Count": 0,
+  "Value": null
+ },
+ "links": [],
+ "genres": [
+  "Ambient"
+ ],
+ "images": [
+  {
+   "CoverType": "Cover",
+   "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/183eaa23-2856-4948-b3f4-a5228d23b3e0/25557259820-1200.jpg",
+   "remoteUrl": "https://coverartarchive.org/release/183eaa23-2856-4948-b3f4-a5228d23b3e0/25557259820-1200.jpg"
+  }
+ ],
+ "Releases": [
+  {
+   "Id": "183eaa23-2856-4948-b3f4-a5228d23b3e0",
+   "OldIds": [],
+   "Title": "Listen, Dream",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "[Worldwide]"
+   ],
+   "Label": [
+    "Superposition.world"
+   ],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "Digital Media"
+    }
+   ],
+   "ReleaseDate": "2019-11-22",
+   "TrackCount": 4,
+   "Tracks": [
+    {
+     "Id": "2434ec46-5a4b-4f42-8991-59ca3a49b934",
+     "OldIds": [],
+     "ArtistId": "26e149d7-98bb-4d47-aa14-2030b1824376",
+     "RecordingId": "f5c12689-74e8-445c-ac80-ff8633ca485b",
+     "OldRecordingIds": [],
+     "TrackName": "Listen",
+     "TrackNumber": "1",
+     "TrackPosition": 1,
+     "DurationMs": 972000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "136156ab-f0be-4e32-adc6-fad4ad8176a2",
+     "OldIds": [],
+     "ArtistId": "26e149d7-98bb-4d47-aa14-2030b1824376",
+     "RecordingId": "bf1bb9f3-d554-4904-9bc1-f70ce7bda55b",
+     "OldRecordingIds": [],
+     "TrackName": "Dream",
+     "TrackNumber": "2",
+     "TrackPosition": 2,
+     "DurationMs": 331413,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "9e6eb5eb-39be-4988-9f2f-738ff2063a92",
+     "OldIds": [],
+     "ArtistId": "26e149d7-98bb-4d47-aa14-2030b1824376",
+     "RecordingId": "eff3436d-a1f8-4d68-8829-1bb9436863fd",
+     "OldRecordingIds": [],
+     "TrackName": "Listen (instrumental)",
+     "TrackNumber": "3",
+     "TrackPosition": 3,
+     "DurationMs": 972000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "74ebb185-3151-4706-8df4-37bab0c1293e",
+     "OldIds": [],
+     "ArtistId": "26e149d7-98bb-4d47-aa14-2030b1824376",
+     "RecordingId": "d9497c81-04c4-4148-8f03-bc74f7f2ea03",
+     "OldRecordingIds": [],
+     "TrackName": "Dream (instrumental)",
+     "TrackNumber": "4",
+     "TrackPosition": 4,
+     "DurationMs": 331400,
+     "MediumNumber": 1
+    }
+   ]
+  }
+ ],
+ "overview": null,
+ "artists": [
+  {
+   "artistaliases": [],
+   "artistname": "Alan Watts",
+   "disambiguation": "",
+   "genres": [],
+   "id": "26e149d7-98bb-4d47-aa14-2030b1824376",
+   "images": [],
+   "links": [
+    {
+     "target": "https://www.discogs.com/artist/239965",
+     "type": "discogs"
+    },
+    {
+     "target": "http://viaf.org/viaf/2478279",
+     "type": "viaf"
+    },
+    {
+     "target": "https://www.wikidata.org/wiki/Q354867",
+     "type": "wikidata"
+    },
+    {
+     "target": "https://d-nb.info/gnd/118629506",
+     "type": "d-nb"
+    },
+    {
+     "target": "https://nla.gov.au/anbd.aut-an36526726",
+     "type": "gov"
+    },
+    {
+     "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+     "type": "amazon"
+    },
+    {
+     "target": "https://www.amazon.co.uk/-/e/B000AP7NRS",
+     "type": "amazon"
+    },
+    {
+     "target": "https://www.last.fm/music/Alan+Watts",
+     "type": "last"
+    },
+    {
+     "target": "https://rateyourmusic.com/artist/alan-watts",
+     "type": "rateyourmusic"
+    },
+    {
+     "target": "https://www.whosampled.com/Alan-Watts/",
+     "type": "whosampled"
+    },
+    {
+     "target": "https://www.musik-sammler.de/artist/alan-watts/",
+     "type": "musik-sammler"
+    },
+    {
+     "target": "https://www.bbc.co.uk/music/artists/26e149d7-98bb-4d47-aa14-2030b1824376",
+     "type": "bbc"
+    },
+    {
+     "target": "https://www.allmusic.com/artist/mn0000511069",
+     "type": "allmusic"
+    },
+    {
+     "target": "https://open.spotify.com/artist/2CCcoAwiAwpIs1hcsqkk3b",
+     "type": "spotify"
+    },
+    {
+     "target": "https://books.apple.com/us/author/id2021996",
+     "type": "apple"
+    },
+    {
+     "target": "https://www.deezer.com/artist/1300870",
+     "type": "deezer"
+    },
+    {
+     "target": "https://alanwatts.org/",
+     "type": "alanwatts"
+    },
+    {
+     "target": "https://tidal.com/artist/4125033",
+     "type": "tidal"
+    },
+    {
+     "target": "https://www.songkick.com/artists/109591",
+     "type": "songkick"
+    },
+    {
+     "target": "https://www.beatport.com/artist/alan-watts/641927",
+     "type": "beatport"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1026377000",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1015690554",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1562868377",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1279524148",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1151282249",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1015691582",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/1264835656",
+     "type": "apple"
+    },
+    {
+     "target": "https://music.apple.com/us/artist/2021996",
+     "type": "apple"
+    },
+    {
+     "target": "https://www.worldcat.org/identities/lccn-n80002299/",
+     "type": "worldcat"
+    },
+    {
+     "target": "https://ci.nii.ac.jp/author/DA00168337",
+     "type": "ac"
+    },
+    {
+     "target": "https://id.ndl.go.jp/auth/ndlna/00460314",
+     "type": "go"
+    },
+    {
+     "target": "http://id.loc.gov/authorities/names/n80002299",
+     "type": "loc"
+    },
+    {
+     "target": "https://www.bandsintown.com/a/166315",
+     "type": "bandsintown"
+    },
+    {
+     "target": "https://www.45cat.com/vinyl/artist/alan-watts",
+     "type": "45cat"
+    },
+    {
+     "target": "https://www.discogs.com/artist/3192839",
+     "type": "discogs"
+    },
+    {
+     "target": "https://www.discogs.com/artist/5157184",
+     "type": "discogs"
+    },
+    {
+     "target": "https://www.discogs.com/artist/5286949",
+     "type": "discogs"
+    },
+    {
+     "target": "https://www.discogs.com/artist/7822951",
+     "type": "discogs"
+    },
+    {
+     "target": "https://openlibrary.org/authors/OL422625A",
+     "type": "openlibrary"
+    },
+    {
+     "target": "https://alanwatts.com/",
+     "type": "alanwatts"
+    },
+    {
+     "target": "https://www.facebook.com/AlanWattsAuthor",
+     "type": "facebook"
+    },
+    {
+     "target": "https://id.oclc.org/worldcat/entity/E39PBJxmCRfqXmMdpvGqW7QQbd",
+     "type": "oclc"
+    },
+    {
+     "target": "https://catalogue.bnf.fr/ark:/12148/cb11928938c",
+     "type": "bnf"
+    },
+    {
+     "target": "https://www.imdb.com/name/nm3687362/",
+     "type": "imdb"
+    },
+    {
+     "target": "http://snaccooperative.org/ark:/99166/w670960w",
+     "type": "snaccooperative"
+    },
+    {
+     "target": "https://upload.wikimedia.org/wikipedia/en/9/97/Alan_Watts.png",
+     "type": "wikimedia"
+    }
+   ],
+   "oldids": [],
+   "overview": null,
+   "rating": {
+    "Count": 0,
+    "Value": null
+   },
+   "sortname": "Watts, Alan",
+   "status": "ended",
+   "type": "Person"
+  }
+ ],
+ "releasestatuses": [
+  "Official"
+ ]
+}

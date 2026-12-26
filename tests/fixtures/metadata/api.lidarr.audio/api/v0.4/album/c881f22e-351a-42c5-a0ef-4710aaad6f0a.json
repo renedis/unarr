@@ -1,0 +1,281 @@
+{
+ "id": "c881f22e-351a-42c5-a0ef-4710aaad6f0a",
+ "oldids": [],
+ "disambiguation": "",
+ "title": "Forever",
+ "aliases": [],
+ "type": "Album",
+ "secondarytypes": [],
+ "releasedate": "2022-05-20",
+ "artistid": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+ "rating": {
+  "Count": 0,
+  "Value": null
+ },
+ "links": [],
+ "genres": [],
+ "images": [
+  {
+   "CoverType": "Cover",
+   "Url": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/0a40bd57-9fd5-436f-a718-0af93575c4a6/32620069673-1200.jpg",
+   "remoteUrl": "https://coverartarchive.org/release/0a40bd57-9fd5-436f-a718-0af93575c4a6/32620069673-1200.jpg"
+  }
+ ],
+ "Releases": [
+  {
+   "Id": "0a40bd57-9fd5-436f-a718-0af93575c4a6",
+   "OldIds": [],
+   "Title": "Forever",
+   "Status": "Official",
+   "Disambiguation": "",
+   "Country": [
+    "[Worldwide]"
+   ],
+   "Label": [],
+   "Media": [
+    {
+     "Position": 1,
+     "Name": "",
+     "Format": "Digital Media"
+    }
+   ],
+   "ReleaseDate": "2022-05-20",
+   "TrackCount": 14,
+   "Tracks": [
+    {
+     "Id": "5296a41f-4370-4e20-857d-38f12e041a7a",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "765c5be5-8c3f-478c-b7cc-d9d7e85f0b18",
+     "OldRecordingIds": [],
+     "TrackName": "The Shore",
+     "TrackNumber": "1",
+     "TrackPosition": 1,
+     "DurationMs": 180000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "7a8b5b0e-6046-4b58-93ea-3325ea2db27b",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "5025ceed-e5ca-4f60-b966-92ff82a7f7d5",
+     "OldRecordingIds": [],
+     "TrackName": "Far Away",
+     "TrackNumber": "2",
+     "TrackPosition": 2,
+     "DurationMs": 209000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "15e402e6-94f9-4d28-90af-c5b278528bcf",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "527d18fd-3c8d-48c9-aac3-f12610632637",
+     "OldRecordingIds": [],
+     "TrackName": "Moments",
+     "TrackNumber": "3",
+     "TrackPosition": 3,
+     "DurationMs": 185000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "8302df1f-b89f-4cc7-b09c-14cf198193af",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "f0fed9b4-8e04-4495-87e4-935fcb306324",
+     "OldRecordingIds": [],
+     "TrackName": "Rise Up",
+     "TrackNumber": "4",
+     "TrackPosition": 4,
+     "DurationMs": 171000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "476d14e3-3c54-4a42-bf56-0c16050c347f",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "922cca4f-84a1-42ca-b409-9286b16276ca",
+     "OldRecordingIds": [],
+     "TrackName": "Forever",
+     "TrackNumber": "5",
+     "TrackPosition": 5,
+     "DurationMs": 198000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "d7d72699-5131-4ba6-95d1-3c59aee4a564",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "2ac3a334-357f-48ee-aad4-7feb700550a6",
+     "OldRecordingIds": [],
+     "TrackName": "Daylight",
+     "TrackNumber": "6",
+     "TrackPosition": 6,
+     "DurationMs": 191000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "76d82a43-eee7-4f5e-9392-2d6b0198cb9b",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "d0463188-5e47-4cba-8804-4d6716321b71",
+     "OldRecordingIds": [],
+     "TrackName": "Echo of Joy",
+     "TrackNumber": "7",
+     "TrackPosition": 7,
+     "DurationMs": 221000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "3b3691cf-c1a3-4138-8701-37d1ad270d97",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "d9ffa4a8-5d48-4689-89c8-d170f210fdc8",
+     "OldRecordingIds": [],
+     "TrackName": "Breathe Again",
+     "TrackNumber": "8",
+     "TrackPosition": 8,
+     "DurationMs": 158000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "d4a12b94-efdd-440b-b954-039b5f646e72",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "03146fa0-11de-4c7e-a6f1-1d6ea2b8e114",
+     "OldRecordingIds": [],
+     "TrackName": "Aquiver",
+     "TrackNumber": "9",
+     "TrackPosition": 9,
+     "DurationMs": 213000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "8bc4ef6d-5d20-44de-80f7-41267d44863e",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "068a06b4-3dd5-4871-91b8-da76629f6ca5",
+     "OldRecordingIds": [],
+     "TrackName": "There She Goes",
+     "TrackNumber": "10",
+     "TrackPosition": 10,
+     "DurationMs": 198000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "86266055-53ba-4767-91b6-3d5bf0a051cd",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "52fca5be-8791-46f4-9b0b-27ca8c2d2929",
+     "OldRecordingIds": [],
+     "TrackName": "Someone Else's Eyes",
+     "TrackNumber": "11",
+     "TrackPosition": 11,
+     "DurationMs": 216000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "65ff0ba9-c716-4c47-9ef5-47a81d267ac9",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "56d3fb43-4d82-475e-93c6-889012cce88a",
+     "OldRecordingIds": [],
+     "TrackName": "Under Blue Skies",
+     "TrackNumber": "12",
+     "TrackPosition": 12,
+     "DurationMs": 199000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "8b9d24bf-2b05-44d6-b193-d26faa855e77",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "7fb35420-b9d6-489d-9cb3-464dc7738f19",
+     "OldRecordingIds": [],
+     "TrackName": "Far Away (Acoustic Version)",
+     "TrackNumber": "13",
+     "TrackPosition": 13,
+     "DurationMs": 236000,
+     "MediumNumber": 1
+    },
+    {
+     "Id": "59f90abb-0817-4b1f-af18-a7e6b67f3be8",
+     "OldIds": [],
+     "ArtistId": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+     "RecordingId": "79659ea0-4039-4f87-a21f-6e93cb349704",
+     "OldRecordingIds": [],
+     "TrackName": "Echo of Joy (Stereoact Remix)",
+     "TrackNumber": "14",
+     "TrackPosition": 14,
+     "DurationMs": 188000,
+     "MediumNumber": 1
+    }
+   ]
+  }
+ ],
+ "overview": null,
+ "artists": [
+  {
+   "artistaliases": [],
+   "artistname": "WHALE CITY",
+   "disambiguation": "",
+   "genres": [
+    "Alternative Pop",
+    "Pop",
+    "Power Pop"
+   ],
+   "id": "ba73fa93-fbf0-4f54-8cf6-53edce40271f",
+   "images": [],
+   "links": [
+    {
+     "target": "https://wearewhalecity.com/",
+     "type": "wearewhalecity"
+    },
+    {
+     "target": "https://www.facebook.com/whalecitymusic",
+     "type": "facebook"
+    },
+    {
+     "target": "https://www.youtube.com/channel/UCi6LQJ_l1aZrpMgQLLpsa_w",
+     "type": "youtube"
+    },
+    {
+     "target": "https://www.instagram.com/whalecitymusic/",
+     "type": "instagram"
+    },
+    {
+     "target": "https://open.spotify.com/artist/3ldwrMVcnEUj8MzkuZ3r5N",
+     "type": "spotify"
+    },
+    {
+     "target": "https://itunes.apple.com/us/artist/id1436549348",
+     "type": "apple"
+    },
+    {
+     "target": "https://soundcloud.com/whalecity-music",
+     "type": "soundcloud"
+    },
+    {
+     "target": "https://www.backstagepro.de/whale-city",
+     "type": "backstagepro"
+    },
+    {
+     "target": "https://www.songkick.com/artists/9886104",
+     "type": "songkick"
+    }
+   ],
+   "oldids": [],
+   "overview": null,
+   "rating": {
+    "Count": 0,
+    "Value": null
+   },
+   "sortname": "Whale City",
+   "status": "active",
+   "type": "Group"
+  }
+ ],
+ "releasestatuses": [
+  "Official"
+ ]
+}

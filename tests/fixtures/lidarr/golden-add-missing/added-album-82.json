@@ -1,0 +1,583 @@
+{
+  "body": [
+    {
+      "albumType": "Album",
+      "anyReleaseOk": true,
+      "artist": {
+        "added": "2026-03-07T15:41:04Z",
+        "artistName": "The Glove",
+        "artistType": "Group",
+        "cleanName": "theglove",
+        "disambiguation": "",
+        "discogsId": 0,
+        "ended": true,
+        "foreignArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+        "genres": [
+          "New Wave",
+          "Rock",
+          "Synth-Pop",
+          "Electronic"
+        ],
+        "id": 82,
+        "images": [],
+        "lastAlbum": null,
+        "links": [
+          {
+            "name": "wikipedia",
+            "url": "https://en.wikipedia.org/wiki/The_Glove"
+          },
+          {
+            "name": "myspace",
+            "url": "https://myspace.com/thegl0ve"
+          },
+          {
+            "name": "discogs",
+            "url": "https://www.discogs.com/artist/136501"
+          },
+          {
+            "name": "theglove",
+            "url": "http://www.theglove.de/"
+          },
+          {
+            "name": "wikidata",
+            "url": "https://www.wikidata.org/wiki/Q182815"
+          },
+          {
+            "name": "rateyourmusic",
+            "url": "https://rateyourmusic.com/artist/the_glove"
+          }
+        ],
+        "metadataProfileId": 1,
+        "monitorNewItems": "all",
+        "monitored": true,
+        "nextAlbum": null,
+        "path": "/music/The Glove",
+        "qualityProfileId": 2,
+        "ratings": {
+          "value": 9.3,
+          "votes": 3
+        },
+        "sortName": "glove",
+        "status": "ended",
+        "tadbId": 0,
+        "tags": []
+      },
+      "artistId": 82,
+      "disambiguation": "",
+      "duration": 7447557,
+      "foreignAlbumId": "6e111039-2375-33a1-8625-f63d2b293bf0",
+      "genres": [
+        "New Wave",
+        "Electronic",
+        "Rock",
+        "Synth-Pop",
+        "Post-Punk",
+        "Psychedelic Rock"
+      ],
+      "id": 271,
+      "images": [
+        {
+          "coverType": "cover",
+          "extension": ".jpg",
+          "remoteUrl": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/5758bc88-ee7c-4ba9-9882-da5b6fa80610/46537672686-1200.jpg",
+          "url": "/MediaCover/Albums/271/cover.jpg"
+        },
+        {
+          "coverType": "disc",
+          "extension": ".jpg",
+          "remoteUrl": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/660d4dbb-fe1a-4947-82cf-29f836ac94a5/18654006375-1200.jpg",
+          "url": "/MediaCover/Albums/271/disc.jpg"
+        }
+      ],
+      "links": [
+        {
+          "name": "discogs",
+          "url": "https://www.discogs.com/master/32291"
+        },
+        {
+          "name": "wikidata",
+          "url": "https://www.wikidata.org/wiki/Q509867"
+        }
+      ],
+      "media": [
+        {
+          "mediumFormat": "CD",
+          "mediumName": "",
+          "mediumNumber": 1
+        },
+        {
+          "mediumFormat": "CD",
+          "mediumName": "Rarities 1983",
+          "mediumNumber": 2
+        }
+      ],
+      "mediumCount": 2,
+      "monitored": true,
+      "overview": "",
+      "profileId": 0,
+      "ratings": {
+        "value": 8.5,
+        "votes": 4
+      },
+      "releaseDate": "1983-08-23T00:00:00Z",
+      "releases": [
+        {
+          "albumId": 271,
+          "country": [
+            "United States"
+          ],
+          "disambiguation": "Record Store Day 2013 - 3500 copies",
+          "duration": 2590000,
+          "foreignReleaseId": "122265ea-80a9-41f0-946c-aee286d252bc",
+          "format": "12\" Vinyl",
+          "id": 3414,
+          "label": [
+            "Rhino"
+          ],
+          "media": [
+            {
+              "mediumFormat": "12\" Vinyl",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 10
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United Kingdom"
+          ],
+          "disambiguation": "",
+          "duration": 2591000,
+          "foreignReleaseId": "5758bc88-ee7c-4ba9-9882-da5b6fa80610",
+          "format": "12\" Vinyl",
+          "id": 3415,
+          "label": [
+            "Wonderland"
+          ],
+          "media": [
+            {
+              "mediumFormat": "12\" Vinyl",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 10
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "Germany"
+          ],
+          "disambiguation": "",
+          "duration": 3517996,
+          "foreignReleaseId": "32be103e-c6bd-37fc-8c2a-456312b65559",
+          "format": "CD",
+          "id": 3416,
+          "label": [
+            "Metronome"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 13
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United States"
+          ],
+          "disambiguation": "",
+          "duration": 2562000,
+          "foreignReleaseId": "d12a9ffa-db5e-45c4-bbaf-b4d559f61289",
+          "format": "Cassette",
+          "id": 3417,
+          "label": [
+            "Rough Trade"
+          ],
+          "media": [
+            {
+              "mediumFormat": "Cassette",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Promotion",
+          "title": "Blue Sunshine",
+          "trackCount": 10
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United States"
+          ],
+          "disambiguation": "blue vinyl",
+          "duration": 2590000,
+          "foreignReleaseId": "009ac136-c79b-4736-8c86-d2774cfe3175",
+          "format": "12\" Vinyl",
+          "id": 3418,
+          "label": [
+            "Rough Trade America"
+          ],
+          "media": [
+            {
+              "mediumFormat": "12\" Vinyl",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 10
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United States"
+          ],
+          "disambiguation": "",
+          "duration": 3524128,
+          "foreignReleaseId": "660d4dbb-fe1a-4947-82cf-29f836ac94a5",
+          "format": "CD",
+          "id": 3419,
+          "label": [
+            "Rough Trade"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 13
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United States"
+          ],
+          "disambiguation": "Deluxe Edition",
+          "duration": 7447557,
+          "foreignReleaseId": "fa9ff36d-0c94-34d5-a128-09510042c50c",
+          "format": "2xCD",
+          "id": 3420,
+          "label": [
+            "Rhino"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            },
+            {
+              "mediumFormat": "CD",
+              "mediumName": "Rarities 1983",
+              "mediumNumber": 2
+            }
+          ],
+          "mediumCount": 2,
+          "monitored": true,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 31
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United Kingdom"
+          ],
+          "disambiguation": "",
+          "duration": 3517996,
+          "foreignReleaseId": "f57f9f3c-7d9f-494a-9717-137076fa8d7e",
+          "format": "CD",
+          "id": 3421,
+          "label": [
+            "Polydor"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 13
+        },
+        {
+          "albumId": 271,
+          "country": [
+            "United Kingdom"
+          ],
+          "disambiguation": "Deluxe Edition",
+          "duration": 7447557,
+          "foreignReleaseId": "06981351-86dc-44ad-9781-57e060653528",
+          "format": "2xCD",
+          "id": 3422,
+          "label": [
+            "Polydor"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            },
+            {
+              "mediumFormat": "CD",
+              "mediumName": "Rarities 1983",
+              "mediumNumber": 2
+            }
+          ],
+          "mediumCount": 2,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 31
+        },
+        {
+          "albumId": 271,
+          "country": [],
+          "disambiguation": "",
+          "duration": 3801199,
+          "foreignReleaseId": "676df57f-0188-44c4-8c84-15919a9433f2",
+          "format": "CD",
+          "id": 3423,
+          "label": [
+            "Rhino",
+            "Wonderland"
+          ],
+          "media": [
+            {
+              "mediumFormat": "CD",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Blue Sunshine",
+          "trackCount": 15
+        }
+      ],
+      "secondaryTypes": [],
+      "statistics": {
+        "percentOfTracks": 0,
+        "sizeOnDisk": 0,
+        "totalTrackCount": 31,
+        "trackCount": 31,
+        "trackFileCount": 0
+      },
+      "title": "Blue Sunshine"
+    },
+    {
+      "albumType": "Single",
+      "anyReleaseOk": true,
+      "artist": {
+        "added": "2026-03-07T15:41:04Z",
+        "artistName": "The Glove",
+        "artistType": "Group",
+        "cleanName": "theglove",
+        "disambiguation": "",
+        "discogsId": 0,
+        "ended": true,
+        "foreignArtistId": "bc91f8af-a6e5-46f3-b239-b5b1c390e535",
+        "genres": [
+          "New Wave",
+          "Rock",
+          "Synth-Pop",
+          "Electronic"
+        ],
+        "id": 82,
+        "images": [],
+        "lastAlbum": null,
+        "links": [
+          {
+            "name": "wikipedia",
+            "url": "https://en.wikipedia.org/wiki/The_Glove"
+          },
+          {
+            "name": "myspace",
+            "url": "https://myspace.com/thegl0ve"
+          },
+          {
+            "name": "discogs",
+            "url": "https://www.discogs.com/artist/136501"
+          },
+          {
+            "name": "theglove",
+            "url": "http://www.theglove.de/"
+          },
+          {
+            "name": "wikidata",
+            "url": "https://www.wikidata.org/wiki/Q182815"
+          },
+          {
+            "name": "rateyourmusic",
+            "url": "https://rateyourmusic.com/artist/the_glove"
+          }
+        ],
+        "metadataProfileId": 1,
+        "monitorNewItems": "all",
+        "monitored": true,
+        "nextAlbum": null,
+        "path": "/music/The Glove",
+        "qualityProfileId": 2,
+        "ratings": {
+          "value": 9.3,
+          "votes": 3
+        },
+        "sortName": "glove",
+        "status": "ended",
+        "tadbId": 0,
+        "tags": []
+      },
+      "artistId": 82,
+      "disambiguation": "",
+      "duration": 0,
+      "foreignAlbumId": "d1934cfb-0a49-47ea-b6c1-e1af0685b549",
+      "genres": [
+        "Electronic",
+        "Post-Punk",
+        "Rock",
+        "Synth-Pop"
+      ],
+      "id": 2013,
+      "images": [
+        {
+          "coverType": "cover",
+          "extension": ".jpg",
+          "remoteUrl": "https://images.lidarr.audio/cache/https://coverartarchive.org/release/621dc1dc-f19e-4ba2-a68b-14f6323d1188/46690261738-1200.jpg",
+          "url": "/MediaCover/Albums/2013/cover.jpg"
+        }
+      ],
+      "links": [
+        {
+          "name": "discogs",
+          "url": "https://www.discogs.com/master/32288"
+        },
+        {
+          "name": "wikidata",
+          "url": "https://www.wikidata.org/wiki/Q6547244"
+        }
+      ],
+      "media": [
+        {
+          "mediumFormat": "7\" Vinyl",
+          "mediumName": "",
+          "mediumNumber": 1
+        }
+      ],
+      "mediumCount": 1,
+      "monitored": true,
+      "overview": "",
+      "profileId": 0,
+      "ratings": {
+        "value": 10.0,
+        "votes": 1
+      },
+      "releaseDate": "1983-08-09T00:00:00Z",
+      "releases": [
+        {
+          "albumId": 2013,
+          "country": [
+            "United Kingdom"
+          ],
+          "disambiguation": "",
+          "duration": 1015000,
+          "foreignReleaseId": "621dc1dc-f19e-4ba2-a68b-14f6323d1188",
+          "format": "12\" Vinyl",
+          "id": 14901,
+          "label": [
+            "Wonderland"
+          ],
+          "media": [
+            {
+              "mediumFormat": "12\" Vinyl",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": false,
+          "status": "Official",
+          "title": "Like an Animal",
+          "trackCount": 3
+        },
+        {
+          "albumId": 2013,
+          "country": [
+            "United Kingdom"
+          ],
+          "disambiguation": "",
+          "duration": 0,
+          "foreignReleaseId": "90df8b57-575a-44f9-bcaa-fa23ff1fd88b",
+          "format": "7\" Vinyl",
+          "id": 14902,
+          "label": [
+            "Polydor",
+            "Wonderland"
+          ],
+          "media": [
+            {
+              "mediumFormat": "7\" Vinyl",
+              "mediumName": "",
+              "mediumNumber": 1
+            }
+          ],
+          "mediumCount": 1,
+          "monitored": true,
+          "status": "Official",
+          "title": "Like an Animal",
+          "trackCount": 2
+        }
+      ],
+      "secondaryTypes": [],
+      "statistics": {
+        "percentOfTracks": 100,
+        "sizeOnDisk": 37374,
+        "totalTrackCount": 2,
+        "trackCount": 2,
+        "trackFileCount": 2
+      },
+      "title": "Like an Animal"
+    }
+  ],
+  "recordedAt": "2026-12-26T08:39:34Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/album?artistId=82"
+  },
+  "status": 200
+}

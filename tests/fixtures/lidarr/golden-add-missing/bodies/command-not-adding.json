@@ -1,0 +1,10 @@
+{
+  "name": "RescanFolders",
+  "folders": [
+    "/music/Alan Watts",
+    "/music/The La’s",
+    "/music/The Glove"
+  ],
+  "filter": "matched",
+  "addNewArtists": false
+}

@@ -157,6 +157,31 @@ impl AlbumResource {
     }
 }
 
+/// `Guid.TryParse` then `ToString()`.
+pub fn uuid_text(s: &str) -> Option<String> {
+    let t = s.trim_matches(['{', '}', '(', ')']);
+    let hex: String = t.chars().filter(|c| *c != '-').collect();
+    if hex.len() != 32 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    if t.contains('-')
+        && ![8, 13, 18, 23]
+            .iter()
+            .all(|&i| t.as_bytes().get(i) == Some(&b'-'))
+    {
+        return None;
+    }
+    let h = hex.to_lowercase();
+    Some(format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    ))
+}
+
 /// The date part of a `DateTime?` as the server writes it.
 fn date(s: Option<&str>) -> Option<NaiveDate> {
     let s = s?;

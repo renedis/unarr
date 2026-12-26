@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 
-use super::library::{DbLibrary, NoRemote};
+use super::library::{DbLibrary, NoRemote, ServerAlbums};
 use super::local::{MusicLocalTrack, TrackDecision, TrackRejection};
 use crate::db::Db;
 use crate::decision::upgradable::{compare_model, compare_revision};
@@ -16,10 +16,11 @@ use crate::downloadclients::DownloadClientItem;
 use crate::model::{QualityModel, QualityProfile};
 use crate::music::decision::{history_event, quality_of};
 use crate::music::fingerprint::{AcoustIdClient, AllowFingerprinting, Fpcalc};
-use crate::music::identification::candidates::Overrides;
+use crate::music::identification::candidates::{Overrides, RemoteAlbums};
 use crate::music::identification::filename::FilenameInfo;
 use crate::music::identification::model::{LocalAlbumRelease, LocalTrack};
 use crate::music::identification::service::{identify, Config, Fingerprints, NoFingerprints, Sources};
+use crate::music::metadata::LidarrMetadata;
 use crate::music::parser::{parse_album_title, ParsedAlbumInfo};
 use crate::music::store::{self, Artist};
 use crate::store::config::MediaManagementConfig;
@@ -41,6 +42,9 @@ pub struct DecisionConfig {
     pub single_release: bool,
     pub include_existing: bool,
     pub add_new_artists: bool,
+    /// The filter the metadata server is asked under, when `filter` keeps
+    /// more files: a group with none this one keeps is not asked about.
+    pub server_filter: Option<FilterFiles>,
 }
 
 /// `IdentificationOverrides`, by the library's ids.
@@ -59,6 +63,8 @@ pub struct DecisionEnv {
     pub acoustid: Option<AcoustIdClient>,
     pub fpcalc: Option<Fpcalc>,
     pub allow_fingerprinting: AllowFingerprinting,
+    /// The metadata server, asked only by a scan that adds artists.
+    pub metadata: Option<LidarrMetadata>,
     pub config: MediaManagementConfig,
     /// Tag writing's settings (`WriteAudioTags`, scrubbing, covers).
     pub tags: crate::music::import::retag::TagSettings,
@@ -312,10 +318,23 @@ pub fn import_decisions(
             }),
             _ => Box::new(NoFingerprints),
         };
+    let remote: Box<dyn RemoteAlbums + '_> = match (&env.metadata, tokio::runtime::Handle::try_current()) {
+        (Some(metadata), Ok(handle)) if config.add_new_artists => {
+            let only = config
+                .server_filter
+                .filter(|f| *f != config.filter)
+                .map(|filter| {
+                    let paths = tracks.iter().map(|t| t.local.path.clone()).collect();
+                    filter_unchanged(&env.db, paths, filter).into_iter().collect()
+                });
+            Box::new(ServerAlbums::new(&library, metadata.clone(), handle, only))
+        }
+        _ => Box::new(NoRemote),
+    };
     let read_tags = |p: &str| crate::music::tags::read_tags(Path::new(p));
     let sources = Sources {
         library: &library,
-        remote: &NoRemote,
+        remote: remote.as_ref(),
         fingerprints: fingerprints.as_ref(),
         augment: &FilenameInfo,
         read_tags: &read_tags,
@@ -721,8 +740,9 @@ fn album_specifications(
     } else if config.new_download && !item.track_mapping.mb_extra.is_empty() {
         out.push(TrackRejection::permanent("Has missing tracks"));
     }
-    // ReleaseWantedSpecification
-    if !(release.monitored || any_release_ok) {
+    // ReleaseWantedSpecification; `MapAlbum` lets any release of an album
+    // the library does not have do.
+    if !(release.monitored || any_release_ok || release.album_id == 0) {
         out.push(TrackRejection::permanent("Album release not requested"));
     }
     out

@@ -84,9 +84,9 @@ pub async fn broadcast_import(state: &AppState, e: &MusicImportEvent) {
         // artist's does, once for the artist.
         MusicImportEvent::ArtistRenamed { artist_id, .. } => artist_updated(state, *artist_id).await,
         MusicImportEvent::AlbumImported(ev) => artist_updated(state, ev.artist_id).await,
-        MusicImportEvent::ArtistScanned { artist_id } | MusicImportEvent::ArtistUpdated { artist_id } => {
-            artist_updated(state, *artist_id).await
-        }
+        MusicImportEvent::ArtistScanned { artist_id }
+        | MusicImportEvent::ArtistAdded { artist_id }
+        | MusicImportEvent::ArtistUpdated { artist_id } => artist_updated(state, *artist_id).await,
         MusicImportEvent::AlbumUpdated { album_id } => album_updated(state, *album_id).await,
         // The albums' controller does not tell the UI of a deletion; the
         // artist's tells it the artist changed, then that it is gone.

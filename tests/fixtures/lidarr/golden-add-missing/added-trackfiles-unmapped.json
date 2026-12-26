@@ -1,0 +1,68 @@
+{
+  "body": [
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43929,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/02.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18337
+    },
+    {
+      "albumId": 0,
+      "artistId": 0,
+      "customFormatScore": 0,
+      "dateAdded": "2026-12-26T08:39:10Z",
+      "id": 43930,
+      "mediaInfo": {
+        "audioBitRate": "128 kbps",
+        "audioBits": "",
+        "audioChannels": 1,
+        "audioCodec": "MP3",
+        "audioSampleRate": "44.1kHz"
+      },
+      "path": "/music/The Glove/Sessions/01.mp3",
+      "quality": {
+        "quality": {
+          "id": 22,
+          "name": "MP3-128"
+        },
+        "revision": {
+          "isRepack": false,
+          "real": 0,
+          "version": 1
+        }
+      },
+      "qualityCutoffNotMet": false,
+      "qualityWeight": 14,
+      "size": 18329
+    }
+  ],
+  "recordedAt": "2026-12-26T08:39:34Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/trackfile?unmapped=true"
+  },
+  "status": 200
+}

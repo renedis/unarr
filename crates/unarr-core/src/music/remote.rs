@@ -207,7 +207,7 @@ pub struct RemoteRelease {
 
 /// An album as `MapAlbum` makes it: from an artist's list (no releases)
 /// or from `album/{id}` (with them).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct RemoteAlbum {
     pub foreign_album_id: String,
     pub old_foreign_album_ids: Vec<String>,

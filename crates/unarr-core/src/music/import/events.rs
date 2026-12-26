@@ -67,6 +67,11 @@ pub struct ImportIncomplete {
 
 #[derive(Debug, Clone)]
 pub enum MusicImportEvent {
+    /// An artist a scan added from the files (`AddNewArtists`): shown by
+    /// the UI, and refreshed after the scan (`BulkRefreshArtistCommand`).
+    ArtistAdded {
+        artist_id: i64,
+    },
     /// `AlbumEditedEvent`: the release the import picked is now monitored.
     AlbumEdited {
         album_id: i64,

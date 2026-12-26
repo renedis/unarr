@@ -67,32 +67,7 @@ fn mbid_query(term: &str) -> Option<Option<String>> {
     if slug.is_empty() || slug.chars().any(char::is_whitespace) {
         return Some(None);
     }
-    Some(uuid_text(&slug))
-}
-
-/// `Guid.TryParse` then `ToString()`.
-fn uuid_text(s: &str) -> Option<String> {
-    let t = s.trim_matches(['{', '}', '(', ')']);
-    let hex: String = t.chars().filter(|c| *c != '-').collect();
-    if hex.len() != 32 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
-        return None;
-    }
-    if t.contains('-')
-        && ![8, 13, 18, 23]
-            .iter()
-            .all(|&i| t.as_bytes().get(i) == Some(&b'-'))
-    {
-        return None;
-    }
-    let h = hex.to_lowercase();
-    Some(format!(
-        "{}-{}-{}-{}-{}",
-        &h[..8],
-        &h[8..12],
-        &h[12..16],
-        &h[16..20],
-        &h[20..]
-    ))
+    Some(unarr_core::music::metadata::uuid_text(&slug))
 }
 
 fn metadata_row(m: &RemoteMetadata) -> ArtistMetadata {

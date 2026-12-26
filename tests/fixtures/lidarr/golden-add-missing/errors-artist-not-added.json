@@ -1,0 +1,9 @@
+{
+  "body": [],
+  "recordedAt": "2026-12-26T08:39:49Z",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/artist?mbId=b7b19d40-b192-404b-8ba6-b32f11ada274"
+  },
+  "status": 200
+}

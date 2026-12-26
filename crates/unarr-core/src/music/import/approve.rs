@@ -206,7 +206,7 @@ struct Plan {
 /// `Import(decisions, replaceExisting, downloadClientItem, importMode)`.
 pub fn import(
     env: &DecisionEnv,
-    decisions: Vec<TrackDecision>,
+    mut decisions: Vec<TrackDecision>,
     replace_existing: bool,
     item: Option<&DownloadClientItem>,
     mode: ImportMode,
@@ -216,6 +216,7 @@ pub fn import(
     let config = &env.config;
     let mut results: Vec<TrackImportResult> = Vec::new();
     let mut events: Vec<MusicImportEvent> = Vec::new();
+    super::missing::add_missing(env, &mut decisions, &mut events);
 
     // Each album: the old files gone when asked, the release picked monitored.
     let mut album_keys: Vec<(String, i64, i64, Arc<store::Artist>)> = Vec::new();
