@@ -11,11 +11,14 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-27
+
 **Fixed**
 
-- Sonarr, Radarr, Lidarr and Prowlarr: a command is read as the originals read
-  it. Its names are accepted in any case: Cleanuparr's searches after a
-  removed download were refused with an error 400. A value of another type is
+- Sonarr, Radarr and Lidarr: Cleanuparr can start a search again after it
+  removes a download. Its request was refused with an error 400.
+- Sonarr, Radarr, Lidarr and Prowlarr: a command sent to the API is read as
+  the originals read it, its names in any case. A value of another type is
   refused. *Differs* from the originals in the refusal: 400, not 500.
 
 ## 0.5.0 — 2026-12-26
