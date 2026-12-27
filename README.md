@@ -133,6 +133,7 @@ database read-only and changes none of its data.
        user: "1000:1000"
        environment:
          UNARR_PERSONALITIES: sonarr,radarr,lidarr,prowlarr
+         # can be removed after the first start
          UNARR_IMPORT_FROM: /import/sonarr,/import/radarr,/import/lidarr,/import/prowlarr
        ports:
          - "8989:8989"
@@ -141,13 +142,14 @@ database read-only and changes none of its data.
          - "9696:9696"
        volumes:
          - ./unarr:/config
+         - ./ffprobe:/usr/local/bin/ffprobe:ro   # not needed with latest-full
+         - ./fpcalc:/usr/local/bin/fpcalc:ro     # not needed with latest-full
+         - /data:/data
+         # these four can be removed after the first start
          - ./sonarr:/import/sonarr:ro
          - ./radarr:/import/radarr:ro
          - ./lidarr:/import/lidarr:ro
          - ./prowlarr:/import/prowlarr:ro
-         - ./ffprobe:/usr/local/bin/ffprobe:ro   # not needed with latest-full
-         - ./fpcalc:/usr/local/bin/fpcalc:ro     # not needed with latest-full
-         - /data:/data
        networks:
          media:
            aliases: [sonarr, radarr, lidarr, prowlarr]
