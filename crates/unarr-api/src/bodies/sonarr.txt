@@ -2,10 +2,15 @@ enum ApplyTags Sonarr.Api.V3.ApplyTags add remove replace
 enum AuthenticationRequiredType NzbDrone.Core.Authentication.AuthenticationRequiredType enabled disabledForLocalAddresses
 enum AuthenticationType NzbDrone.Core.Authentication.AuthenticationType none basic forms external
 enum CertificateValidationType NzbDrone.Core.Security.CertificateValidationType enabled disabledForLocalAddresses disabled
+enum CommandPriority NzbDrone.Core.Messaging.Commands.CommandPriority low=-1 normal=0 high=1
+enum CommandResult NzbDrone.Core.Messaging.Commands.CommandResult unknown successful unsuccessful
+enum CommandStatus NzbDrone.Core.Messaging.Commands.CommandStatus queued started completed failed aborted cancelled orphaned
+enum CommandTrigger NzbDrone.Core.Messaging.Commands.CommandTrigger unspecified manual scheduled
 enum DownloadProtocol NzbDrone.Core.Indexers.DownloadProtocol unknown usenet torrent
 enum EpisodeTitleRequiredType NzbDrone.Core.MediaFiles.EpisodeImport.EpisodeTitleRequiredType always bulkSeasonReleases never
 enum FileDateType NzbDrone.Core.MediaFiles.FileDateType none localAirDate utcAirDate
 enum ImportListType NzbDrone.Core.ImportLists.ImportListType program plex trakt simkl other advanced
+enum ImportMode NzbDrone.Core.MediaFiles.EpisodeImport.ImportMode auto move copy
 enum ListSyncLevelType NzbDrone.Core.ImportLists.ListSyncLevelType disabled logOnly keepAndUnmonitor keepAndTag
 enum MediaCoverTypes NzbDrone.Core.MediaCover.MediaCoverTypes unknown poster banner fanart screenshot headshot clearlogo
 enum MonitorTypes NzbDrone.Core.Tv.MonitorTypes unknown all future missing existing firstSeason lastSeason latestSeason pilot recent monitorSpecials unmonitorSpecials none skip
@@ -23,28 +28,47 @@ enum SeriesTypes NzbDrone.Core.Tv.SeriesTypes standard daily anime
 enum UpdateMechanism NzbDrone.Core.Update.UpdateMechanism builtIn script external=10 apt=11 docker=12
 type AddSeriesOptions NzbDrone.Core.Tv.AddSeriesOptions ignoreEpisodesWithFiles:b ignoreEpisodesWithoutFiles:b monitor:MonitorTypes searchForMissingEpisodes:b searchForCutoffUnmetEpisodes:b
 type AlternateTitleResource Sonarr.Api.V3.Series.AlternateTitleResource title:s seasonNumber:i? sceneSeasonNumber:i? sceneOrigin:s comment:s
+type ApplicationUpdateCheckCommand NzbDrone.Core.Update.Commands.ApplicationUpdateCheckCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s installMajorUpdate:b name:s=~ sendUpdatesToClient:b=~
+type ApplicationUpdateCommand NzbDrone.Core.Update.Commands.ApplicationUpdateCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s installMajorUpdate:b name:s=~ sendUpdatesToClient:b=~
 type AutoTaggingResource Sonarr.Api.V3.AutoTagging.AutoTaggingResource id:i=~ name:s removeTagsAutomatically:b tags:<i> specifications:[AutoTaggingSpecificationSchema]
 type AutoTaggingSpecificationSchema Sonarr.Api.V3.AutoTagging.AutoTaggingSpecificationSchema id:i=~ name:s implementation:s implementationName:s negate:b required:b fields:[Field]
+type BackupCommand NzbDrone.Core.Backup.BackupCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type BlocklistBulkResource Sonarr.Api.V3.Blocklist.BlocklistBulkResource ids:[i]
+type BulkMoveSeries NzbDrone.Core.Tv.Commands.BulkMoveSeries seriesId:i sourcePath:s
+type BulkMoveSeriesCommand NzbDrone.Core.Tv.Commands.BulkMoveSeriesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s series:[BulkMoveSeries] destinationRootFolder:s name:s=~ sendUpdatesToClient:b=~
+type CheckForFinishedDownloadCommand NzbDrone.Core.Download.CheckForFinishedDownloadCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type CheckHealthCommand NzbDrone.Core.HealthCheck.CheckHealthCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type CleanUpRecycleBinCommand NzbDrone.Core.MediaFiles.Commands.CleanUpRecycleBinCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ClearBlocklistCommand NzbDrone.Core.Blocklisting.ClearBlocklistCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ClearLogCommand NzbDrone.Core.Instrumentation.Commands.ClearLogCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type Command NzbDrone.Core.Messaging.Commands.Command lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s
+type CommandResource Sonarr.Api.V3.Commands.CommandResource id:i=~ name:s commandName:s message:s body:Command priority:CommandPriority status:CommandStatus result:CommandResult queued:t started:t? ended:t? duration:p? exception:s trigger:CommandTrigger clientUserAgent:s lastExecutionTime:t?
 type CustomFilterResource Sonarr.Api.V3.CustomFilters.CustomFilterResource id:i=~ type:s label:s filters:[{o}]
 type CustomFormatBulkResource Sonarr.Api.V3.CustomFormats.CustomFormatBulkResource ids:<i>=[] includeCustomFormatWhenRenaming:b?
 type CustomFormatResource Sonarr.Api.V3.CustomFormats.CustomFormatResource id:i=~ name:s includeCustomFormatWhenRenaming:b? specifications:[CustomFormatSpecificationSchema]
 type CustomFormatSpecificationSchema Sonarr.Api.V3.CustomFormats.CustomFormatSpecificationSchema id:i=~ name:s implementation:s implementationName:s infoLink:s negate:b required:b fields:[Field] presets:[CustomFormatSpecificationSchema]
+type CutoffUnmetEpisodeSearchCommand NzbDrone.Core.IndexerSearch.CutoffUnmetEpisodeSearchCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i? monitored:b=true name:s=~ sendUpdatesToClient:b=~
 type DelayProfileResource Sonarr.Api.V3.Profiles.Delay.DelayProfileResource id:i=~ enableUsenet:b enableTorrent:b preferredProtocol:DownloadProtocol usenetDelay:i torrentDelay:i bypassIfHighestQuality:b bypassIfAboveCustomFormatScore:b minimumCustomFormatScore:i order:i tags:<i>
+type DeleteLogFilesCommand NzbDrone.Core.Instrumentation.Commands.DeleteLogFilesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type DeleteUpdateLogFilesCommand NzbDrone.Core.Instrumentation.Commands.DeleteUpdateLogFilesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type DownloadClientBulkResource Sonarr.Api.V3.DownloadClient.DownloadClientBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enable:b? priority:i? removeCompletedDownloads:b? removeFailedDownloads:b?
 type DownloadClientConfigResource Sonarr.Api.V3.Config.DownloadClientConfigResource id:i=~ downloadClientWorkingFolders:s enableCompletedDownloadHandling:b autoRedownloadFailed:b autoRedownloadFailedFromInteractiveSearch:b
 type DownloadClientResource Sonarr.Api.V3.DownloadClient.DownloadClientResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[DownloadClientResource] enable:b protocol:DownloadProtocol priority:i removeCompletedDownloads:b removeFailedDownloads:b
+type DownloadedEpisodesScanCommand NzbDrone.Core.MediaFiles.Commands.DownloadedEpisodesScanCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s path:s downloadClientId:s importMode:ImportMode name:s=~ sendUpdatesToClient:b=~
 type EpisodeFileListResource Sonarr.Api.V3.EpisodeFiles.EpisodeFileListResource episodeFileIds:[i] languages:[Language] quality:QualityModel sceneName:s releaseGroup:s
 type EpisodeFileResource Sonarr.Api.V3.EpisodeFiles.EpisodeFileResource id:i=~ seriesId:i seasonNumber:i relativePath:s path:s size:l dateAdded:t sceneName:s releaseGroup:s languages:[Language] quality:QualityModel customFormats:[CustomFormatResource] customFormatScore:i indexerFlags:i? releaseType:ReleaseType? mediaInfo:MediaInfoResource qualityCutoffNotMet:b
 type EpisodeResource Sonarr.Api.V3.Episodes.EpisodeResource id:i=~ seriesId:i tvdbId:i episodeFileId:i seasonNumber:i episodeNumber:i title:s airDate:s airDateUtc:t? lastSearchTime:t? runtime:i finaleType:s overview:s episodeFile:EpisodeFileResource hasFile:b monitored:b absoluteEpisodeNumber:i? sceneAbsoluteEpisodeNumber:i? sceneEpisodeNumber:i? sceneSeasonNumber:i? unverifiedSceneNumbering:b endTime:t? grabDate:t? series:SeriesResource images:[MediaCover] grabbed:b
+type EpisodeSearchCommand NzbDrone.Core.IndexerSearch.EpisodeSearchCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s episodeIds:[i] name:s=~ sendUpdatesToClient:b=~
 type EpisodesMonitoredResource Sonarr.Api.V3.Episodes.EpisodesMonitoredResource episodeIds:[i] monitored:b
 type Field Sonarr.Http.ClientSchema.Field order:i name:s label:s unit:s helpText:s helpTextWarning:s helpLink:s value:o type:s advanced:b selectOptions:[SelectOption] selectOptionsProviderAction:s section:s hidden:s privacy:PrivacyLevel placeholder:s isFloat:b
 type HostConfigResource Sonarr.Api.V3.Config.HostConfigResource id:i=~ bindAddress:s port:i sslPort:i enableSsl:b launchBrowser:b authenticationMethod:AuthenticationType authenticationRequired:AuthenticationRequiredType allowedHosts:s analyticsEnabled:b username:s password:s passwordConfirmation:s logLevel:s logSizeLimit:i consoleLogLevel:s branch:s apiKey:s sslCertPath:s sslCertPassword:s urlBase:s trustedNetworks:s instanceName:s applicationUrl:s updateAutomatically:b updateMechanism:UpdateMechanism updateScriptPath:s proxyEnabled:b proxyType:ProxyType proxyHostname:s proxyPort:i proxyUsername:s proxyPassword:s proxyBypassFilter:s proxyBypassLocalAddresses:b certificateValidation:CertificateValidationType backupFolder:s backupInterval:i backupRetention:i trustCgnatIpAddresses:b
+type HousekeepingCommand NzbDrone.Core.Housekeeping.HousekeepingCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type ImportListBulkResource Sonarr.Api.V3.ImportLists.ImportListBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enableAutomaticAdd:b? rootFolderPath:s qualityProfileId:i?
 type ImportListConfigResource Sonarr.Api.V3.Config.ImportListConfigResource id:i=~ listSyncLevel:ListSyncLevelType listSyncTag:i
 type ImportListExclusionBulkResource Sonarr.Api.V3.ImportLists.ImportListExclusionBulkResource ids:<i>
 type ImportListExclusionResource Sonarr.Api.V3.ImportLists.ImportListExclusionResource id:i=~ tvdbId:i title:s
 type ImportListResource Sonarr.Api.V3.ImportLists.ImportListResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[ImportListResource] enableAutomaticAdd:b searchForMissingEpisodes:b shouldMonitor:MonitorTypes monitorNewItems:NewItemMonitorTypes rootFolderPath:s qualityProfileId:i seriesType:SeriesTypes seasonFolder:b listType:ImportListType listOrder:i minRefreshInterval:p
+type ImportListSyncCommand NzbDrone.Core.ImportLists.ImportListSyncCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s definitionId:i? name:s=~ sendUpdatesToClient:b=~
 type ImportRejectionResource Sonarr.Api.V3.ManualImport.ImportRejectionResource reason:s type:RejectionType
 type IndexerBulkResource Sonarr.Api.V3.Indexers.IndexerBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enableRss:b? enableAutomaticSearch:b? enableInteractiveSearch:b? priority:i?
 type IndexerConfigResource Sonarr.Api.V3.Config.IndexerConfigResource id:i=~ minimumAge:i retention:i maximumSize:i rssSyncInterval:i
@@ -52,14 +76,20 @@ type IndexerResource Sonarr.Api.V3.Indexers.IndexerResource id:i=~ name:s fields
 type Language NzbDrone.Core.Languages.Language id:i name:s
 type LanguageProfileItemResource Sonarr.Api.V3.Profiles.Languages.LanguageProfileItemResource id:i=~ language:Language allowed:b
 type LanguageProfileResource Sonarr.Api.V3.Profiles.Languages.LanguageProfileResource id:i=~ name:s upgradeAllowed:b cutoff:Language languages:[LanguageProfileItemResource]
+type ManualImportCommand NzbDrone.Core.MediaFiles.EpisodeImport.Manual.ManualImportCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s files:[ManualImportFile] importMode:ImportMode name:s=~ sendUpdatesToClient:b=~
+type ManualImportFile NzbDrone.Core.MediaFiles.EpisodeImport.Manual.ManualImportFile path:s folderName:s seriesId:i episodeIds:[i] episodeFileId:i? quality:QualityModel languages:[Language] releaseGroup:s indexerFlags:i releaseType:ReleaseType downloadId:s
 type ManualImportReprocessResource Sonarr.Api.V3.ManualImport.ManualImportReprocessResource id:i=~ path:s seriesId:i seasonNumber:i? episodes:[EpisodeResource] episodeIds:[i] quality:QualityModel languages:[Language] releaseGroup:s downloadId:s customFormats:[CustomFormatResource] customFormatScore:i indexerFlags:i releaseType:ReleaseType rejections:[ImportRejectionResource]
 type MediaCover NzbDrone.Core.MediaCover.MediaCover coverType:MediaCoverTypes url:s remoteUrl:s
 type MediaInfoResource Sonarr.Api.V3.EpisodeFiles.MediaInfoResource id:i=~ audioBitrate:l audioChannels:m audioCodec:s audioLanguages:s audioStreamCount:i videoBitDepth:i videoBitrate:l videoCodec:s videoFps:m videoDynamicRange:s videoDynamicRangeType:s resolution:s runTime:s scanType:s subtitles:s
 type MediaManagementConfigResource Sonarr.Api.V3.Config.MediaManagementConfigResource id:i=~ autoUnmonitorPreviouslyDownloadedEpisodes:b recycleBin:s recycleBinCleanupDays:i downloadPropersAndRepacks:ProperDownloadTypes createEmptySeriesFolders:b deleteEmptyFolders:b fileDate:FileDateType rescanAfterRefresh:RescanAfterRefreshType setPermissionsLinux:b chmodFolder:s chownGroup:s episodeTitleRequired:EpisodeTitleRequiredType skipFreeSpaceCheckWhenImporting:b minimumFreeSpaceWhenImporting:i copyUsingHardlinks:b useScriptImport:b scriptImportPath:s importExtraFiles:b extraFileExtensions:s enableMediaInfo:b
+type MessagingCleanupCommand NzbDrone.Core.Messaging.Commands.MessagingCleanupCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type MetadataResource Sonarr.Api.V3.Metadata.MetadataResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[MetadataResource] enable:b
+type MissingEpisodeSearchCommand NzbDrone.Core.IndexerSearch.MissingEpisodeSearchCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i? monitored:b=true name:s=~ sendUpdatesToClient:b=~
 type MonitoringOptions NzbDrone.Core.Tv.MonitoringOptions ignoreEpisodesWithFiles:b ignoreEpisodesWithoutFiles:b monitor:MonitorTypes
+type MoveSeriesCommand NzbDrone.Core.Tv.Commands.MoveSeriesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i sourcePath:s destinationPath:s name:s=~ sendUpdatesToClient:b=~
 type NamingConfigResource Sonarr.Api.V3.Config.NamingConfigResource id:i=~ renameEpisodes:b replaceIllegalCharacters:b colonReplacementFormat:i customColonReplacementFormat:s multiEpisodeStyle:i standardEpisodeFormat:s dailyEpisodeFormat:s animeEpisodeFormat:s seriesFolderFormat:s seasonFolderFormat:s specialsFolderFormat:s
 type NotificationResource Sonarr.Api.V3.Notifications.NotificationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[NotificationResource] link:s onGrab:b onDownload:b onUpgrade:b onImportComplete:b onRename:b onSeriesAdd:b onSeriesDelete:b onEpisodeFileDelete:b onEpisodeFileDeleteForUpgrade:b onHealthIssue:b includeHealthWarnings:b onHealthRestored:b onApplicationUpdate:b onManualInteractionRequired:b supportsOnGrab:b supportsOnDownload:b supportsOnUpgrade:b supportsOnImportComplete:b supportsOnRename:b supportsOnSeriesAdd:b supportsOnSeriesDelete:b supportsOnEpisodeFileDelete:b supportsOnEpisodeFileDeleteForUpgrade:b supportsOnHealthIssue:b supportsOnHealthRestored:b supportsOnApplicationUpdate:b supportsOnManualInteractionRequired:b testCommand:s
+type ProcessMonitoredDownloadsCommand NzbDrone.Core.Download.ProcessMonitoredDownloadsCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type ProfileFormatItemResource Sonarr.Api.V3.Profiles.Quality.ProfileFormatItemResource id:i=~ format:i name:s score:i
 type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage message:s type:ProviderMessageType
 type Quality NzbDrone.Core.Qualities.Quality id:i name:s source:QualitySource resolution:i
@@ -69,23 +99,38 @@ type QualityProfileQualityItemResource Sonarr.Api.V3.Profiles.Quality.QualityPro
 type QualityProfileResource Sonarr.Api.V3.Profiles.Quality.QualityProfileResource id:i=~ name:s upgradeAllowed:b cutoff:i items:[QualityProfileQualityItemResource] minFormatScore:i cutoffFormatScore:i minUpgradeFormatScore:i formatItems:[ProfileFormatItemResource]
 type QueueBulkResource Sonarr.Api.V3.Queue.QueueBulkResource ids:[i]
 type Ratings NzbDrone.Core.Tv.Ratings votes:i value:m
+type RefreshMonitoredDownloadsCommand NzbDrone.Core.Download.RefreshMonitoredDownloadsCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type RefreshSeriesCommand NzbDrone.Core.Tv.Commands.RefreshSeriesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesIds:[i]=[] isNewSeries:b name:s=~ sendUpdatesToClient:b=~ seriesId:i=~
 type ReleaseEpisodeResource Sonarr.Api.V3.Indexers.ReleaseEpisodeResource id:i seasonNumber:i episodeNumber:i absoluteEpisodeNumber:i? title:s
 type ReleaseProfileResource Sonarr.Api.V3.Profiles.Release.ReleaseProfileResource id:i=~ name:s enabled:b required:o ignored:o indexerId:i tags:<i>=[]
 type ReleaseResource Sonarr.Api.V3.Indexers.ReleaseResource id:i=~ guid:s quality:QualityModel qualityWeight:i age:i ageHours:d ageMinutes:d size:l indexerId:i indexer:s releaseGroup:s subGroup:s releaseHash:s title:s fullSeason:b sceneSource:b seasonNumber:i languages:[Language] languageWeight:i airDate:s seriesTitle:s episodeNumbers:[i] absoluteEpisodeNumbers:[i] mappedSeasonNumber:i? mappedEpisodeNumbers:[i] mappedAbsoluteEpisodeNumbers:[i] mappedSeriesId:i? mappedEpisodeInfo:[ReleaseEpisodeResource] approved:b temporarilyRejected:b rejected:b tvdbId:i tvRageId:i imdbId:s rejections:[s] publishDate:t commentUrl:s downloadUrl:s infoUrl:s episodeRequested:b downloadAllowed:b releaseWeight:i customFormats:[CustomFormatResource] customFormatScore:i sceneMapping:AlternateTitleResource magnetUrl:s infoHash:s seeders:i? leechers:i? protocol:DownloadProtocol indexerFlags:i isDaily:b isAbsoluteNumbering:b isPossibleSpecialEpisode:b special:b seriesId:i?=~ episodeId:i?=~ episodeIds:[i]=~ downloadClientId:i?=~ downloadClient:s=~ shouldOverride:b?=~
 type RemotePathMappingResource Sonarr.Api.V3.RemotePathMappings.RemotePathMappingResource id:i=~ host:s remotePath:s localPath:s
+type RenameFilesCommand NzbDrone.Core.MediaFiles.Commands.RenameFilesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i files:[i] name:s=~ sendUpdatesToClient:b=~
+type RenameSeriesCommand NzbDrone.Core.MediaFiles.Commands.RenameSeriesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesIds:[i]=[] name:s=~ sendUpdatesToClient:b=~
+type RescanSeriesCommand NzbDrone.Core.MediaFiles.Commands.RescanSeriesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i? name:s=~ sendUpdatesToClient:b=~
+type ResetApiKeyCommand NzbDrone.Core.Configuration.ResetApiKeyCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ResetQualityDefinitionsCommand NzbDrone.Core.Qualities.Commands.ResetQualityDefinitionsCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s resetTitles:b name:s=~ sendUpdatesToClient:b=~
+type RestartCommand NzbDrone.Core.Lifecycle.Commands.RestartCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type Revision NzbDrone.Core.Qualities.Revision version:i=1 real:i isRepack:b
 type RootFolderResource Sonarr.Api.V3.RootFolders.RootFolderResource id:i=~ path:s accessible:b freeSpace:l? unmappedFolders:[UnmappedFolder]
+type RssSyncCommand NzbDrone.Core.Indexers.RssSyncCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type SeasonPassResource Sonarr.Api.V3.SeasonPass.SeasonPassResource series:[SeasonPassSeriesResource] monitoringOptions:MonitoringOptions
 type SeasonPassSeriesResource Sonarr.Api.V3.SeasonPass.SeasonPassSeriesResource id:i monitored:b? seasons:[SeasonResource]
 type SeasonResource Sonarr.Api.V3.Series.SeasonResource seasonNumber:i monitored:b statistics:SeasonStatisticsResource images:[MediaCover]
+type SeasonSearchCommand NzbDrone.Core.IndexerSearch.SeasonSearchCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i seasonNumber:i name:s=~ sendUpdatesToClient:b=~
 type SeasonStatisticsResource Sonarr.Api.V3.Series.SeasonStatisticsResource nextAiring:t? previousAiring:t? episodeFileCount:i episodeCount:i totalEpisodeCount:i sizeOnDisk:l releaseGroups:[s]
 type SelectOption NzbDrone.Core.Annotations.SelectOption value:i name:s order:i hint:s
 type SeriesEditorResource Sonarr.Api.V3.Series.SeriesEditorResource seriesIds:[i] monitored:b? monitorNewItems:NewItemMonitorTypes? qualityProfileId:i? seriesType:SeriesTypes? seasonFolder:b? rootFolderPath:s tags:[i] applyTags:ApplyTags moveFiles:b deleteFiles:b addImportListExclusion:b
 type SeriesResource Sonarr.Api.V3.Series.SeriesResource id:i=~ title:s alternateTitles:[AlternateTitleResource] sortTitle:s status:SeriesStatusType profileName:s overview:s nextAiring:t? previousAiring:t? network:s airTime:s images:[MediaCover] originalLanguage:Language remotePoster:s seasons:[SeasonResource] year:i path:s qualityProfileId:i seasonFolder:b monitored:b monitorNewItems:NewItemMonitorTypes useSceneNumbering:b runtime:i tvdbId:i tvRageId:i tvMazeId:i tmdbId:i firstAired:t? lastAired:t? seriesType:SeriesTypes cleanTitle:s imdbId:s titleSlug:s rootFolderPath:s folder:s certification:s genres:[s] tags:<i> added:t addOptions:AddSeriesOptions ratings:Ratings statistics:SeriesStatisticsResource episodesChanged:b?
+type SeriesSearchCommand NzbDrone.Core.IndexerSearch.SeriesSearchCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s seriesId:i name:s=~ sendUpdatesToClient:b=~
 type SeriesStatisticsResource Sonarr.Api.V3.Series.SeriesStatisticsResource seasonCount:i episodeFileCount:i episodeCount:i totalEpisodeCount:i sizeOnDisk:l releaseGroups:[s]
+type ShutdownCommand NzbDrone.Core.Lifecycle.Commands.ShutdownCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type TagResource Sonarr.Api.V3.Tags.TagResource id:i=~ label:s
+type TestCommand NzbDrone.Core.Messaging.Commands.TestCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s duration:i=4000 name:s=~ sendUpdatesToClient:b=~
 type UiConfigResource Sonarr.Api.V3.Config.UiConfigResource id:i=~ firstDayOfWeek:i calendarWeekColumnHeader:s shortDateFormat:s longDateFormat:s timeFormat:s showRelativeDates:b enableColorImpairedMode:b theme:s uiLanguage:i
+type UnknownCommand NzbDrone.Core.Messaging.Commands.UnknownCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s contractName:s name:s=~ sendUpdatesToClient:b=~
 type UnmappedFolder NzbDrone.Core.RootFolders.UnmappedFolder name:s path:s relativePath:s
+type UpdateSceneMappingCommand NzbDrone.Core.DataAugmentation.Scene.UpdateSceneMappingCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 body DELETE /blocklist/bulk BlocklistBulkResource json
 body DELETE /customformat/bulk CustomFormatBulkResource
 body DELETE /downloadclient/bulk DownloadClientBulkResource
@@ -96,6 +141,7 @@ body DELETE /indexer/bulk IndexerBulkResource
 body DELETE /queue/bulk QueueBulkResource
 body DELETE /series/editor SeriesEditorResource
 body POST /autotagging AutoTaggingResource
+body POST /command CommandResource json
 body POST /customfilter CustomFilterResource
 body POST /customformat CustomFormatResource
 body POST /delayprofile DelayProfileResource
@@ -247,3 +293,39 @@ fields WebhookSettings url:s method:i username:s password:s headers:[k]
 fields XbmcMetadataSettings seriesMetadata:b seriesMetadataEpisodeGuide:b seriesMetadataUrl:b episodeMetadata:b episodeImageThumb:b seriesImages:b seasonImages:b episodeImages:b
 fields XbmcSettings host:s port:i useSsl:b urlBase:s username:s password:s displayTime:i notify:b updateLibrary:b cleanLibrary:b alwaysUpdate:b
 fields YearSpecification min:i max:i
+command ApplicationUpdateCheck ApplicationUpdateCheckCommand
+command ApplicationUpdate ApplicationUpdateCommand
+command Backup BackupCommand
+command BulkMoveSeries BulkMoveSeriesCommand
+command CheckForFinishedDownload CheckForFinishedDownloadCommand
+command CheckHealth CheckHealthCommand
+command CleanUpRecycleBin CleanUpRecycleBinCommand
+command ClearBlocklist ClearBlocklistCommand
+command ClearLog ClearLogCommand
+command CutoffUnmetEpisodeSearch CutoffUnmetEpisodeSearchCommand
+command DeleteLogFiles DeleteLogFilesCommand
+command DeleteUpdateLogFiles DeleteUpdateLogFilesCommand
+command DownloadedEpisodesScan DownloadedEpisodesScanCommand
+command EpisodeSearch EpisodeSearchCommand
+command Housekeeping HousekeepingCommand
+command ImportListSync ImportListSyncCommand
+command ManualImport ManualImportCommand
+command MessagingCleanup MessagingCleanupCommand
+command MissingEpisodeSearch MissingEpisodeSearchCommand
+command MoveSeries MoveSeriesCommand
+command ProcessMonitoredDownloads ProcessMonitoredDownloadsCommand
+command RefreshMonitoredDownloads RefreshMonitoredDownloadsCommand
+command RefreshSeries RefreshSeriesCommand
+command RenameFiles RenameFilesCommand
+command RenameSeries RenameSeriesCommand
+command RescanSeries RescanSeriesCommand
+command ResetApiKey ResetApiKeyCommand
+command ResetQualityDefinitions ResetQualityDefinitionsCommand
+command Restart RestartCommand
+command RssSync RssSyncCommand
+command SeasonSearch SeasonSearchCommand
+command SeriesSearch SeriesSearchCommand
+command Shutdown ShutdownCommand
+command Test TestCommand
+command Unknown UnknownCommand
+command UpdateSceneMapping UpdateSceneMappingCommand

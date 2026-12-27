@@ -11,6 +11,13 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Sonarr, Radarr, Lidarr and Prowlarr: a command is read as the originals read
+  it. Its names are accepted in any case: Cleanuparr's searches after a
+  removed download were refused with an error 400. A value of another type is
+  refused. *Differs* from the originals in the refusal: 400, not 500.
+
 ## 0.5.0 — 2026-12-26
 
 **Before you upgrade**

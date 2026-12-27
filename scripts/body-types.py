@@ -16,6 +16,7 @@ The output, one item a line::
     type <name> <full .NET name> <member>:<type>[=<value left out>] ...
     body <method> <path> <type> [json]
     fields <settings or condition> <field>:<type> ...
+    command <name> <type>       (``POST /command`` reads its body again as the class it names)
 
 Types: ``b`` bool, ``i`` int, ``l`` long, ``u`` uint, ``d`` double, ``f`` float,
 ``m`` decimal, ``s`` string, ``t`` DateTime, ``p`` TimeSpan, ``o`` object, ``k`` a
@@ -44,9 +45,6 @@ CSHARP = {"bool": "b", "int": "i", "long": "l", "double": "d", "float": "f", "st
           "TimeSpan": "p", "object": "o", "decimal": "m", "uint": "u", "dynamic": "o",
           "ExpandoObject": "{o}", "KeyValuePair<string, string>": "k"}
 NUMBERS = {"b": "false", "i": "0", "l": "0", "u": "0", "m": "0", "d": "0", "f": "0"}
-# The body names the command, and the rest is read as that command's own
-# class: `routes/command.rs` does it.
-NOT_BOUND = {"/command"}
 
 
 def camel(name: str) -> str:
@@ -116,6 +114,21 @@ class Sources:
                 r"((?:\[[^\]]*\]\s*)*)public (?:virtual |override |required |new )?([\w.<>?, \[\]]+?) (\w+)\s*\{\s*get;\s*(?:set|init)", one[2]):
             if not re.search(r"\bJsonIgnore\]", before) and not kind.startswith("static "):
                 out[camel(name)] = kind
+        return out
+
+    def commands(self) -> dict[str, tuple]:
+        """The classes `POST /command` reads, by the name that picks them."""
+        return {name.removesuffix("Command"): found[0] for name, found in sorted(self.classes.items())
+                if any(parent[0].endswith(".Commands.Command") for parent in self.parents(found[0][1]))}
+
+    def setters(self, one) -> dict[str, str]:
+        """The members whose `set` has a body of its own, with their C# type."""
+        out: dict[str, str] = {}
+        for parent in self.parents(one[1]):
+            out |= self.setters(parent)
+        for found in re.finditer(r"public (?:virtual )?([\w<>?]+) (\w+)\s*\{\s*get\b(?!;)", one[2]):
+            if re.search(r"\bset\b", block(one[2], found.start())):
+                out[camel(found[2])] = found[1]
         return out
 
     def plain(self, controller: str, method: str, path: str) -> bool:
@@ -228,10 +241,21 @@ class Writer:
             value = value_of(values[member]) if member in values else None
             if values.get(member, "null") != "null" and value is None:
                 print(f"  {name}.{member} = {values[member]}: not understood", file=sys.stderr)
+            if value == "[]" and kind[0] not in "[<":
+                value = None  # `new ()` of a class: as one left out
             if member in unwritten and value is None:
                 value = "~"
             words.append(f"{member}:{kind}" + (f"={value}" if value not in (None, NUMBERS.get(kind)) else ""))
         self.lines[name] = f"type {name} {one[0]} {' '.join(words)}"
+
+    def command(self, name: str, one) -> str:
+        """A command's class. Its name can be sent, though the class sets it itself."""
+        kind = f"{name}Command"
+        self.add(kind)
+        members = {"name": "string"} | self.sources.setters(one)
+        # Left out, they are not set: null.
+        self.lines[kind] = " ".join([self.lines[kind], *(f"{m}:{self.of(k)}=~" for m, k in members.items())])
+        return f"command {name} {kind}"
 
     def fields_line(self, name: str, fields: dict[str, str]) -> str:
         return " ".join(["fields", name, *(f"{n}:{self.of(k)}" for n, k in fields.items())])
@@ -279,13 +303,14 @@ def main() -> None:
         path = re.sub(r"^/api/v\d", "", path)
         for method, action in methods.items():
             body = action.get("requestBody", {}).get("content", {}).get("application/json")
-            if body and path not in NOT_BOUND:
+            if body:
                 plain = " json" if sources.plain(action["tags"][0], method.upper(), path) else ""
                 bodies.append(f"body {method.upper()} {path} {writer.body(body['schema'])}{plain}")
     OUT.mkdir(exist_ok=True)
     fields = writer.settings(args.app)
-    (OUT / f"{args.app}.txt").write_text("\n".join(sorted(writer.lines.values()) + sorted(bodies) + sorted(fields)) + "\n")
-    print(f"{args.app}: {len(bodies)} bodies, {len(writer.lines)} types, {len(fields)} settings and conditions")
+    commands = [writer.command(name, one) for name, one in sources.commands().items()]
+    (OUT / f"{args.app}.txt").write_text("\n".join(sorted(writer.lines.values()) + sorted(bodies) + sorted(fields) + commands) + "\n")
+    print(f"{args.app}: {len(bodies)} bodies, {len(writer.lines)} types, {len(fields)} settings and conditions, {len(commands)} commands")
 
 
 if __name__ == "__main__":

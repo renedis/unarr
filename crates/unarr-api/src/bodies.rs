@@ -76,6 +76,8 @@ pub(crate) struct Bodies {
     actions: Vec<Action>,
     /// The fields of every kind of provider settings, and of condition.
     settings: Vec<(&'static str, Vec<Member>)>,
+    /// The class of every command, by the name that picks it.
+    commands: Vec<(&'static str, Type)>,
     /// Prowlarr's `BooleanConverter` reads 1 and 0.
     numbers_are_bools: bool,
 }
@@ -121,6 +123,7 @@ impl Bodies {
         let mut items: Vec<Item> = Vec::with_capacity(names.len());
         let mut actions = Vec::new();
         let mut settings = Vec::new();
+        let mut commands = Vec::new();
         for line in table.lines() {
             let mut words = line.split(' ');
             let (what, name) = (words.next(), words.next().unwrap_or_default());
@@ -135,6 +138,7 @@ impl Bodies {
                     kind: kind_of(words.next().unwrap_or("o")),
                     plain: words.next().is_some(),
                 }),
+                Some("command") => commands.push((name, kind_of(full))),
                 Some("enum") => {
                     let mut next = 0;
                     let members = words
@@ -175,6 +179,7 @@ impl Bodies {
             items,
             actions,
             settings,
+            commands,
             numbers_are_bools,
         };
         for at in 0..bodies.items.len() {
@@ -229,14 +234,27 @@ impl Bodies {
 
     /// Whether the action's refusals are plain JSON.
     pub(crate) fn plain(&self, method: &str, path: &str) -> bool {
-        path == "/command" || self.action(method, path).is_some_and(|action| action.plain)
+        self.action(method, path).is_some_and(|action| action.plain)
     }
 
     /// The body as the action has it, or why it has none. `None`: the action
     /// is not in the table.
     pub(crate) fn read(&self, method: &str, path: &str, text: &[u8]) -> Option<Result<Value, Refusal>> {
         let kind = &self.action(method, path)?.kind;
-        Some(Reader::new(self, text).whole(kind))
+        let read = Reader::new(self, text).whole(kind);
+        if path != "/command" {
+            return Some(read);
+        }
+        // `CommandController`: the body names a command, and is read again as
+        // that command's own class. A name no command has is the action's to
+        // refuse.
+        Some(read.and_then(|resource| {
+            let name = resource["name"].as_str().unwrap_or_default().trim();
+            match self.commands.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                Some((_, kind)) => Reader::new(self, text).whole(kind),
+                None => Ok(resource),
+            }
+        }))
     }
 
     /// `SchemaBuilder.GetValueConverter`: what a field of a provider's
@@ -714,6 +732,7 @@ mod tests {
                 let kinds: Vec<&str> = match line.split(' ').next() {
                     Some("type") => words.filter_map(|w| w.split(':').nth(1)).collect(),
                     Some("body") => words.collect(),
+                    Some("command") => line.split(' ').skip(2).collect(),
                     Some("fields") => line
                         .split(' ')
                         .skip(2)
@@ -844,6 +863,58 @@ mod tests {
             client(r#"{"protocol": 9, "fields": []}"#).unwrap()["protocol"],
             json!(9)
         );
+    }
+
+    /// As Cleanuparr sends its searches: the names of the C# class.
+    #[test]
+    fn a_command_is_read_as_its_own_class() {
+        let command = |personality, text: &str| read(personality, "POST", "/command", text);
+        let album = command(Lidarr, r#"{"Name":"AlbumSearch","AlbumIds":[7],"ArtistId":0}"#).unwrap();
+        assert_eq!(album["name"], json!("AlbumSearch"));
+        assert_eq!(album["albumIds"], json!([7]));
+        let movies = command(Radarr, r#"{"Name":"moviessearch","MovieIds":["3",4,]}"#).unwrap();
+        assert_eq!(movies["movieIds"], json!([3, 4]));
+        let season = command(
+            Sonarr,
+            r#"{"Name":"SeasonSearch","SeriesId":5,"SeasonNumber":2,"SearchType":1}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (&season["seriesId"], &season["seasonNumber"]),
+            (&json!(5), &json!(2))
+        );
+        let import = command(
+            Sonarr,
+            r#"{"NAME":"ManualImport","ImportMode":"Move","Files":[{"Path":"/a","Quality":{"Revision":{}}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(import["importMode"], json!("move"));
+        assert_eq!(import["files"][0]["path"], json!("/a"));
+        assert_eq!(import["files"][0]["quality"]["revision"]["version"], json!(1));
+        // What its class sets by a `set` of its own is not set when left out.
+        let refresh = command(Sonarr, r#"{"name":"RefreshSeries"}"#).unwrap();
+        assert_eq!(refresh["seriesIds"], json!([]));
+        assert!(refresh.get("seriesId").is_none() && refresh.get("sendUpdatesToClient").is_none());
+        assert_eq!(
+            command(Sonarr, r#"{"name":"RefreshSeries","SeriesId":3}"#).unwrap()["seriesId"],
+            json!(3)
+        );
+        // No class: Unarr's own, and what no application knows.
+        assert_eq!(
+            command(Sonarr, r#"{"Name":"BacklogSearch"}"#).unwrap()["name"],
+            json!("BacklogSearch")
+        );
+        for (body, member) in [
+            (r#"{"name": 1}"#, "$.name"),
+            (r#"{"name": "SeriesSearch", "SeriesId": "x"}"#, "$.SeriesId"),
+            (r#"{"name": "EpisodeSearch", "episodeIds": 1}"#, "$.episodeIds"),
+        ] {
+            let refused = command(Sonarr, body);
+            assert!(
+                matches!(&refused, Err(Refusal::Member(at, _)) if at == member),
+                "{body}: {refused:?}"
+            );
+        }
     }
 
     /// What a constructor sets, and what can be null.
@@ -1086,7 +1157,6 @@ mod tests {
                 && !of(Radarr).plain("POST", "/remotepathmapping")
         );
         assert!(of(Sonarr).action("GET", "/series/12").is_none());
-        assert!(of(Sonarr).action("POST", "/command").is_none());
         assert!(of(Sonarr)
             .action("POST", "/notification/action/startoauth")
             .is_some());

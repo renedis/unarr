@@ -4,6 +4,9 @@ enum AuthenticationRequiredType NzbDrone.Core.Authentication.AuthenticationRequi
 enum AuthenticationType NzbDrone.Core.Authentication.AuthenticationType none basic forms external
 enum BookSearchParam NzbDrone.Core.Indexers.BookSearchParam q title author publisher genre year
 enum CertificateValidationType NzbDrone.Core.Security.CertificateValidationType enabled disabledForLocalAddresses disabled
+enum CommandPriority NzbDrone.Core.Messaging.Commands.CommandPriority low=-1 normal=0 high=1
+enum CommandStatus NzbDrone.Core.Messaging.Commands.CommandStatus queued started completed failed aborted cancelled orphaned
+enum CommandTrigger NzbDrone.Core.Messaging.Commands.CommandTrigger unspecified manual scheduled
 enum DownloadProtocol NzbDrone.Core.Indexers.DownloadProtocol unknown usenet torrent
 enum IndexerPrivacy NzbDrone.Core.Indexers.IndexerPrivacy public semiPrivate private
 enum MovieSearchParam NzbDrone.Core.Indexers.MovieSearchParam q imdbId tmdbId imdbTitle imdbYear traktId genre doubanId year
@@ -16,8 +19,21 @@ enum TvSearchParam NzbDrone.Core.Indexers.TvSearchParam q season ep imdbId tvdbI
 enum UpdateMechanism NzbDrone.Core.Update.UpdateMechanism builtIn script external=10 apt=11 docker=12
 type AppProfileResource Prowlarr.Api.V1.Profiles.App.AppProfileResource id:i=~ name:s enableRss:b enableAutomaticSearch:b enableInteractiveSearch:b minimumSeeders:i
 type ApplicationBulkResource Prowlarr.Api.V1.Applications.ApplicationBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags syncLevel:ApplicationSyncLevel?
+type ApplicationIndexerSyncCommand NzbDrone.Core.Applications.ApplicationIndexerSyncCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s forceSync:b name:s=~ sendUpdatesToClient:b=~
 type ApplicationResource Prowlarr.Api.V1.Applications.ApplicationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[ApplicationResource] syncLevel:ApplicationSyncLevel enable:b testCommand:s
+type ApplicationUpdateCheckCommand NzbDrone.Core.Update.Commands.ApplicationUpdateCheckCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s installMajorUpdate:b name:s=~ sendUpdatesToClient:b=~
+type ApplicationUpdateCommand NzbDrone.Core.Update.Commands.ApplicationUpdateCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s installMajorUpdate:b name:s=~ sendUpdatesToClient:b=~
+type BackupCommand NzbDrone.Core.Backup.BackupCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type CheckHealthCommand NzbDrone.Core.HealthCheck.CheckHealthCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type CleanUpHistoryCommand NzbDrone.Core.History.CleanUpHistoryCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ClearExpiredCacheCommand NzbDrone.Core.Caching.ClearExpiredCacheCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ClearHistoryCommand NzbDrone.Core.History.ClearHistoryCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type ClearLogCommand NzbDrone.Core.Instrumentation.Commands.ClearLogCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type Command NzbDrone.Core.Messaging.Commands.Command lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s
+type CommandResource Prowlarr.Api.V1.Commands.CommandResource id:i=~ name:s commandName:s message:s body:Command priority:CommandPriority status:CommandStatus queued:t started:t? ended:t? duration:p? exception:s trigger:CommandTrigger clientUserAgent:s lastExecutionTime:t?
 type CustomFilterResource Prowlarr.Api.V1.CustomFilters.CustomFilterResource id:i=~ type:s label:s filters:[{o}]
+type DeleteLogFilesCommand NzbDrone.Core.Instrumentation.Commands.DeleteLogFilesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type DeleteUpdateLogFilesCommand NzbDrone.Core.Instrumentation.Commands.DeleteUpdateLogFilesCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type DevelopmentConfigResource Prowlarr.Api.V1.Config.DevelopmentConfigResource id:i=~ consoleLogLevel:s logSql:b logIndexerResponse:b logRotate:i filterSentryEvents:b
 type DownloadClientBulkResource Prowlarr.Api.V1.DownloadClient.DownloadClientBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enable:b? priority:i?
 type DownloadClientCategory NzbDrone.Core.Download.DownloadClientCategory clientCategory:s categories:[i]
@@ -25,18 +41,26 @@ type DownloadClientConfigResource Prowlarr.Api.V1.Config.DownloadClientConfigRes
 type DownloadClientResource Prowlarr.Api.V1.DownloadClient.DownloadClientResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[DownloadClientResource] enable:b protocol:DownloadProtocol priority:i categories:[DownloadClientCategory]=[] supportsCategories:b
 type Field Prowlarr.Http.ClientSchema.Field order:i name:s label:s unit:s helpText:s helpTextWarning:s helpLink:s value:o type:s advanced:b selectOptions:[SelectOption] selectOptionsProviderAction:s section:s hidden:s privacy:PrivacyLevel placeholder:s isFloat:b
 type HostConfigResource Prowlarr.Api.V1.Config.HostConfigResource id:i=~ bindAddress:s port:i sslPort:i enableSsl:b launchBrowser:b authenticationMethod:AuthenticationType authenticationRequired:AuthenticationRequiredType allowedHosts:s analyticsEnabled:b username:s password:s passwordConfirmation:s logLevel:s logSizeLimit:i consoleLogLevel:s branch:s apiKey:s sslCertPath:s sslCertPassword:s urlBase:s trustedNetworks:s instanceName:s applicationUrl:s updateAutomatically:b updateMechanism:UpdateMechanism updateScriptPath:s proxyEnabled:b proxyType:ProxyType proxyHostname:s proxyPort:i proxyUsername:s proxyPassword:s proxyBypassFilter:s proxyBypassLocalAddresses:b certificateValidation:CertificateValidationType backupFolder:s backupInterval:i backupRetention:i historyCleanupDays:i trustCgnatIpAddresses:b
+type HousekeepingCommand NzbDrone.Core.Housekeeping.HousekeepingCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type IndexerBulkResource Prowlarr.Api.V1.Indexers.IndexerBulkResource ids:[i]=[] tags:[i] applyTags:ApplyTags enable:b? appProfileId:i? priority:i? minimumSeeders:i? seedRatio:d? seedTime:i? packSeedTime:i? preferMagnetUrl:b?
 type IndexerCapabilityResource Prowlarr.Api.V1.Indexers.IndexerCapabilityResource id:i=~ limitsMax:i? limitsDefault:i? categories:[IndexerCategory] supportsRawSearch:b searchParams:[SearchParam] tvSearchParams:[TvSearchParam] movieSearchParams:[MovieSearchParam] musicSearchParams:[MusicSearchParam] bookSearchParams:[BookSearchParam]
 type IndexerCategory NzbDrone.Core.Indexers.IndexerCategory id:i name:s description:s
+type IndexerDefinitionUpdateCommand NzbDrone.Core.IndexerVersions.IndexerDefinitionUpdateCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type IndexerProxyResource Prowlarr.Api.V1.IndexerProxies.IndexerProxyResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[IndexerProxyResource] link:s onHealthIssue:b supportsOnHealthIssue:b includeHealthWarnings:b testCommand:s
 type IndexerResource Prowlarr.Api.V1.Indexers.IndexerResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[IndexerResource] indexerUrls:[s] legacyUrls:[s] definitionName:s description:s language:s encoding:s enable:b redirect:b supportsRss:b supportsSearch:b supportsRedirect:b supportsPagination:b appProfileId:i protocol:DownloadProtocol privacy:IndexerPrivacy capabilities:IndexerCapabilityResource priority:i downloadClientId:i added:t status:IndexerStatusResource sortName:s
 type IndexerStatusResource Prowlarr.Api.V1.Indexers.IndexerStatusResource id:i=~ indexerId:i disabledTill:t? mostRecentFailure:t? initialFailure:t?
+type MessagingCleanupCommand NzbDrone.Core.Messaging.Commands.MessagingCleanupCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type NotificationResource Prowlarr.Api.V1.Notifications.NotificationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[NotificationResource] link:s onGrab:b onHealthIssue:b onHealthRestored:b onApplicationUpdate:b supportsOnGrab:b includeManualGrabs:b supportsOnHealthIssue:b supportsOnHealthRestored:b includeHealthWarnings:b supportsOnApplicationUpdate:b testCommand:s
 type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage message:s type:ProviderMessageType
 type ReleaseResource Prowlarr.Api.V1.Search.ReleaseResource id:i=~ guid:s age:i ageHours:d ageMinutes:d size:l files:i? grabs:i? indexerId:i indexer:s subGroup:s releaseHash:s title:s sortTitle:s imdbId:i tmdbId:i tvdbId:i tvMazeId:i publishDate:t commentUrl:s downloadUrl:s infoUrl:s posterUrl:s indexerFlags:[s] categories:[IndexerCategory] magnetUrl:s infoHash:s seeders:i? leechers:i? protocol:DownloadProtocol downloadClientId:i?=~
+type ResetApiKeyCommand NzbDrone.Core.Configuration.ResetApiKeyCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
+type RestartCommand NzbDrone.Core.Lifecycle.Commands.RestartCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type SelectOption NzbDrone.Core.Annotations.SelectOption value:i name:s order:i hint:s parentValue:i?
+type ShutdownCommand NzbDrone.Core.Lifecycle.Commands.ShutdownCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type TagResource Prowlarr.Api.V1.Tags.TagResource id:i=~ label:s
+type TestCommand NzbDrone.Core.Messaging.Commands.TestCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s duration:i=4000 name:s=~ sendUpdatesToClient:b=~
 type UiConfigResource Prowlarr.Api.V1.Config.UiConfigResource id:i=~ firstDayOfWeek:i calendarWeekColumnHeader:s shortDateFormat:s longDateFormat:s timeFormat:s showRelativeDates:b enableColorImpairedMode:b uiLanguage:s theme:s
+type UnknownCommand NzbDrone.Core.Messaging.Commands.UnknownCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s contractName:s name:s=~ sendUpdatesToClient:b=~
 body DELETE /applications/bulk ApplicationBulkResource json
 body DELETE /downloadclient/bulk DownloadClientBulkResource json
 body DELETE /indexer/bulk IndexerBulkResource json
@@ -44,6 +68,7 @@ body POST /applications ApplicationResource json
 body POST /applications/action/{name} ApplicationResource json
 body POST /applications/test ApplicationResource
 body POST /appprofile AppProfileResource json
+body POST /command CommandResource json
 body POST /customfilter CustomFilterResource json
 body POST /downloadclient DownloadClientResource json
 body POST /downloadclient/action/{name} DownloadClientResource json
@@ -167,3 +192,22 @@ fields UserPassTorrentBaseSettings baseUrl:s baseSettings.queryLimit:i? baseSett
 fields WebhookSettings url:s method:i username:s password:s
 fields WhisparrSettings prowlarrUrl:s baseUrl:s apiKey:s authUsername:s authPassword:s syncCategories:[i] syncRejectBlocklistedTorrentHashesWhileGrabbing:b
 fields XSpeedsSettings baseUrl:s baseSettings.queryLimit:i? baseSettings.grabLimit:i? baseSettings.limitsUnit:i baseSettings.queryTimeout:i? torrentBaseSettings.appMinimumSeeders:i? torrentBaseSettings.seedRatio:d? torrentBaseSettings.seedTime:i? torrentBaseSettings.packSeedTime:i? torrentBaseSettings.preferMagnetUrl:b username:s password:s freeleechOnly:b
+command ApplicationIndexerSync ApplicationIndexerSyncCommand
+command ApplicationUpdateCheck ApplicationUpdateCheckCommand
+command ApplicationUpdate ApplicationUpdateCommand
+command Backup BackupCommand
+command CheckHealth CheckHealthCommand
+command CleanUpHistory CleanUpHistoryCommand
+command ClearExpiredCache ClearExpiredCacheCommand
+command ClearHistory ClearHistoryCommand
+command ClearLog ClearLogCommand
+command DeleteLogFiles DeleteLogFilesCommand
+command DeleteUpdateLogFiles DeleteUpdateLogFilesCommand
+command Housekeeping HousekeepingCommand
+command IndexerDefinitionUpdate IndexerDefinitionUpdateCommand
+command MessagingCleanup MessagingCleanupCommand
+command ResetApiKey ResetApiKeyCommand
+command Restart RestartCommand
+command Shutdown ShutdownCommand
+command Test TestCommand
+command Unknown UnknownCommand
