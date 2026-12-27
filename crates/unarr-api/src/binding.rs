@@ -246,9 +246,8 @@ pub(crate) async fn read_body(State(state): State<AppState>, request: Request, n
     crate::error::validation_problem(document, content_type, json!({ member: [message] }))
 }
 
-/// The body of an action the table does not have, `POST /command`, which
-/// reads the rest of it as the command's own class: an object, whose ids
-/// and numbers an `int` can hold.
+/// The body of an action the table does not have: an object, whose ids and
+/// numbers an `int` can hold.
 fn object(text: &[u8]) -> Result<Value, Refusal> {
     let value = serde_json::from_slice(text).map_err(|_| Refusal::NotJson)?;
     if text[0] != b'{' {

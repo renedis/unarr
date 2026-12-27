@@ -114,6 +114,61 @@ namespace App.Core.Things
 """
 
 
+COMMANDS = """
+namespace App.Core.Messaging.Commands
+{
+    public abstract class Command
+    {
+        private bool _sends;
+
+        public virtual bool Sends
+        {
+            get
+            {
+                return _sends;
+            }
+
+            set
+            {
+                _sends = value;
+            }
+        }
+
+        public virtual string Message => null;
+        public string Name { get; private set; }
+    }
+
+    public class CommandQueue
+    {
+        public int Size { get; set; }
+    }
+
+    public class RefreshThingCommand : Command
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int ThingId
+        {
+            get => 0;
+            set { ThingIds.Add(value); }
+        }
+
+        public List<int> ThingIds { get; set; }
+        public ThingModel Model { get; set; } = new ();
+
+        public RefreshThingCommand()
+        {
+            ThingIds = new List<int>();
+        }
+    }
+
+    public class ThingModel
+    {
+        public int Id { get; set; }
+    }
+}
+"""
+
+
 class BodyTypes(unittest.TestCase):
     def test_a_class_with_its_parent_its_enum_and_its_defaults(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -151,6 +206,18 @@ class BodyTypes(unittest.TestCase):
         self.assertEqual(
             writer.fields_line("ThingSettings", fields),
             "fields ThingSettings aPIKey:s baseUrl:s limits.ratio:d? tags:[i] headers:[k]")
+
+    def test_the_commands(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Commands.cs").write_text(COMMANDS)
+            sources = body_types.Sources(Path(folder))
+        writer = body_types.Writer({"components": {"schemas": {}}}, sources)
+        lines = [writer.command(name, one) for name, one in sources.commands().items()]
+        self.assertEqual(lines, ["command RefreshThing RefreshThingCommand"])
+        self.assertEqual(
+            writer.lines["RefreshThingCommand"],
+            "type RefreshThingCommand App.Core.Messaging.Commands.RefreshThingCommand "
+            "thingIds:[i]=[] model:ThingModel name:s=~ sends:b=~ thingId:i=~")
 
     def test_names_as_dotnet_writes_them(self):
         for name, written in (("Title", "title"), ("TVRageId", "tvRageId"), ("IMDb", "imDb"), ("ID", "id")):
