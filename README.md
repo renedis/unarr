@@ -48,7 +48,7 @@ The image is `ghcr.io/unarr-hq/unarr`, for amd64, arm64 and armv7.
 |---|---|
 | `latest` | Latest stable release (recommended) |
 | `latest-full` | The same, with the tools for custom scripts |
-| `x.y.z`, `x.y.z-full` | A specific release, e.g. `0.5.0` |
+| `x.y.z`, `x.y.z-full` | A specific release, e.g. `0.5.1` |
 | `main`, `main-full` | Development build |
 
 The standard image is distroless: Unarr alone, without a shell. The `-full`
