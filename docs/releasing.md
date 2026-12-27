@@ -29,7 +29,7 @@ not before 7 January 2027.
    above it. Check the entry: `make release-notes VERSION=0.1.0`.
 3. Set `version = "0.1.0"` in `Cargo.toml` and run `cargo check` so that
    `Cargo.lock` follows. In `README.md`, change the version in the example
-   tag.
+   tag. Run `make badges`: the README's badge names the version.
 4. Commit both (`Release 0.1.0`), then tag that commit and push the tag:
 
        git tag -a v0.1.0 -m "Unarr 0.1.0"

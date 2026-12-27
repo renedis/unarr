@@ -54,7 +54,8 @@ the two lists in step).
 
 Anything else needs them: code, scripts, tests and their fixtures and
 goldens (their Markdown included), `upstream/` (its Markdown included),
-`docs/originals-comparison.md` (a script's test reads it), the
+`docs/originals-comparison.md` and `docs/badges/` (the scripts' tests
+read them), the
 `Makefile`, the `Dockerfile`, `Cargo.*`, `deny.toml` and the rest of
 `.github/`. When in doubt, it needs them.
 

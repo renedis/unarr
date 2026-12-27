@@ -14,6 +14,8 @@ pin, so that a new pin is one file and nothing is left behind. What may hold suc
   which release something was measured or recorded on;
 - scripts/tests/test_upstream_triage.py: a made-up upstream history whose
   tags happen to be real version numbers;
+- docs/badges/, drawn from the pins (scripts/badges.py): test_badges.py fails
+  while they differ, and a bump draws them again;
 - comment lines, which name the release a behaviour was recorded on;
 - backup file names (`<app>_backup_v<version>_<stamp>.zip`), which are data:
   any version goes there.
@@ -47,7 +49,7 @@ def http_date(build_time: str) -> str:
 EXEMPT_PATHS = {f"upstream/{app}.{ext}" for app in APPS for ext in ("pin", "lock")} | {
     "scripts/tests/test_upstream_triage.py",
 }
-EXEMPT_PREFIXES = ("tests/fixtures/",)
+EXEMPT_PREFIXES = ("tests/fixtures/", "docs/badges/")
 EXEMPT_SUFFIXES = (".md",)
 # The comment marker of each kind of file whose comments are skipped.
 COMMENTS = {".rs": "//", ".sh": "#", ".py": "#", ".yml": "#", ".yaml": "#", ".toml": "#", "Makefile": "#",
