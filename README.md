@@ -55,15 +55,28 @@ The standard image is distroless: Unarr alone, without a shell. The `-full`
 image is based on Debian 13 (trixie).
 
 Choose a `-full` image if you run custom scripts: it adds `bash`, `curl`,
-`jq`, `python3` and `ffmpeg`. It also includes `ffprobe` and `fpcalc`, which
-the standard image needs you to add yourself. It is larger: about 240 MB to
-download, instead of 26.
+`jq`, `python3` and `ffmpeg`. It is larger: about 240 MB to download, instead
+of 26.
 
 Each personality listens on the usual port of its application, read
 from its `config.xml`: Sonarr 8989, Radarr 7878, Lidarr 8686, Prowlarr 9696
 by default. `/config` holds Unarr's own data, one folder per personality.
 The container runs as user 65532: when `/config` is a host folder, set
 `user:` to its owner.
+
+### ffprobe and fpcalc
+
+The `-full` image includes both: skip this step and remove their two lines
+from the examples below. With the standard image, download a static build of
+each, make it executable and put it next to your compose file:
+
+- `ffprobe` reads the video and audio details of your files:
+  [static build](https://johnvansickle.com/ffmpeg/).
+- `fpcalc` lets Lidarr identify music by its sound: static build for
+  [amd64](https://github.com/acoustid/chromaprint/releases/tag/v1.6.0) or
+  [arm64 and armv7](https://github.com/unarr-hq/unarr/releases/tag/fpcalc-1.6.0).
+
+Unarr works without them, but skips those two things.
 
 ### A fresh install
 
@@ -88,6 +101,8 @@ services:
       - "9696:9696"              # Prowlarr
     volumes:
       - ./unarr:/config
+      - ./ffprobe:/usr/local/bin/ffprobe:ro   # not needed with latest-full
+      - ./fpcalc:/usr/local/bin/fpcalc:ro     # not needed with latest-full
       - /data:/data              # your media and downloads
     restart: unless-stopped
 ```
@@ -130,7 +145,8 @@ database read-only and changes none of its data.
          - ./radarr:/import/radarr:ro
          - ./lidarr:/import/lidarr:ro
          - ./prowlarr:/import/prowlarr:ro
-         - ./fpcalc:/usr/local/bin/fpcalc:ro   # not needed with latest-full
+         - ./ffprobe:/usr/local/bin/ffprobe:ro   # not needed with latest-full
+         - ./fpcalc:/usr/local/bin/fpcalc:ro     # not needed with latest-full
          - /data:/data
        networks:
          media:
@@ -140,13 +156,6 @@ database read-only and changes none of its data.
      media:
        external: true             # the network your other containers use
    ```
-
-   Lidarr needs chromaprint's `fpcalc` to fingerprint downloads. The `-full`
-   image includes it. With the standard one, mount a static build at
-   `/usr/local/bin/fpcalc`:
-   [chromaprint's own](https://github.com/acoustid/chromaprint/releases/tag/v1.6.0)
-   on amd64, [ours](https://github.com/unarr-hq/unarr/releases/tag/fpcalc-1.6.0)
-   on arm64 and armv7. Without it, Lidarr imports without fingerprints.
 
    Each personality takes the folder that holds its database. A folder
    without one stops the start with a message, rather than starting blank.
@@ -187,9 +196,7 @@ health check.
 - The official web UIs, with every settings page, and the same APIs.
 - Indexer search with the originals' qualities, profiles and custom formats.
 - Download clients: SABnzbd, NZBGet, qBittorrent, Transmission.
-- Automatic import and renaming of completed downloads. Media info needs
-  [`ffprobe`](https://johnvansickle.com/ffmpeg/): the `-full` image includes
-  it; with the standard one, mount a static build at `/usr/local/bin/ffprobe`.
+- Automatic import and renaming of completed downloads.
 - Notifications: Discord, email, Telegram, webhook.
 - Library updates in Plex, Emby and Jellyfin.
 - [Custom scripts](docs/configuration.md#custom-scripts) in all four
