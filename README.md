@@ -51,6 +51,9 @@ The image is `ghcr.io/unarr-hq/unarr`, for amd64, arm64 and armv7.
 | `x.y.z`, `x.y.z-full` | A specific release, e.g. `0.5.0` |
 | `main`, `main-full` | Development build |
 
+The standard image is distroless: Unarr alone, without a shell. The `-full`
+image is based on Debian 13 (trixie).
+
 Choose a `-full` image if you run custom scripts: it adds `bash`, `curl`,
 `jq`, `python3` and `ffmpeg`. It also includes `ffprobe` and `fpcalc`, which
 the standard image needs you to add yourself. It is larger: about 240 MB to
