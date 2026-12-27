@@ -124,6 +124,9 @@ _spec = importlib.util.spec_from_file_location("upstream_triage", SCRIPTS / "ups
 triage = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = triage
 _spec.loader.exec_module(triage)
+_spec = importlib.util.spec_from_file_location("badges", SCRIPTS / "badges.py")
+badges = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(badges)
 
 STEPS = ("fetch", "record", "apply", "test", "summary", "cursor")
 # What runs when --steps is not given: the cursor moves at the end of the port.
@@ -1341,6 +1344,7 @@ def step_apply(ctx: Context) -> None:
         shutil.copyfile(src, dest)
     log(f"copied {len(changes['copy'])} recordings and {len(schemas['copy'])} schema files")
     write_pin(pin_path, values)
+    badges.draw()
     log(f"pinned {app.name} {values['version']} (build {values['build_time']}, migration {values['migration']}); "
         f"the cursor stays at {bump['from']['version']}")
     for src, dest in vectors["write"]:

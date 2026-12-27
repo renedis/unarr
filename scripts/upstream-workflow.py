@@ -537,7 +537,7 @@ def allowed_path(app_key: str, path: str) -> bool:
     """The files `make bump-<app>` writes in the tree (pin-bump.py, apply)."""
     app = bump.APPS[app_key]
     fixtures = app.fixtures.relative_to(REPO).as_posix()
-    if path == f"upstream/{app_key}.pin":
+    if path in (f"upstream/{app_key}.pin", f"docs/badges/{app_key}.svg"):
         return True
     if re.match(rf"^{re.escape(fixtures)}/golden[^/]*/[^/]+$", path):
         return True

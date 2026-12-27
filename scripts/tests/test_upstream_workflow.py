@@ -255,12 +255,13 @@ class Files(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def test_only_the_files_the_bump_writes_may_be_committed(self):
-        ok = ["upstream/radarr.pin", "tests/fixtures/radarr/golden/system-status.json",
+        ok = ["upstream/radarr.pin", "docs/badges/radarr.svg", "tests/fixtures/radarr/golden/system-status.json",
               "tests/fixtures/radarr/golden-hub/requests.txt", "crates/unarr-api/schemas/radarr/indexer-schema.json",
               "tests/vectors/radarr/parser/quality.json", "tests/vectors/radarr/decisionengine/x.json"]
         for path in ok:
             self.assertTrue(wf.allowed_path("radarr", path), path)
-        bad = ["upstream/radarr.lock", "upstream/sonarr.pin", ".github/workflows/ci.yml", "Makefile",
+        bad = ["upstream/radarr.lock", "upstream/sonarr.pin", "docs/badges/sonarr.svg",
+               ".github/workflows/ci.yml", "Makefile",
                "tests/fixtures/radarr/radarr.db", "tests/fixtures/radarr/golden/sub/x.json",
                "tests/fixtures/sonarr/golden/system-status.json", "tests/vectors/sonarr-only.json",
                "crates/unarr-import/src/radarr.rs", "tests/vectors/radarr/parser/../../../Makefile"]
