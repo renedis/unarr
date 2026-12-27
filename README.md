@@ -13,7 +13,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 Unarr brings Sonarr, Radarr, Lidarr and Prowlarr together in one small
-binary: the same APIs and the official web UIs, with your existing
+Rust binary: the same APIs and the official web UIs, with your existing
 databases imported at first start, so the tools around them keep working
 unchanged. Each application runs inside it as a *personality*, with its
 own port, database, settings and API key. The name reads as *un arr*,
