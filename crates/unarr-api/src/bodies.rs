@@ -84,12 +84,19 @@ pub(crate) struct Bodies {
     commands: Vec<(&'static str, Type)>,
     /// Prowlarr's `BooleanConverter` reads 1 and 0.
     numbers_are_bools: bool,
+    /// .NET 10, of Radarr and Prowlarr, reads a whole object or list before
+    /// it finds that the member holds none.
+    reads_ahead: bool,
 }
 
-static SONARR: LazyLock<Bodies> = LazyLock::new(|| Bodies::new(include_str!("bodies/sonarr.txt"), false));
-static RADARR: LazyLock<Bodies> = LazyLock::new(|| Bodies::new(include_str!("bodies/radarr.txt"), false));
-static LIDARR: LazyLock<Bodies> = LazyLock::new(|| Bodies::new(include_str!("bodies/lidarr.txt"), false));
-static PROWLARR: LazyLock<Bodies> = LazyLock::new(|| Bodies::new(include_str!("bodies/prowlarr.txt"), true));
+static SONARR: LazyLock<Bodies> =
+    LazyLock::new(|| Bodies::new(include_str!("bodies/sonarr.txt"), false, false));
+static RADARR: LazyLock<Bodies> =
+    LazyLock::new(|| Bodies::new(include_str!("bodies/radarr.txt"), false, true));
+static LIDARR: LazyLock<Bodies> =
+    LazyLock::new(|| Bodies::new(include_str!("bodies/lidarr.txt"), false, false));
+static PROWLARR: LazyLock<Bodies> =
+    LazyLock::new(|| Bodies::new(include_str!("bodies/prowlarr.txt"), true, true));
 
 pub(crate) fn of(personality: Personality) -> &'static Bodies {
     match personality {
@@ -118,7 +125,7 @@ impl Refusal {
 }
 
 impl Bodies {
-    fn new(table: &'static str, numbers_are_bools: bool) -> Self {
+    fn new(table: &'static str, numbers_are_bools: bool, reads_ahead: bool) -> Self {
         let names: Vec<&str> = table
             .lines()
             .filter(|line| line.starts_with("type ") || line.starts_with("enum "))
@@ -188,6 +195,7 @@ impl Bodies {
             settings,
             commands,
             numbers_are_bools,
+            reads_ahead,
         };
         for at in 0..bodies.items.len() {
             let Item::Class { members, .. } = &bodies.items[at] else {
@@ -312,6 +320,15 @@ impl Bodies {
         }
     }
 
+    /// Whether it is made of one text, number or word.
+    fn is_scalar(&self, kind: &Type) -> bool {
+        match kind {
+            Type::List(_) | Type::Array(_) | Type::Set(_) | Type::Map(_) | Type::Pair | Type::Any => false,
+            Type::Named(at) => matches!(self.items[*at], Item::Enum { .. }),
+            _ => true,
+        }
+    }
+
     /// The type as .NET writes it in a message.
     fn name(&self, kind: &Type) -> String {
         match kind {
@@ -383,6 +400,11 @@ fn value_of_enum(members: &[(&str, i64)], number: i64) -> Value {
         Some((name, _)) => (*name).into(),
         None => number.into(),
     }
+}
+
+/// `ContainsSpecialCharacters`: a name with one stands in brackets in a path.
+fn special(c: char) -> bool {
+    ". '/\"[]()\t\n\r\u{c}\u{8}\\\u{85}\u{2028}\u{2029}".contains(c)
 }
 
 struct Reader<'a> {
@@ -636,22 +658,25 @@ impl<'a> Reader<'a> {
                 "The maximum configured depth of {DEPTH} has been exceeded. Cannot read next JSON {what}."
             )));
         }
-        self.depth += 1;
-        self.at += 1;
         let of = match kind {
             Type::Nullable(of) => of,
             of => of,
         };
+        if self.bodies.reads_ahead && self.bodies.is_scalar(of) {
+            self.ahead()?;
+        }
+        self.depth += 1;
+        self.at += 1;
         let any = self.any;
         self.any |= *of == Type::Any;
         let value = match (opens, of) {
-            (b'[', Type::List(of) | Type::Array(of) | Type::Set(of)) => self.list(of),
-            (b'[', Type::Any) => self.list(&Type::Any),
-            (b'{', Type::Map(of)) => self.map(of, true),
-            (b'{', Type::Any) => self.map(&Type::Any, false),
+            (b'[', Type::List(of) | Type::Array(of)) => self.list(of, false),
+            (b'[', Type::Set(of)) => self.list(of, true),
+            (b'[', Type::Any) => self.list(&Type::Any, false),
+            (b'{', Type::Map(_) | Type::Any) => self.map(of),
             (b'{', Type::Pair) => self.pair(),
             (b'{', Type::Named(at)) => match &self.bodies.items[*at] {
-                Item::Class { members, full, built } => self.class(members, built.then_some(*full)),
+                Item::Class { members, full, built } => self.class(of, members, built.then_some(*full)),
                 Item::Enum { .. } => Err(self.refuse(kind, built)),
             },
             _ => Err(self.refuse(kind, built)),
@@ -659,6 +684,23 @@ impl<'a> Reader<'a> {
         self.any = any;
         self.depth -= 1;
         Ok(value)
+    }
+
+    /// What is wrong within the object or the list here, for a member that
+    /// holds none. One that does not end is not looked into.
+    fn ahead(&self) -> Result<(), Refusal> {
+        let mut ahead = Reader {
+            path: self.path.clone(),
+            any: true,
+            built: None,
+            ..*self
+        };
+        let read = ahead.value(&Type::Any);
+        let left = &self.text[ahead.at..];
+        read.map(drop).or_else(|refusal| match left {
+            b"" | b"," => Ok(()),
+            _ => Err(refusal),
+        })
     }
 
     /// What is within the brackets: `each` reads one, up to its end.
@@ -697,15 +739,19 @@ impl<'a> Reader<'a> {
     fn step(&mut self, name: &str, kind: &Type) -> Read {
         let length = self.path.len();
         if !self.any {
-            self.path += ".";
-            self.path += name;
+            self.path += &if name.contains(special) {
+                format!("['{name}']")
+            } else {
+                format!(".{name}")
+            };
         }
         let value = self.value(kind)?;
         self.path.truncate(length);
         Ok(value)
     }
 
-    fn list(&mut self, of: &Type) -> Read {
+    /// `set`: a `HashSet`, which has each item once.
+    fn list(&mut self, of: &Type, set: bool) -> Read {
         let length = self.path.len();
         let mut items = Vec::new();
         let place = |reader: &mut Self, at: usize| {
@@ -716,7 +762,10 @@ impl<'a> Reader<'a> {
         };
         place(self, 0);
         self.within(b']', |reader| {
-            items.push(reader.value(of)?);
+            let item = reader.value(of)?;
+            if !set || !items.contains(&item) {
+                items.push(item);
+            }
             place(reader, items.len());
             Ok(())
         })?;
@@ -724,25 +773,40 @@ impl<'a> Reader<'a> {
         Ok(Value::Array(items))
     }
 
-    fn name_of_member(&mut self) -> Result<String, Refusal> {
+    /// The next name of `of`, and the colon. One no text can hold, as half a
+    /// surrogate pair, is an error but in an `object`.
+    fn name_of_member(&mut self, of: &Type) -> Result<String, Refusal> {
         if self.next()? != b'"' {
             return Err(self.wrong("is an invalid start of a property name. Expected a '\"'."));
         }
-        let name = self.scalar()?;
+        let from = self.at;
+        self.string()?;
+        // A byte that is no UTF-8 is passed over in a name.
+        let name = String::from_utf8_lossy(&self.text[from..self.at]);
+        let name: Option<String> = serde_json::from_str(&name).ok();
         self.space();
         match self.peek() {
             Some(b':') => self.at += 1,
             Some(_) => return Err(self.wrong("is invalid after a property name. Expected a ':'.")),
             None => return Err(self.stop("Expected a value, but instead reached end of data.")),
         }
-        Ok(name.map(|name| text_of(&name)).unwrap_or_default())
+        match name {
+            Some(name) => Ok(name),
+            None if *of == Type::Any => Ok(String::new()),
+            None => Err(self.refuse(of, None)),
+        }
     }
 
-    /// `camel`: an `ExpandoObject`, whose names are written so.
-    fn map(&mut self, of: &Type, camel: bool) -> Read {
+    /// An `object`, or a dictionary: an `ExpandoObject`, whose names are
+    /// written in camel case.
+    fn map(&mut self, whole: &Type) -> Read {
+        let (of, camel) = match whole {
+            Type::Map(of) => (&**of, true),
+            any => (any, false),
+        };
         let mut out = Map::new();
         self.within(b'}', |reader| {
-            let name = reader.name_of_member()?;
+            let name = reader.name_of_member(whole)?;
             let value = reader.step(&name, of)?;
             out.insert(if camel { lower_first(&name) } else { name }, value);
             Ok(())
@@ -751,7 +815,7 @@ impl<'a> Reader<'a> {
     }
 
     fn pair(&mut self) -> Read {
-        let sent = self.map(&Type::Any, false)?;
+        let sent = self.map(&Type::Any)?;
         let part = |name: &str| {
             let (_, part) = sent
                 .as_object()?
@@ -765,10 +829,10 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn class(&mut self, members: &[Member], built: Option<&'static str>) -> Read {
+    fn class(&mut self, class: &Type, members: &[Member], built: Option<&'static str>) -> Read {
         let mut out = Map::new();
         self.within(b'}', |reader| {
-            let name = reader.name_of_member()?;
+            let name = reader.name_of_member(class)?;
             let member = members
                 .iter()
                 .find(|m| m.name == name)
@@ -1462,6 +1526,53 @@ mod tests {
             refused.ends_with("LineNumber: 1 | BytePositionInLine: 2."),
             "{refused}"
         );
+    }
+
+    /// A set counts an item once, and a name a path cannot hold as it is
+    /// stands in brackets.
+    #[test]
+    fn a_path_is_written_as_the_originals_write_it() {
+        let path = |text: &str| client(text).unwrap_err().0;
+        assert_eq!(path(r#"{"tags": [1, 1, zz]}"#), "$.tags[1]");
+        for name in ["a b", "a.b", "a'b", "a[0]"] {
+            assert_eq!(path(&format!(r#"{{"{name}": zz}}"#)), format!("$['{name}']"));
+        }
+        let half = read(Sonarr, "POST", "/tag", r#"{"\ud800": 1}"#).unwrap_err();
+        let message = "The JSON value could not be converted to Sonarr.Api.V3.Tags.TagResource. Path: $ | LineNumber: 0 | BytePositionInLine: 10.";
+        assert_eq!(half, Refusal("$".into(), message.into()));
+        assert!(of(Sonarr)
+            .read("PUT", "/downloadclient/1", b"{\"\xff\": 1}")
+            .unwrap()
+            .is_ok());
+        // An `object` may have it.
+        assert!(client(r#"{"mine": {"\ud800": 1}}"#).is_ok());
+    }
+
+    /// .NET 10 finds what is wrong within an object before it finds that the
+    /// member holds none.
+    #[test]
+    fn a_newer_runtime_reads_ahead() {
+        let refused = |personality, text: &str| read(personality, "POST", "/command", text).unwrap_err().1;
+        let broken = r#"{"message": {"type": zz}}"#;
+        let within =
+            "'z' is an invalid start of a value. Path: $.message | LineNumber: 0 | BytePositionInLine: 21.";
+        let whole = "The JSON value could not be converted to System.String. Path: $.message | LineNumber: 0 | BytePositionInLine: 13.";
+        for (personality, message) in [
+            (Sonarr, whole),
+            (Lidarr, whole),
+            (Radarr, within),
+            (Prowlarr, within),
+        ] {
+            assert_eq!(refused(personality, broken), message, "{personality:?}");
+            // One that does not end is not looked into.
+            for text in [
+                r#"{"message": {"type": 1"#,
+                r#"{"message": {"type": 1,"#,
+                r#"{"message": {}}"#,
+            ] {
+                assert_eq!(refused(personality, text), whole, "{personality:?} {text}");
+            }
+        }
     }
 
     #[test]

@@ -173,13 +173,20 @@ pub(crate) const PROBLEM_JSON: &str = "application/problem+json; charset=utf-8";
 fn says_problem(personality: Personality, method: &Method, path: &str) -> bool {
     match *method {
         Method::GET => match personality {
-            _ if path == "/config/naming/examples" => true,
+            Personality::Sonarr => path == "/config/naming/examples",
             Personality::Radarr => path == "/credit",
             Personality::Lidarr => matches!(
                 path,
-                "/album" | "/manualimport" | "/release" | "/rename" | "/retag" | "/track" | "/trackfile"
+                "/album"
+                    | "/config/naming/examples"
+                    | "/manualimport"
+                    | "/release"
+                    | "/rename"
+                    | "/retag"
+                    | "/track"
+                    | "/trackfile"
             ),
-            Personality::Sonarr | Personality::Prowlarr => false,
+            Personality::Prowlarr => false,
         },
         Method::DELETE => true,
         _ => {
@@ -205,6 +212,8 @@ fn bodiless(method: &Method, path: &str) -> bool {
         Method::POST | Method::PUT => {
             path.ends_with("/testall")
                 || path.starts_with("/system/")
+                || path.starts_with("/history/failed/")
+                || path.starts_with("/delayprofile/reorder/")
                 || (path.starts_with("/queue/grab/") && path != "/queue/grab/bulk")
         }
         Method::DELETE => !path.ends_with("/bulk"),
@@ -339,6 +348,21 @@ mod tests {
         assert_eq!(resource_id(&json!({"id": 3}), 7), 3);
     }
 
+    /// A client may still say that what it leaves out is JSON.
+    #[test]
+    fn an_action_without_a_body_needs_none() {
+        for path in [
+            "/delayprofile/reorder/1",
+            "/history/failed/1",
+            "/indexer/testall",
+            "/queue/grab/1",
+            "/system/restart",
+        ] {
+            assert!(bodiless(&Method::POST, path), "{path}");
+        }
+        assert!(!bodiless(&Method::POST, "/queue/grab/bulk") && !bodiless(&Method::POST, "/command"));
+    }
+
     /// By whether the original's action has a `[Produces]`.
     #[test]
     fn a_query_is_refused_in_the_media_type_of_its_action() {
@@ -346,6 +370,7 @@ mod tests {
         for (personality, method, uri, problem) in [
             (Sonarr, Method::GET, "/series?tvdbId=x", false),
             (Sonarr, Method::GET, "/config/naming/examples?id=x", true),
+            (Radarr, Method::GET, "/config/naming/examples?id=x", false),
             (Sonarr, Method::DELETE, "/series/1?deleteFiles=x", true),
             (Sonarr, Method::PUT, "/series/1?moveFiles=x", false),
             (Sonarr, Method::PUT, "/episode/monitor?includeImages=x", true),
