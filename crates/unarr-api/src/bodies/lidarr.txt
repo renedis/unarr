@@ -79,7 +79,7 @@ type IndexerBulkResource Lidarr.Api.V1.Indexers.IndexerBulkResource ids:[i]=[] t
 type IndexerConfigResource Lidarr.Api.V1.Config.IndexerConfigResource id:i=~ minimumAge:i maximumSize:i retention:i rssSyncInterval:i
 type IndexerResource Lidarr.Api.V1.Indexers.IndexerResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[IndexerResource] enableRss:b enableAutomaticSearch:b enableInteractiveSearch:b supportsRss:b supportsSearch:b protocol:s priority:i downloadClientId:i
 type InstallPluginCommand NzbDrone.Core.Plugins.Commands.InstallPluginCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s githubUrl:s name:s=~ sendUpdatesToClient:b=~
-type IsoCountry NzbDrone.Core.Parser.IsoCountry twoLetterCode:s name:s
+type IsoCountry NzbDrone.Core.Parser.IsoCountry() twoLetterCode:s name:s
 type Links NzbDrone.Core.Music.Links url:s name:s
 type ManualImportCommand NzbDrone.Core.MediaFiles.TrackImport.Manual.ManualImportCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s files:[ManualImportFile] importMode:ImportMode replaceExistingFiles:b name:s=~ sendUpdatesToClient:b=~
 type ManualImportFile NzbDrone.Core.MediaFiles.TrackImport.Manual.ManualImportFile path:s artistId:i albumId:i albumReleaseId:i trackIds:[i] quality:QualityModel releaseGroup:s indexerFlags:i downloadId:s disableReleaseSwitching:b
@@ -99,14 +99,14 @@ type MonitoringOptions NzbDrone.Core.Music.MonitoringOptions monitor:MonitorType
 type MoveArtistCommand NzbDrone.Core.Music.Commands.MoveArtistCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s artistId:i sourcePath:s destinationPath:s moveFiles:b name:s=~ sendUpdatesToClient:b=~
 type NamingConfigResource Lidarr.Api.V1.Config.NamingConfigResource id:i=~ renameTracks:b replaceIllegalCharacters:b colonReplacementFormat:i standardTrackFormat:s multiDiscTrackFormat:s artistFolderFormat:s includeArtistName:b includeAlbumTitle:b includeQuality:b replaceSpaces:b separator:s numberStyle:s
 type NotificationResource Lidarr.Api.V1.Notifications.NotificationResource id:i=~ name:s fields:[Field] implementationName:s implementation:s configContract:s infoLink:s message:ProviderMessage tags:<i> presets:[NotificationResource] link:s onGrab:b onReleaseImport:b onUpgrade:b onRename:b onArtistAdd:b onArtistDelete:b onAlbumDelete:b onHealthIssue:b onHealthRestored:b onDownloadFailure:b onImportFailure:b onTrackRetag:b onApplicationUpdate:b supportsOnGrab:b supportsOnReleaseImport:b supportsOnUpgrade:b supportsOnRename:b supportsOnArtistAdd:b supportsOnArtistDelete:b supportsOnAlbumDelete:b supportsOnHealthIssue:b supportsOnHealthRestored:b includeHealthWarnings:b supportsOnDownloadFailure:b supportsOnImportFailure:b supportsOnTrackRetag:b supportsOnApplicationUpdate:b testCommand:s
-type ParsedTrackInfo NzbDrone.Core.Parser.Model.ParsedTrackInfo title:s cleanTitle:s artistTitle:s albumTitle:s artistTitleInfo:ArtistTitleInfo artistMBId:s albumMBId:s releaseMBId:s recordingMBId:s trackMBId:s discNumber:i discCount:i country:IsoCountry year:u label:s catalogNumber:s disambiguation:s duration:p quality:QualityModel mediaInfo:MediaInfoModel trackNumbers:[i] releaseGroup:s releaseHash:s
+type ParsedTrackInfo NzbDrone.Core.Parser.Model.ParsedTrackInfo title:s cleanTitle:s artistTitle:s albumTitle:s artistTitleInfo:ArtistTitleInfo artistMBId:s albumMBId:s releaseMBId:s recordingMBId:s trackMBId:s discNumber:i discCount:i country:IsoCountry year:u label:s catalogNumber:s disambiguation:s duration:p quality:QualityModel mediaInfo:MediaInfoModel trackNumbers:(i) releaseGroup:s releaseHash:s
 type PrimaryAlbumType NzbDrone.Core.Music.PrimaryAlbumType id:i name:s
 type ProcessMonitoredDownloadsCommand NzbDrone.Core.Download.ProcessMonitoredDownloadsCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
 type ProfileFormatItemResource Lidarr.Api.V1.Profiles.Quality.ProfileFormatItemResource id:i=~ format:i name:s score:i
 type ProfilePrimaryAlbumTypeItemResource Lidarr.Api.V1.Profiles.Metadata.ProfilePrimaryAlbumTypeItemResource id:i=~ albumType:PrimaryAlbumType allowed:b
 type ProfileReleaseStatusItemResource Lidarr.Api.V1.Profiles.Metadata.ProfileReleaseStatusItemResource id:i=~ releaseStatus:ReleaseStatus allowed:b
 type ProfileSecondaryAlbumTypeItemResource Lidarr.Api.V1.Profiles.Metadata.ProfileSecondaryAlbumTypeItemResource id:i=~ albumType:SecondaryAlbumType allowed:b
-type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage message:s type:ProviderMessageType
+type ProviderMessage NzbDrone.Core.ThingiProvider.ProviderMessage() message:s type:ProviderMessageType
 type Quality NzbDrone.Core.Qualities.Quality id:i name:s
 type QualityDefinitionResource Lidarr.Api.V1.Qualities.QualityDefinitionResource id:i=~ quality:Quality title:s weight:i minSize:d? maxSize:d? preferredSize:d?
 type QualityModel NzbDrone.Core.Qualities.QualityModel quality:Quality revision:Revision
@@ -117,7 +117,7 @@ type Ratings NzbDrone.Core.Music.Ratings votes:i value:m
 type RefreshAlbumCommand NzbDrone.Core.Music.Commands.RefreshAlbumCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s albumId:i? isNewAlbum:b name:s=~ sendUpdatesToClient:b=~
 type RefreshArtistCommand NzbDrone.Core.Music.Commands.RefreshArtistCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s artistIds:[i]=[] isNewArtist:b name:s=~ sendUpdatesToClient:b=~ artistId:i=~
 type RefreshMonitoredDownloadsCommand NzbDrone.Core.Download.RefreshMonitoredDownloadsCommand lastExecutionTime:t? lastStartTime:t? trigger:CommandTrigger suppressMessages:b clientUserAgent:s name:s=~ sendUpdatesToClient:b=~
-type Rejection NzbDrone.Core.DecisionEngine.Rejection reason:s type:RejectionType
+type Rejection NzbDrone.Core.DecisionEngine.Rejection() reason:s type:RejectionType
 type ReleaseProfileResource Lidarr.Api.V1.Profiles.Release.ReleaseProfileResource id:i=~ enabled:b required:[s] ignored:[s] indexerId:i tags:<i>=[]
 type ReleaseResource Lidarr.Api.V1.Indexers.ReleaseResource id:i=~ guid:s quality:QualityModel qualityWeight:i age:i ageHours:d ageMinutes:d size:l indexerId:i indexer:s releaseGroup:s subGroup:s releaseHash:s title:s discography:b sceneSource:b airDate:s artistName:s albumTitle:s approved:b temporarilyRejected:b rejected:b rejections:[s] publishDate:t commentUrl:s downloadUrl:s infoUrl:s downloadAllowed:b releaseWeight:i customFormats:[CustomFormatResource] customFormatScore:i magnetUrl:s infoHash:s seeders:i? leechers:i? protocol:s indexerFlags:i artistId:i?=~ albumId:i?=~ downloadClientId:i?=~ downloadClient:s=~
 type ReleaseStatus NzbDrone.Core.Music.ReleaseStatus id:i name:s

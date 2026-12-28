@@ -42,9 +42,22 @@ namespace App.Api.Things
         public ThingKind Kind { get; set; }
         public HashSet<int> Tags { get; set; }
         public Dictionary<string, List<ThingResource>> Within { get; set; }
+        public ThingPlace[] Places { get; set; }
         public long Size { get; }
         [JsonIgnore]
         public string Secret { get; set; }
+    }
+
+    public class ThingPlace
+    {
+        public ThingPlace(string name, int number = 1)
+        {
+            Name = name;
+            Number = number;
+        }
+
+        public string Name { get; set; }
+        public int Number { get; set; }
     }
 }
 """
@@ -184,7 +197,8 @@ class BodyTypes(unittest.TestCase):
         self.assertEqual(
             writer.lines["ThingResource"],
             "type ThingResource App.Api.Things.ThingResource id:i=~ title:s monitored:b=true year:i? "
-            "kind:ThingKind=first tags:<i> within:{[ThingResource]}")
+            "kind:ThingKind=first tags:<i> within:{[ThingResource]} places:(ThingPlace)")
+        self.assertEqual(writer.lines["ThingPlace"], "type ThingPlace App.Api.Things.ThingPlace() name:s number:i=1")
 
     def test_the_type_of_a_refusal_is_on_the_action(self):
         with tempfile.TemporaryDirectory() as folder:

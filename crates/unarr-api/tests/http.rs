@@ -311,14 +311,21 @@ async fn what_no_action_takes_is_answered_as_the_framework_does() {
         ("/api/v3/command", "application/json; charset=utf-8"),
         ("/api/v3/tag", "application/problem+json; charset=utf-8"),
     ] {
-        for body in ["{not json", ""] {
+        for (body, member, message) in [
+            (
+                "{not json",
+                "$",
+                "'n' is an invalid start of a property name. Expected a '\"'. Path: $ | LineNumber: 0 | BytePositionInLine: 1.",
+            ),
+            ("", "", "A non-empty request body is required."),
+        ] {
             let (status, headers, answer) = ask(&app, "POST", path, &json, body).await;
             assert_eq!(status, StatusCode::BAD_REQUEST, "{path} {body:?}");
             assert_eq!(header(&headers, "content-type"), Some(content_type), "{path}");
             let answer: serde_json::Value = serde_json::from_slice(&answer).unwrap();
             assert_eq!(answer["title"], "One or more validation errors occurred.");
             assert_eq!(answer["status"], 400);
-            assert!(answer["errors"]["$"][0].is_string());
+            assert_eq!(answer["errors"], serde_json::json!({ member: [message] }));
         }
     }
     // One that is not announced as JSON is read by nobody.

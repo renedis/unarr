@@ -3,8 +3,8 @@
 //!
 //! What a class has is in `bodies/<app>.txt`, which `scripts/body-types.py`
 //! writes from the original's sources. A value of another type than its
-//! member's ends the reading, with the message and the place System.Text.Json
-//! gives. Names are read in any case, a number may be a text, an enum's name
+//! member's ends the reading, and so does what is not JSON, with the message
+//! and the place System.Text.Json gives. Names are read in any case, a number may be a text, an enum's name
 //! in any case or its number, and a comma may stand after the last member. A
 //! member that is left out has the default of its type. What comes out has
 //! the names and the values as the original writes them, so the actions need
@@ -37,6 +37,7 @@ enum Type {
     /// `object`: whatever it is.
     Any,
     List(Box<Type>),
+    Array(Box<Type>),
     Set(Box<Type>),
     Map(Box<Type>),
     /// A class or an enum, by its place in the table.
@@ -55,6 +56,9 @@ enum Item {
     Class {
         full: &'static str,
         members: Vec<Member>,
+        /// Its constructor takes the members: a value one cannot be made of
+        /// is told of the class.
+        built: bool,
     },
     Enum {
         full: &'static str,
@@ -96,19 +100,20 @@ pub(crate) fn of(personality: Personality) -> &'static Bodies {
     }
 }
 
-/// Why a body is not read.
+/// Why a body is not read, `errors` of the problem details: the member and
+/// what is wrong.
 #[derive(Debug, PartialEq)]
-pub(crate) enum Refusal {
-    /// Not JSON: the action's to refuse.
-    NotJson,
-    /// `errors` of the problem details: the member and what is wrong.
-    Member(String, String),
-}
+pub(crate) struct Refusal(pub(crate) String, pub(crate) String);
 
 impl Refusal {
     /// A text that is not what its member's own converter reads.
     fn unreadable() -> Self {
-        Refusal::Member(String::new(), "The supplied value is invalid.".into())
+        Refusal(String::new(), "The supplied value is invalid.".into())
+    }
+
+    /// No body, or `null`.
+    pub(crate) fn empty() -> Self {
+        Refusal(String::new(), "A non-empty request body is required.".into())
     }
 }
 
@@ -170,7 +175,9 @@ impl Bodies {
                     if what == Some("fields") {
                         settings.push((name, members));
                     } else {
-                        items.push(Item::Class { full, members });
+                        let (full, built) =
+                            full.strip_suffix("()").map_or((full, false), |full| (full, true));
+                        items.push(Item::Class { full, members, built });
                     }
                 }
             }
@@ -257,6 +264,11 @@ impl Bodies {
         }))
     }
 
+    /// A body whose class is not known.
+    pub(crate) fn anything(&self, text: &[u8]) -> Result<Value, Refusal> {
+        Reader::new(self, text).whole(&Type::Any)
+    }
+
     /// `SchemaBuilder.GetValueConverter`: what a field of a provider's
     /// settings, or of a condition, holds once `value` is sent for it. A
     /// number is read from the text of whatever is sent, and is 0 when that
@@ -280,8 +292,8 @@ impl Bodies {
         match (kind, value) {
             (Type::Int | Type::Real(_), value) => Ok(number_of(kind, &value).unwrap_or(0.into())),
             (Type::Nullable(of), value) => Ok(number_of(of, &value).unwrap_or(Value::Null)),
-            (Type::List(_), Value::Null) => Ok(Value::Array(Vec::new())),
-            (Type::List(of), Value::Array(items)) => items
+            (Type::List(_) | Type::Array(_), Value::Null) => Ok(Value::Array(Vec::new())),
+            (Type::List(of) | Type::Array(of), Value::Array(items)) => items
                 .iter()
                 // `GetInt32` reads no text.
                 .map(|item| match (&**of, item) {
@@ -289,7 +301,7 @@ impl Bodies {
                     _ => strict(of, item),
                 })
                 .collect(),
-            (Type::List(of), value) if **of != Type::Pair => text_of(&value)
+            (Type::List(of) | Type::Array(of), value) if **of != Type::Pair => text_of(&value)
                 .split(',')
                 .filter(|part| !part.is_empty())
                 .map(|part| strict(of, &part.trim().into()))
@@ -314,7 +326,9 @@ impl Bodies {
             Type::Pair => "System.Collections.Generic.KeyValuePair`2[System.String,System.String]".into(),
             Type::Any => "System.Object".into(),
             Type::List(of) => format!("System.Collections.Generic.List`1[{}]", self.name(of)),
+            Type::Array(of) => format!("{}[]", self.name(of)),
             Type::Set(of) => format!("System.Collections.Generic.HashSet`1[{}]", self.name(of)),
+            Type::Map(of) if **of == Type::Any => "System.Dynamic.ExpandoObject".into(),
             Type::Map(of) => format!(
                 "System.Collections.Generic.Dictionary`2[System.String,{}]",
                 self.name(of)
@@ -332,10 +346,11 @@ impl Type {
         if let Some(of) = text.strip_suffix('?') {
             return Type::Nullable(Box::new(Type::new(of, names)));
         }
-        if let Some((open, of)) = text.split_at_checked(1).filter(|(open, _)| "[<{".contains(open)) {
+        if let Some((open, of)) = text.split_at_checked(1).filter(|(open, _)| "[(<{".contains(open)) {
             let of = Box::new(Type::new(&of[..of.len() - 1], names));
             return match open {
                 "[" => Type::List(of),
+                "(" => Type::Array(of),
                 "<" => Type::Set(of),
                 _ => Type::Map(of),
             };
@@ -376,9 +391,20 @@ struct Reader<'a> {
     at: usize,
     path: String,
     depth: usize,
+    /// Within an `object`: the path ends at it.
+    any: bool,
+    /// The class whose constructor takes the value that comes next.
+    built: Option<&'static str>,
 }
 
 type Read = Result<Value, Refusal>;
+
+/// `Utf8JsonReader`'s messages, where more than one place gives them.
+const AFTER_A_VALUE: &str = "is invalid after a value. Expected either ',', '}', or ']'.";
+const AFTER_A_SIGN: &str =
+    "is invalid within a number, immediately after a sign character ('+' or '-'). Expected a digit ('0'-'9').";
+const NO_DELIMITER: &str = "is an invalid end of a number. Expected a delimiter.";
+const NO_END_OF_STRING: &str = "Expected end of string, but instead reached end of data.";
 
 impl<'a> Reader<'a> {
     fn new(bodies: &'a Bodies, text: &'a [u8]) -> Self {
@@ -388,6 +414,8 @@ impl<'a> Reader<'a> {
             at: 0,
             path: "$".into(),
             depth: 0,
+            any: false,
+            built: None,
         }
     }
 
@@ -395,7 +423,7 @@ impl<'a> Reader<'a> {
         let value = self.value(kind)?;
         self.space();
         if self.at < self.text.len() {
-            return Err(Refusal::NotJson);
+            return Err(self.wrong("is invalid after a single JSON value. Expected end of data."));
         }
         Ok(value)
     }
@@ -413,70 +441,222 @@ impl<'a> Reader<'a> {
         self.text.get(self.at).copied()
     }
 
-    /// Past `byte`, when it is what comes next.
-    fn eat(&mut self, byte: u8) -> bool {
-        self.space();
-        let is = self.peek() == Some(byte);
-        self.at += usize::from(is);
-        is
-    }
-
-    /// A text, a number, `true`, `false` or `null`, read whole.
-    fn scalar(&mut self) -> Read {
-        let rest = &self.text[self.at..];
-        let mut values = serde_json::Deserializer::from_slice(rest).into_iter::<Value>();
-        let value = values.next().and_then(Result::ok).ok_or(Refusal::NotJson)?;
-        self.at += values.byte_offset();
-        Ok(value)
-    }
-
-    /// The value here is not a `kind`. The place is after it, or after the
-    /// bracket that opens it.
-    fn refuse(&self, kind: &Type) -> Refusal {
+    /// The reading ends here, for this reason.
+    fn stop(&self, what: &str) -> Refusal {
         let before = &self.text[..self.at];
         let line = before.iter().filter(|b| **b == b'\n').count();
         let byte = before.iter().rev().take_while(|b| **b != b'\n').count();
         let path = &self.path;
-        Refusal::Member(
-            path.clone(),
-            format!(
-                "The JSON value could not be converted to {}. Path: {path} | LineNumber: {line} | BytePositionInLine: {byte}.",
-                self.bodies.name(kind)
-            ),
-        )
+        let message = format!("{what} Path: {path} | LineNumber: {line} | BytePositionInLine: {byte}.");
+        Refusal(path.clone(), message)
+    }
+
+    /// A byte as a message shows it.
+    fn shown(byte: u8) -> String {
+        match byte {
+            b' '..=b'~' => char::from(byte).into(),
+            _ => format!("0x{byte:02X}"),
+        }
+    }
+
+    /// The byte here is not one that may come.
+    fn wrong(&self, why: &str) -> Refusal {
+        self.stop(&format!("'{}' {why}", Self::shown(self.text[self.at])))
+    }
+
+    /// The value here is not a `kind`. The place is after it, or after the
+    /// bracket that opens it.
+    fn refuse(&self, kind: &Type, built: Option<&str>) -> Refusal {
+        let name = built.map_or_else(|| self.bodies.name(kind), str::to_owned);
+        self.stop(&format!("The JSON value could not be converted to {name}."))
+    }
+
+    /// The first byte of the name, the value or the end that comes next. A
+    /// comment is taken for one that follows a value, but after a comma.
+    fn next(&mut self) -> Result<u8, Refusal> {
+        self.space();
+        let before = self.text[..self.at].trim_ascii_end().last();
+        match self.peek() {
+            Some(b'/') if matches!(before, Some(b'{' | b'[' | b':')) => Err(self.wrong(AFTER_A_VALUE)),
+            Some(byte) => Ok(byte),
+            None if self.depth == 0 => Err(self.stop(
+                "The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is true.",
+            )),
+            None => Err(self.stop(
+                "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed.",
+            )),
+        }
+    }
+
+    /// A text, a number, `true`, `false` or `null`, read whole. `None`: one
+    /// that no type can hold.
+    fn scalar(&mut self) -> Result<Option<Value>, Refusal> {
+        let from = self.at;
+        match self.text[from] {
+            b'"' => self.string(),
+            b'-' | b'0'..=b'9' => self.number(),
+            b't' => self.literal("true"),
+            b'f' => self.literal("false"),
+            b'n' => self.literal("null"),
+            _ => Err(self.wrong("is an invalid start of a value.")),
+        }?;
+        Ok(serde_json::from_slice(&self.text[from..self.at]).ok())
+    }
+
+    fn literal(&mut self, word: &str) -> Result<(), Refusal> {
+        let rest = &self.text[self.at..];
+        let same = rest.iter().zip(word.bytes()).take_while(|(a, b)| **a == *b);
+        let same = same.count();
+        self.at += same;
+        if same == word.len() {
+            return Ok(());
+        }
+        let rest = String::from_utf8_lossy(rest);
+        Err(self.stop(&format!(
+            "'{rest}' is an invalid JSON literal. Expected the literal '{word}'."
+        )))
+    }
+
+    fn string(&mut self) -> Result<(), Refusal> {
+        self.at += 1;
+        loop {
+            match self.peek() {
+                None => return Err(self.stop(NO_END_OF_STRING)),
+                Some(b'"') => break,
+                Some(b'\\') => self.escaped()?,
+                Some(0..=0x1f) => {
+                    let why = "is invalid within a JSON string. The string should be correctly escaped.";
+                    return Err(self.wrong(why));
+                }
+                Some(_) => self.at += 1,
+            }
+        }
+        self.at += 1;
+        Ok(())
+    }
+
+    /// Past a backslash and what it escapes.
+    fn escaped(&mut self) -> Result<(), Refusal> {
+        self.at += 1;
+        match self.peek() {
+            None => return Ok(()),
+            Some(b'u') => {}
+            Some(b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't') => {
+                self.at += 1;
+                return Ok(());
+            }
+            Some(_) => {
+                return Err(self.wrong(
+                    "is an invalid escapable character within a JSON string. The string should be correctly escaped.",
+                ))
+            }
+        }
+        self.at += 1;
+        for _ in 0..4 {
+            match self.peek() {
+                Some(b) if !b.is_ascii_hexdigit() => {
+                    return Err(self.wrong(
+                        "is not a hex digit following '\\u' within a JSON string. The string should be correctly escaped.",
+                    ))
+                }
+                Some(_) => self.at += 1,
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// One digit or more, after what makes them needed.
+    fn digits(&mut self, after: &str) -> Result<(), Refusal> {
+        match self.peek() {
+            None => return Err(self.stop("Expected a digit ('0'-'9'), but instead reached end of data.")),
+            Some(b) if !b.is_ascii_digit() => return Err(self.wrong(after)),
+            Some(_) => {}
+        }
+        while self.peek().is_some_and(|b| b.is_ascii_digit()) {
+            self.at += 1;
+        }
+        Ok(())
+    }
+
+    fn number(&mut self) -> Result<(), Refusal> {
+        // What may follow a number; the end of the text, when it stands alone.
+        let ends = |b: Option<u8>| b.is_none_or(|b| b",}] \n\r\t/".contains(&b));
+        if self.peek() == Some(b'-') {
+            self.at += 1;
+        }
+        if self.peek() == Some(b'0') {
+            self.at += 1;
+            if let Some(digit @ b'0'..=b'9') = self.peek() {
+                let digit = char::from(digit);
+                return Err(self.stop(&format!("Invalid leading zero before '{digit}'.")));
+            }
+        } else {
+            self.digits(AFTER_A_SIGN)?;
+        }
+        if self.peek() == Some(b'.') {
+            self.at += 1;
+            self.digits("is invalid within a number, immediately after a decimal point ('.'). Expected a digit ('0'-'9').")?;
+            if !ends(self.peek()) && !matches!(self.peek(), Some(b'e' | b'E')) {
+                return Err(self.wrong("is an invalid end of a number. Expected 'E' or 'e'."));
+            }
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.at += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) {
+                self.at += 1;
+            }
+            self.digits(AFTER_A_SIGN)?;
+        }
+        match self.peek() {
+            byte if !ends(byte) => Err(self.wrong(NO_DELIMITER)),
+            None if self.depth > 0 => {
+                let last = Self::shown(self.text[self.at - 1]);
+                Err(self.stop(&format!("'{last}' {NO_DELIMITER}")))
+            }
+            _ => Ok(()),
+        }
     }
 
     fn value(&mut self, kind: &Type) -> Read {
-        self.space();
-        let opens = match self.peek().ok_or(Refusal::NotJson)? {
+        let built = self.built.take();
+        let opens = match self.next()? {
             b @ (b'{' | b'[') => b,
             _ => {
-                let value = self.scalar()?;
-                return self.of_scalar(kind, value);
+                return match self.scalar()? {
+                    Some(value) => self.of_scalar(kind, built, value),
+                    None if *kind == Type::Any => Ok(Value::Null),
+                    None => Err(self.refuse(kind, built)),
+                }
             }
         };
-        self.depth += 1;
-        if self.depth > DEPTH {
-            let message = format!("The maximum configured depth of {DEPTH} has been exceeded.");
-            return Err(Refusal::Member(self.path.clone(), message));
+        if self.depth == DEPTH {
+            let what = if opens == b'{' { "object" } else { "array" };
+            return Err(self.stop(&format!(
+                "The maximum configured depth of {DEPTH} has been exceeded. Cannot read next JSON {what}."
+            )));
         }
+        self.depth += 1;
         self.at += 1;
         let of = match kind {
             Type::Nullable(of) => of,
             of => of,
         };
+        let any = self.any;
+        self.any |= *of == Type::Any;
         let value = match (opens, of) {
-            (b'[', Type::List(of) | Type::Set(of)) => self.list(of),
+            (b'[', Type::List(of) | Type::Array(of) | Type::Set(of)) => self.list(of),
             (b'[', Type::Any) => self.list(&Type::Any),
             (b'{', Type::Map(of)) => self.map(of, true),
             (b'{', Type::Any) => self.map(&Type::Any, false),
             (b'{', Type::Pair) => self.pair(),
             (b'{', Type::Named(at)) => match &self.bodies.items[*at] {
-                Item::Class { members, .. } => self.class(members),
-                Item::Enum { .. } => Err(self.refuse(kind)),
+                Item::Class { members, full, built } => self.class(members, built.then_some(*full)),
+                Item::Enum { .. } => Err(self.refuse(kind, built)),
             },
-            _ => Err(self.refuse(kind)),
+            _ => Err(self.refuse(kind, built)),
         }?;
+        self.any = any;
         self.depth -= 1;
         Ok(value)
     }
@@ -487,43 +667,75 @@ impl<'a> Reader<'a> {
         closes: u8,
         mut each: impl FnMut(&mut Self) -> Result<(), Refusal>,
     ) -> Result<(), Refusal> {
-        while !self.eat(closes) {
+        while self.next()? != closes {
             each(self)?;
-            if !self.eat(b',') {
-                return if self.eat(closes) {
-                    Ok(())
-                } else {
-                    Err(Refusal::NotJson)
-                };
+            match self.next()? {
+                b',' => {
+                    let comma = self.at;
+                    self.at += 1;
+                    self.space();
+                    if self.peek().is_none() {
+                        // Right after the last byte, the place is before it.
+                        if self.at == comma + 1 {
+                            self.at = comma;
+                        }
+                        return Err(self.stop(
+                            "Expected start of a property name or value, but instead reached end of data.",
+                        ));
+                    }
+                }
+                byte if byte == closes => {}
+                b'}' | b']' => return Err(self.wrong("is invalid without a matching open.")),
+                _ => return Err(self.wrong(AFTER_A_VALUE)),
             }
         }
+        self.at += 1;
         Ok(())
     }
 
-    /// One value a step further down.
-    fn step(&mut self, step: &str, kind: &Type) -> Read {
+    /// The value of a member.
+    fn step(&mut self, name: &str, kind: &Type) -> Read {
         let length = self.path.len();
-        self.path += step;
+        if !self.any {
+            self.path += ".";
+            self.path += name;
+        }
         let value = self.value(kind)?;
         self.path.truncate(length);
         Ok(value)
     }
 
     fn list(&mut self, of: &Type) -> Read {
+        let length = self.path.len();
         let mut items = Vec::new();
+        let place = |reader: &mut Self, at: usize| {
+            if !reader.any {
+                reader.path.truncate(length);
+                reader.path += &format!("[{at}]");
+            }
+        };
+        place(self, 0);
         self.within(b']', |reader| {
-            items.push(reader.step(&format!("[{}]", items.len()), of)?);
+            items.push(reader.value(of)?);
+            place(reader, items.len());
             Ok(())
         })?;
+        self.path.truncate(length);
         Ok(Value::Array(items))
     }
 
     fn name_of_member(&mut self) -> Result<String, Refusal> {
-        self.space();
-        match self.scalar()? {
-            Value::String(name) if self.eat(b':') => Ok(name),
-            _ => Err(Refusal::NotJson),
+        if self.next()? != b'"' {
+            return Err(self.wrong("is an invalid start of a property name. Expected a '\"'."));
         }
+        let name = self.scalar()?;
+        self.space();
+        match self.peek() {
+            Some(b':') => self.at += 1,
+            Some(_) => return Err(self.wrong("is invalid after a property name. Expected a ':'.")),
+            None => return Err(self.stop("Expected a value, but instead reached end of data.")),
+        }
+        Ok(name.map(|name| text_of(&name)).unwrap_or_default())
     }
 
     /// `camel`: an `ExpandoObject`, whose names are written so.
@@ -531,7 +743,7 @@ impl<'a> Reader<'a> {
         let mut out = Map::new();
         self.within(b'}', |reader| {
             let name = reader.name_of_member()?;
-            let value = reader.step(&format!(".{name}"), of)?;
+            let value = reader.step(&name, of)?;
             out.insert(if camel { lower_first(&name) } else { name }, value);
             Ok(())
         })?;
@@ -549,11 +761,11 @@ impl<'a> Reader<'a> {
         };
         match (part("key"), part("value")) {
             (Some(key), Some(value)) => Ok(json!({ "key": key, "value": value })),
-            _ => Err(self.refuse(&Type::Pair)),
+            _ => Err(self.refuse(&Type::Pair, None)),
         }
     }
 
-    fn class(&mut self, members: &[Member]) -> Read {
+    fn class(&mut self, members: &[Member], built: Option<&'static str>) -> Read {
         let mut out = Map::new();
         self.within(b'}', |reader| {
             let name = reader.name_of_member()?;
@@ -562,7 +774,8 @@ impl<'a> Reader<'a> {
                 .find(|m| m.name == name)
                 .or_else(|| members.iter().find(|m| m.name.eq_ignore_ascii_case(&name)));
             let (key, kind) = member.map_or((name.as_str(), &Type::Any), |m| (m.name, &m.kind));
-            let value = reader.step(&format!(".{name}"), kind)?;
+            reader.built = built;
+            let value = reader.step(&name, kind)?;
             out.insert(key.to_owned(), value);
             Ok(())
         })?;
@@ -578,11 +791,11 @@ impl<'a> Reader<'a> {
         Ok(Value::Object(out))
     }
 
-    fn of_scalar(&self, kind: &Type, value: Value) -> Read {
-        let refused = || Err(self.refuse(kind));
+    fn of_scalar(&self, kind: &Type, built: Option<&str>, value: Value) -> Read {
+        let refused = || Err(self.refuse(kind, built));
         let of = match kind {
             Type::Any => return Ok(value),
-            Type::Nullable(_) | Type::Text | Type::List(_) | Type::Set(_) | Type::Map(_)
+            Type::Nullable(_) | Type::Text | Type::List(_) | Type::Array(_) | Type::Set(_) | Type::Map(_)
                 if value.is_null() =>
             {
                 return Ok(value)
@@ -746,7 +959,7 @@ mod tests {
                         .split('=')
                         .next()
                         .unwrap()
-                        .trim_matches(['[', ']', '<', '>', '{', '}', '?']);
+                        .trim_matches(['[', ']', '(', ')', '<', '>', '{', '}', '?']);
                     assert!(kind.len() == 1 || names.contains(&kind), "{kind} in {line}");
                 }
             }
@@ -805,18 +1018,20 @@ mod tests {
                 "Sonarr.Api.V3.DownloadClient.DownloadClientResource",
                 1,
             ),
+            // Its constructor takes them.
+            (
+                r#"{"message": {"type": "zz"}}"#,
+                "$.message.type",
+                "NzbDrone.Core.ThingiProvider.ProviderMessage",
+                25,
+            ),
         ] {
             let message = format!(
                 "The JSON value could not be converted to {kind}. Path: {member} | LineNumber: 0 | BytePositionInLine: {byte}."
             );
-            assert_eq!(
-                client(body),
-                Err(Refusal::Member(member.into(), message)),
-                "{body}"
-            );
+            assert_eq!(client(body), Err(Refusal(member.into(), message)), "{body}");
         }
-        let Err(Refusal::Member(_, message)) = client("{\n  \"enable\": true,\n  \"priority\": \"x\"\n}")
-        else {
+        let Err(Refusal(_, message)) = client("{\n  \"enable\": true,\n  \"priority\": \"x\"\n}") else {
             panic!("read")
         };
         assert!(
@@ -911,7 +1126,7 @@ mod tests {
         ] {
             let refused = command(Sonarr, body);
             assert!(
-                matches!(&refused, Err(Refusal::Member(at, _)) if at == member),
+                matches!(&refused, Err(Refusal(at, _)) if at == member),
                 "{body}: {refused:?}"
             );
         }
@@ -962,10 +1177,7 @@ mod tests {
         );
         assert_eq!(
             added("zz"),
-            Err(Refusal::Member(
-                String::new(),
-                "The supplied value is invalid.".into()
-            ))
+            Err(Refusal(String::new(), "The supplied value is invalid.".into()))
         );
     }
 
@@ -1123,24 +1335,133 @@ mod tests {
         }
     }
 
+    /// The messages, the members and the places as the originals give them.
     #[test]
-    fn what_is_not_json_is_left_to_the_action() {
-        for body in [
-            "",
-            "{",
-            "{,}",
-            "{\"a\" 1}",
-            "{\"a\": 1,,}",
-            "{} {}",
-            "{\"priority\": 01}",
-            "{'a': 1}",
-            "{\"a\": }",
-        ] {
-            assert_eq!(client(body), Err(Refusal::NotJson), "{body}");
+    fn what_is_not_json_is_refused_where_the_originals_stop() {
+        const OPEN: &str = "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed.";
+        const NONE: &str = "The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is true.";
+        const CUT: &str = "Expected start of a property name or value, but instead reached end of data.";
+        const NAME: &str = "is an invalid start of a property name. Expected a '\"'.";
+        const VALUE: &str = "is an invalid start of a value.";
+        let cases = [
+            (" ", "$", NONE, 1),
+            ("zz", "$", &format!("'z' {VALUE}"), 0),
+            ("{", "$", OPEN, 1),
+            (r#"{"tags": [1"#, "$.tags[0]", &format!("'1' {NO_DELIMITER}"), 11),
+            (r#"{"tags": [1 "#, "$.tags[1]", OPEN, 12),
+            (r#"{"name": "#, "$.name", OPEN, 9),
+            (
+                r#"{"name""#,
+                "$",
+                "Expected a value, but instead reached end of data.",
+                7,
+            ),
+            (r#"{"name": "a""#, "$", OPEN, 12),
+            (r#"{"name": "a"#, "$.name", NO_END_OF_STRING, 11),
+            (r#"{"name": "a","#, "$", CUT, 12),
+            (r#"{"name": "a", "#, "$", CUT, 14),
+            ("{name: 1}", "$", &format!("'n' {NAME}"), 1),
+            ("{'name': 1}", "$", &format!("''' {NAME}"), 1),
+            (r#"{"name": "a",,}"#, "$", &format!("',' {NAME}"), 13),
+            (
+                r#"{"name" 1}"#,
+                "$",
+                "'1' is invalid after a property name. Expected a ':'.",
+                8,
+            ),
+            (r#"{"name": }"#, "$.name", &format!("'}}' {VALUE}"), 9),
+            (
+                r#"{"name": "a" "b": 1}"#,
+                "$",
+                &format!("'\"' {AFTER_A_VALUE}"),
+                13,
+            ),
+            (
+                r#"{"name": "a"]"#,
+                "$",
+                "']' is invalid without a matching open.",
+                12,
+            ),
+            (
+                r#"{"tags": [1}"#,
+                "$.tags[1]",
+                "'}' is invalid without a matching open.",
+                11,
+            ),
+            (
+                "{} {}",
+                "$",
+                "'{' is invalid after a single JSON value. Expected end of data.",
+                3,
+            ),
+            ("{/* a */}", "$", &format!("'/' {AFTER_A_VALUE}"), 1),
+            (
+                r#"{"tags": [1,/**/2]}"#,
+                "$.tags[1]",
+                &format!("'/' {VALUE}"),
+                12,
+            ),
+            (
+                r#"{"enable": tru}"#,
+                "$.enable",
+                "'tru}' is an invalid JSON literal. Expected the literal 'true'.",
+                14,
+            ),
+            (r#"{"enable": True}"#, "$.enable", &format!("'T' {VALUE}"), 11),
+            (
+                r#"{"priority": 01}"#,
+                "$.priority",
+                "Invalid leading zero before '1'.",
+                14,
+            ),
+            (r#"{"priority": -}"#, "$.priority", &format!("'}}' {AFTER_A_SIGN}"), 14),
+            (r#"{"priority": 1x}"#, "$.priority", &format!("'x' {NO_DELIMITER}"), 14),
+            (
+                r#"{"priority": 1.5x}"#,
+                "$.priority",
+                "'x' is an invalid end of a number. Expected 'E' or 'e'.",
+                16,
+            ),
+            (
+                r#"{"name": "\q"}"#,
+                "$.name",
+                "'q' is an invalid escapable character within a JSON string. The string should be correctly escaped.",
+                11,
+            ),
+            (
+                r#"{"name": "\u00g0"}"#,
+                "$.name",
+                "'g' is not a hex digit following '\\u' within a JSON string. The string should be correctly escaped.",
+                14,
+            ),
+            (
+                "{\"name\": \"a\tb\"}",
+                "$.name",
+                "'0x09' is invalid within a JSON string. The string should be correctly escaped.",
+                11,
+            ),
+            // A member the class does not have is passed over whole.
+            (
+                r#"{"mine": {"a": [1, zz]}}"#,
+                "$.mine",
+                &format!("'z' {VALUE}"),
+                19,
+            ),
+        ];
+        for (body, member, what, byte) in cases {
+            let message = format!("{what} Path: {member} | LineNumber: 0 | BytePositionInLine: {byte}.");
+            assert_eq!(client(body), Err(Refusal(member.into(), message)), "{body}");
         }
-        // JSON, but deeper than the original reads.
+        // JSON, but deeper than the originals read.
         let deep = format!("{{\"mine\": {}{}}}", "[".repeat(40), "]".repeat(40));
-        assert!(matches!(client(&deep), Err(Refusal::Member(..))));
+        let message = "The maximum configured depth of 32 has been exceeded. Cannot read next JSON array. Path: $.mine | LineNumber: 0 | BytePositionInLine: 40.";
+        assert_eq!(client(&deep), Err(Refusal("$.mine".into(), message.into())));
+        // What stands before the body counts.
+        let refused = client("\n {").unwrap_err().1;
+        assert!(
+            refused.ends_with("LineNumber: 1 | BytePositionInLine: 2."),
+            "{refused}"
+        );
     }
 
     #[test]

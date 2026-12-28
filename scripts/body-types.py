@@ -13,16 +13,17 @@ name of an enum, nor what a constructor or an initialiser sets.
 The output, one item a line::
 
     enum <name> <full .NET name> <member>[=<number>] ...
-    type <name> <full .NET name> <member>:<type>[=<value left out>] ...
+    type <name> <full .NET name>[()] <member>:<type>[=<value left out>] ...
     body <method> <path> <type> [json]
     fields <settings or condition> <field>:<type> ...
     command <name> <type>       (``POST /command`` reads its body again as the class it names)
 
 Types: ``b`` bool, ``i`` int, ``l`` long, ``u`` uint, ``d`` double, ``f`` float,
 ``m`` decimal, ``s`` string, ``t`` DateTime, ``p`` TimeSpan, ``o`` object, ``k`` a
-pair of strings, a name of the file, ``[..]`` List, ``<..>`` HashSet, ``{..}``
-Dictionary; ``?`` can be null. The value left out is ``~`` when the original does
-not write the default either.
+pair of strings, a name of the file, ``[..]`` List, ``(..)`` array, ``<..>``
+HashSet, ``{..}`` Dictionary; ``?`` can be null. The value left out is ``~`` when
+the original does not write the default either. ``()``: the members are the
+parameters of the class' only constructor.
 With ``json`` the action answers a refusal as ``application/json`` too
 (``[Produces]``), not as ``application/problem+json``. The ``fields`` are those of
 the recorded schemas (``crates/unarr-api/schemas``): the members with a
@@ -185,6 +186,12 @@ class Sources:
             out |= {n: v for n, v in re.findall(r"(\w+) = (\w+)", found.group(1))}
         return out
 
+    def built(self, one) -> bool:
+        """Whether System.Text.Json gives its constructor all the members."""
+        found = re.findall(rf"public {one[0].rsplit('.', 1)[1]}\(([^)]*)\)", one[2])
+        parameters = set(re.findall(r"(\w+)(?: = [^,]+)?(?:,|$)", found[0])) if len(found) == 1 else set()
+        return bool(parameters) and parameters >= set(self.members(one))
+
 
 def value_of(text: str) -> str | None:
     if re.match(r"new (?:List|HashSet)<|new ?\(\)|\[\]", text):
@@ -208,8 +215,10 @@ class Writer:
         null, kind = kind.endswith("?"), kind.rstrip("?")
         if kind in CSHARP:
             return CSHARP[kind] + "?" * null
-        if found := re.fullmatch(r"(?:List|IList|ICollection|IEnumerable)<(.+)>|(.+)\[\]", kind):
-            return f"[{self.of(found.group(1) or found.group(2))}]"
+        if found := re.fullmatch(r"(?:List|IList|ICollection|IEnumerable)<(.+)>", kind):
+            return f"[{self.of(found.group(1))}]"
+        if kind.endswith("[]"):
+            return f"({self.of(kind[:-2])})"
         if found := re.fullmatch(r"HashSet<(.+)>", kind):
             return f"<{self.of(found.group(1))}>"
         if found := re.fullmatch(r"Dictionary<string, (.+)>", kind):
@@ -241,12 +250,13 @@ class Writer:
             value = value_of(values[member]) if member in values else None
             if values.get(member, "null") != "null" and value is None:
                 print(f"  {name}.{member} = {values[member]}: not understood", file=sys.stderr)
-            if value == "[]" and kind[0] not in "[<":
+            if value == "[]" and kind[0] not in "[(<":
                 value = None  # `new ()` of a class: as one left out
             if member in unwritten and value is None:
                 value = "~"
             words.append(f"{member}:{kind}" + (f"={value}" if value not in (None, NUMBERS.get(kind)) else ""))
-        self.lines[name] = f"type {name} {one[0]} {' '.join(words)}"
+        built = "()" * self.sources.built(one)
+        self.lines[name] = f"type {name} {one[0]}{built} {' '.join(words)}"
 
     def command(self, name: str, one) -> str:
         """A command's class. Its name can be sent, though the class sets it itself."""

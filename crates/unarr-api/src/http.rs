@@ -153,20 +153,17 @@ async fn framework_answer(response: Response, personality: Personality, command:
     if status == StatusCode::UNSUPPORTED_MEDIA_TYPE {
         return status.into_response();
     }
-    // Model binding failed: the validation problem details. The parser's
-    // words are serde's, not System.Text.Json's.
+    // JSON the action cannot use: the validation problem details, in serde's
+    // words. What is no JSON or of a wrong type never gets here
+    // ([`crate::binding::read_body`]).
     let detail = text.split_once(": ").map_or(&*text, |(_, detail)| detail);
-    let empty = detail.starts_with("EOF while parsing a value at line 1 column 0");
-    let (document, errors) = match personality {
-        Personality::Radarr | Personality::Prowlarr if empty => (
-            crate::error::BAD_REQUEST_TYPE_RFC9110,
-            json!({"": ["A non-empty request body is required."]}),
-        ),
+    let errors = json!({"$": [detail]});
+    let document = match personality {
+        Personality::Sonarr => crate::error::BAD_REQUEST_TYPE_RFC7231,
         // Radarr 7 and Prowlarr 3 run on .NET 10.
         Personality::Radarr | Personality::Prowlarr | Personality::Lidarr => {
-            (crate::error::BAD_REQUEST_TYPE_RFC9110, json!({"$": [detail]}))
+            crate::error::BAD_REQUEST_TYPE_RFC9110
         }
-        Personality::Sonarr => (crate::error::BAD_REQUEST_TYPE_RFC7231, json!({"$": [detail]})),
     };
     // `POST /command` reads its body itself and says plain JSON.
     let content_type = if command {

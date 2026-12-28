@@ -11,6 +11,12 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Sonarr, Radarr, Lidarr and Prowlarr: a request whose body is empty, is no
+  JSON or has a value of the wrong type is refused in the originals' own
+  words: the same message, the same member and the same place in the body.
+
 ## 0.5.1 — 2026-12-27
 
 **Fixed**

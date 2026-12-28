@@ -1,6 +1,6 @@
 //! What MVC refuses before an action runs, whatever the resource: an id in
-//! the path that no action takes, a body that is not of the action's type,
-//! and an integer its field cannot hold.
+//! the path that no action takes, a body that is not JSON or not of the
+//! action's type, and an integer its field cannot hold.
 
 use axum::body::{to_bytes, Body};
 use axum::extract::{Request, State};
@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
 use unarr_core::Personality;
 
-use crate::bodies::{self, Refusal};
+use crate::bodies::{self, Bodies, Refusal};
 use crate::error::ApiError;
 use crate::http::without_trailing_slash;
 use crate::query::{Binder, Params};
@@ -210,20 +210,19 @@ pub(crate) async fn read_body(State(state): State<AppState>, request: Request, n
         Ok(bytes) => bytes,
         Err(_) => return StatusCode::PAYLOAD_TOO_LARGE.into_response(),
     };
-    let read = match bytes.trim_ascii() {
-        b"" => return next.run(Request::from_parts(parts, Body::from(bytes))).await,
-        b"null" => Err(Refusal::Member(
-            String::new(),
-            "A non-empty request body is required.".into(),
-        )),
-        text => bodies::of(personality)
+    let read = if bytes.is_empty() {
+        Err(Refusal::empty())
+    } else {
+        // A byte order mark is passed over.
+        let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+        let bodies = bodies::of(personality);
+        bodies
             .read(method.as_str(), &path, text)
-            .unwrap_or_else(|| object(text)),
+            .unwrap_or_else(|| object(bodies, text))
     };
-    let (member, message) = match read {
-        // What is not JSON is left to the action, which refuses it.
-        Err(Refusal::NotJson) => return next.run(Request::from_parts(parts, Body::from(bytes))).await,
-        Err(Refusal::Member(member, message)) => (member, message),
+    let Refusal(member, message) = match read {
+        Err(refusal) => refusal,
+        Ok(Value::Null) => Refusal::empty(),
         Ok(value) => {
             if let Some(refusal) = limits::missing_column(personality, &path, &value) {
                 return refusal.into_response();
@@ -248,16 +247,16 @@ pub(crate) async fn read_body(State(state): State<AppState>, request: Request, n
 
 /// The body of an action the table does not have: an object, whose ids and
 /// numbers an `int` can hold.
-fn object(text: &[u8]) -> Result<Value, Refusal> {
-    let value = serde_json::from_slice(text).map_err(|_| Refusal::NotJson)?;
-    if text[0] != b'{' {
+fn object(bodies: &Bodies, text: &[u8]) -> Result<Value, Refusal> {
+    let value = bodies.anything(text)?;
+    if !value.is_object() && !value.is_null() {
         let message = "The JSON value could not be converted to an object. Path: $ | LineNumber: 0 | BytePositionInLine: 1.";
-        return Err(Refusal::Member("$".into(), message.into()));
+        return Err(Refusal("$".into(), message.into()));
     }
     match too_large(&value, false, "$".into()) {
         Some(path) => {
             let message = format!("The JSON value could not be converted to System.Int32. Path: {path}.");
-            Err(Refusal::Member(path, message))
+            Err(Refusal(path, message))
         }
         None => Ok(value),
     }
