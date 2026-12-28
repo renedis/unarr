@@ -1047,36 +1047,68 @@ pub async fn refresh_artist(
         return Ok(false);
     };
     let now = env.now;
-    let local2 = local.clone();
+    let mut local2 = local.clone();
     let remote_albums = albums.clone();
     let images = metadata.images.clone();
     // The artist and its list of albums, in one call.
-    let (mut updated, to_refresh) = env
+    let (mut updated, to_refresh, artist_id, gone) = env
         .db
         .call(move |conn| {
             let tx = conn.unchecked_transaction()?;
             let mut updated = upsert_metadata(&tx, std::slice::from_ref(&metadata))?;
             let remote_metadata_id =
                 metadata_id(&tx, &metadata.foreign_artist_id)?.unwrap_or(local2.metadata_id);
+            let mut gone = None;
+            let mut target = artist_id;
             if remote_metadata_id != local2.metadata_id {
-                // `MoveEntity`: the artist takes the server's id, and an
-                // exclusion of the old id follows it.
+                // An exclusion of the old id follows, unless the new id has
+                // one of its own.
                 tx.execute(
-                    "UPDATE artists SET artist_metadata_id = ?2 WHERE id = ?1",
-                    [artist_id, remote_metadata_id],
-                )?;
-                tx.execute(
-                    "UPDATE import_list_exclusions SET foreign_id = ?2 WHERE foreign_id = ?1",
+                    "UPDATE OR IGNORE import_list_exclusions SET foreign_id = ?2 WHERE foreign_id = ?1",
                     params![local2.foreign_artist_id, metadata.foreign_artist_id],
                 )?;
+                let other: Option<i64> = tx
+                    .query_row(
+                        "SELECT id FROM artists WHERE artist_metadata_id = ?1",
+                        [remote_metadata_id],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if let Some(other) = other {
+                    // `MergeEntity`: the library has the artist this one is
+                    // now. It gets the albums, and the refresh goes on with it.
+                    tracing::warn!(
+                        "Artist {} was replaced with {} because the original was a duplicate.",
+                        local2.foreign_artist_id,
+                        metadata.foreign_artist_id
+                    );
+                    tx.execute(
+                        "UPDATE albums SET artist_metadata_id = ?2 WHERE artist_metadata_id = ?1",
+                        [local2.metadata_id, remote_metadata_id],
+                    )?;
+                    let artist = super::store::get_artist(&tx, artist_id)?;
+                    let mut deleted = super::manage::Deleted::default();
+                    super::manage::delete_artist(&tx, artist_id, false, false, &mut deleted)?;
+                    gone = artist.map(|a| LibraryEvent::ArtistDeleted(Box::new(a), Vec::new(), deleted));
+                    local2 = local_artist(&tx, other)?.unwrap_or(local2);
+                    target = other;
+                } else {
+                    // `MoveEntity`: the artist takes the server's id.
+                    tx.execute(
+                        "UPDATE artists SET artist_metadata_id = ?2 WHERE id = ?1",
+                        [artist_id, remote_metadata_id],
+                    )?;
+                }
                 updated = true;
             }
-            let clean = super::parser::clean_artist_name(&metadata.name);
-            let sort = super::parser::normalize_title(&metadata.name);
-            tx.execute(
-                "UPDATE artists SET clean_name = ?2, sort_name = ?3, last_info_sync = ?4 WHERE id = ?1",
-                params![artist_id, clean, sort, stamp(now)],
-            )?;
+            if gone.is_none() {
+                let clean = super::parser::clean_artist_name(&metadata.name);
+                let sort = super::parser::normalize_title(&metadata.name);
+                tx.execute(
+                    "UPDATE artists SET clean_name = ?2, sort_name = ?3, last_info_sync = ?4 WHERE id = ?1",
+                    params![artist_id, clean, sort, stamp(now)],
+                )?;
+            }
             // `GetRemoteChildren`: distinct, without the excluded.
             let excluded: HashSet<String> = super::store::list_import_list_exclusions(&tx)?
                 .into_iter()
@@ -1155,9 +1187,10 @@ pub async fn refresh_artist(
             for a in kept.iter().chain(merged.iter()).chain(deleted.iter()) {
                 all.push((a.id, force_albums || album_should_refresh(a, now)));
             }
-            Ok((updated, (all, new_albums)))
+            Ok((updated, (all, new_albums), target, gone))
         })
         .await?;
+    events.extend(gone);
     let (to_refresh, new_albums) = to_refresh;
     for (id, refresh) in to_refresh {
         if !refresh {

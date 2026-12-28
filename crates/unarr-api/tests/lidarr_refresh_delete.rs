@@ -140,8 +140,8 @@ const ALBUM_ID: &str = "6e111039-2375-33a1-8625-f63d2b293bf0";
 /// An id the metadata server knows nothing of.
 const GONE: &str = "00000000-0000-0000-0000-000000000205";
 
-/// The webhooks of `onAlbumDelete` a command sends, after `change` to a
-/// library without files.
+/// The webhooks of `onAlbumDelete` and `onArtistDelete` a command sends,
+/// after `change` to a library without files.
 async fn album_deletes(
     name: &str,
     fixtures: PathBuf,
@@ -174,7 +174,7 @@ async fn album_deletes(
                     config_contract: "WebhookSettings".into(),
                     settings: json!({"url": format!("{url}/webhook"), "method": 1}),
                     tags: vec![],
-                    attributes: json!({"onAlbumDelete": true}),
+                    attributes: json!({"onAlbumDelete": true, "onArtistDelete": true}),
                 },
             )?;
             Ok(())
@@ -273,5 +273,66 @@ async fn an_album_merged_into_another_sends_on_album_delete() {
     assert_album_delete(&sent, old, ALBUM_ARTIST, false);
     assert!(!has_album(&state, old).await);
     assert!(has_album(&state, ALBUM).await);
+    let _ = std::fs::remove_dir_all(&fixtures);
+}
+
+/// `RefreshArtistService.MergeEntity`: the server answers with another
+/// artist of the library, which gets the albums and is refreshed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_artist_merged_into_another_gives_it_its_albums() {
+    const OLD_ID: &str = "aa7a2827-f74b-473c-bd79-03d065835cf7";
+    const NEW_ID: &str = "bc91f8af-a6e5-46f3-b239-b5b1c390e535";
+    // The recorded answer, also under the old id.
+    let fixtures = std::env::temp_dir().join(format!("unarr-lidarr-artist-merge-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&fixtures);
+    let artists = "metadata/api.lidarr.audio/api/v0.4/artist";
+    std::fs::create_dir_all(fixtures.join(artists)).unwrap();
+    for name in [NEW_ID, OLD_ID] {
+        let recorded = unarr_mock::fixtures_dir()
+            .join(artists)
+            .join(format!("{NEW_ID}.json"));
+        std::fs::copy(recorded, fixtures.join(artists).join(format!("{name}.json"))).unwrap();
+    }
+    // One album of the old artist has a file, so that it stays.
+    let change = format!(
+        "INSERT INTO track_files (id, album_id, path, quality, size, date_added, modified)
+         SELECT 1, min(b.id), '/music/Franz Ferdinand/1.mp3', '{{\"quality\": 1}}', 1, '2026-01-01', '2026-01-01'
+           FROM albums b JOIN artists a ON a.artist_metadata_id = b.artist_metadata_id WHERE a.id = {ARTIST};
+         INSERT INTO import_list_exclusions (id, foreign_id, name) VALUES (900, '{OLD_ID}', 'Franz Ferdinand');"
+    );
+    let command = CommandBody::RefreshArtist {
+        artist_ids: vec![ARTIST],
+        is_new_artist: false,
+    };
+    let (sent, state) = album_deletes("artist-merged", fixtures.clone(), change, command).await;
+    let gone: Vec<_> = sent.iter().filter(|b| b["eventType"] == "ArtistDelete").collect();
+    assert_eq!(gone.len(), 1, "{sent:#?}");
+    assert_eq!(gone[0]["artist"]["id"], ARTIST);
+    assert_eq!(gone[0]["deletedFiles"], false);
+    let (artists, owner, exclusion) = state
+        .db()
+        .call(|conn| {
+            let artists: Vec<i64> = conn
+                .prepare("SELECT id FROM artists WHERE id IN (?1, ?2)")?
+                .query_map([ARTIST, ALBUM_ARTIST], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            let owner: i64 = conn.query_row(
+                "SELECT a.id FROM track_files f JOIN albums b ON b.id = f.album_id
+                   JOIN artists a ON a.artist_metadata_id = b.artist_metadata_id WHERE f.id = 1",
+                [],
+                |r| r.get(0),
+            )?;
+            let exclusion: String = conn.query_row(
+                "SELECT foreign_id FROM import_list_exclusions WHERE id = 900",
+                [],
+                |r| r.get(0),
+            )?;
+            Ok((artists, owner, exclusion))
+        })
+        .await
+        .unwrap();
+    assert_eq!(artists, [ALBUM_ARTIST]);
+    assert_eq!(owner, ALBUM_ARTIST);
+    assert_eq!(exclusion, NEW_ID);
     let _ = std::fs::remove_dir_all(&fixtures);
 }
