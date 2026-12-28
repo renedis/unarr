@@ -11,6 +11,20 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Radarr and Lidarr: the auto tagging rules are applied. They could be made
+  and edited, but no movie or artist ever got its tags. Radarr applies them
+  when a movie is added, saved, edited in bulk or refreshed, Lidarr when an
+  artist is refreshed, as the originals. *Differs* from the originals when
+  everything is refreshed: the rules see the new metadata, not that of before
+  the refresh.
+- Sonarr: when a refresh changes the tags of a series, the auto tagging rules
+  are applied once more, as in the original (and in Radarr): a rule that looks
+  at a tag another rule just gave counts at once, not at the next refresh.
+- Lidarr: after a scheduled refresh the dates of the files are set and the new
+  albums searched for every artist, not only for those that were refreshed.
+
 ## 0.5.1 — 2026-12-27
 
 **Fixed**

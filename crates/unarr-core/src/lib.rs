@@ -4,6 +4,7 @@
 //! Nothing here knows about HTTP or about the on-disk layout of the original
 //! applications; that lives in `unarr-api` and `unarr-import` respectively.
 
+pub mod autotag;
 pub mod backup;
 pub mod collation;
 pub mod commands;

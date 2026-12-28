@@ -105,6 +105,7 @@ impl Runtime {
             for &movie_id in movie_ids {
                 match self.refresh_one_movie(id, movie_id).await {
                     Ok(_) => {
+                        self.update_movie_tags(movie_id, is_new).await;
                         self.rescan_after_movie_refresh(side, id, movie_id, is_new, trigger)
                             .await
                     }
@@ -114,6 +115,7 @@ impl Runtime {
                     }
                     Err(RefreshError::Other(e)) => {
                         tracing::error!(error = %e, "Couldn't refresh info for movie {movie_id}");
+                        self.update_movie_tags(movie_id, is_new).await;
                         self.rescan_after_movie_refresh(side, id, movie_id, is_new, trigger)
                             .await;
                         return Err(e);
@@ -152,10 +154,30 @@ impl Runtime {
             } else {
                 tracing::debug!("Skipping refresh of movie: {}", movie.metadata.title);
             }
+            self.update_movie_tags(movie.id, false).await;
             self.rescan_after_movie_refresh(side, id, movie.id, false, trigger)
                 .await;
         }
         Ok(())
+    }
+
+    /// `RefreshMovieService.UpdateTags`: the auto tagging rules applied to
+    /// the movie as stored. As with a series ([`Self::update_tags`]) they see
+    /// what the refresh just stored, and only the tags are written.
+    async fn update_movie_tags(&self, movie_id: i64, is_new: bool) {
+        if is_new {
+            tracing::trace!("Skipping tag update for movie {movie_id}. Reason: New movie");
+            return;
+        }
+        let updated = self
+            .db
+            .call(move |conn| crate::autotag::update_stored_movie(conn, movie_id))
+            .await;
+        match updated {
+            Ok(true) => self.movie_edited(movie_id),
+            Ok(false) => {}
+            Err(e) => tracing::error!(error = %e, "Couldn't update the tags of movie {movie_id}"),
+        }
     }
 
     /// `RefreshMovieInfo` and the handlers of what it publishes.

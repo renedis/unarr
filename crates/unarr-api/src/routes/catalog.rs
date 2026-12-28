@@ -6,12 +6,12 @@ use std::path::Path as FsPath;
 use axum::extract::{Path, State};
 use axum::Json;
 use serde_json::{json, Value};
+use unarr_core::autotag::rules_with_tag;
 use unarr_core::mediafiles::transfer::directories_under;
 use unarr_core::mediafiles::{file_name, path_equals, relative_path};
 use unarr_core::model::{CustomFormat, ProfileItem, ProviderKind, QualityProfile, RootFolder};
 use unarr_core::quality::{Quality, LANGUAGES, LAST_RELEASED_LANGUAGE_ID};
 use unarr_core::store;
-use unarr_core::tv::autotag::rules_with_tag;
 use unarr_core::Personality;
 
 use crate::error::{found, ApiError, ApiResult};

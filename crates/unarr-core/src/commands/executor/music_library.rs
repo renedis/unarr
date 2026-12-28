@@ -171,7 +171,7 @@ impl Runtime {
             progress: &progress,
         };
         let manual = trigger.user_invoked;
-        let (ids, force) = if artist_ids.is_empty() {
+        let (artists, force) = if artist_ids.is_empty() {
             let now = self.now();
             let all: Vec<(i64, bool)> = self
                 .db
@@ -181,28 +181,27 @@ impl Runtime {
                         .query_map([], |r| r.get(0))?
                         .collect::<Result<_, _>>()?;
                     ids.into_iter()
-                        .map(|i| Ok((i, refresh::artist_should_refresh(conn, i, now)?)))
+                        .map(|i| Ok((i, manual || refresh::artist_should_refresh(conn, i, now)?)))
                         .collect()
                 })
                 .await?;
-            let due: Vec<i64> = all
-                .into_iter()
-                .filter(|(_, due)| *due || manual)
-                .map(|(i, _)| i)
-                .collect();
-            (due, manual)
+            (all, manual)
         } else {
-            (artist_ids.to_vec(), true)
+            (artist_ids.iter().map(|&i| (i, true)).collect(), true)
         };
         let mut updated = false;
-        for artist_id in &ids {
-            let mut events = Vec::new();
-            match refresh::refresh_artist(&env, *artist_id, force, &mut events).await {
-                Ok(changed) => updated |= changed,
-                Err(e) => tracing::error!("Couldn't refresh info for Artist {artist_id}: {e:#}"),
+        for &(artist_id, due) in &artists {
+            if due {
+                let mut events = Vec::new();
+                match refresh::refresh_artist(&env, artist_id, force, &mut events).await {
+                    Ok(changed) => updated |= changed,
+                    Err(e) => tracing::error!("Couldn't refresh info for Artist {artist_id}: {e:#}"),
+                }
+                self.emit_library_events(events).await;
             }
-            self.emit_library_events(events).await;
+            self.update_artist_tags(artist_id).await;
         }
+        let ids: Vec<i64> = artists.into_iter().map(|(i, _)| i).collect();
         // `RescanArtists`.
         let paths: Vec<String> = {
             let ids = ids.clone();
@@ -265,6 +264,20 @@ impl Runtime {
                 .await?;
         }
         Ok(())
+    }
+
+    /// `RefreshArtistService.UpdateTags`: the auto tagging rules applied to
+    /// the artist as stored, new or not, refreshed or skipped.
+    async fn update_artist_tags(&self, artist_id: i64) {
+        let updated = self
+            .db
+            .call(move |conn| crate::autotag::update_stored_artist(conn, artist_id))
+            .await;
+        match updated {
+            Ok(true) => self.emit_music(MusicImportEvent::ArtistUpdated { artist_id }),
+            Ok(false) => {}
+            Err(e) => tracing::error!(error = %e, "Couldn't update the tags of artist {artist_id}"),
+        }
     }
 
     /// `RefreshAlbumService.Execute(RefreshAlbumCommand)`.

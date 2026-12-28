@@ -1311,10 +1311,15 @@ been 20 MB since 20 November 2026 (section 21.11).
   The daemon copies the original's `MediaCover` folder into its own once
   instead of serving, and now writing into, the original's. Lookups of
   series not in the library show covers through `/MediaCoverProxy`.
-- **Auto tagging** (`unarr_core::tv::autotag`) is `AutoTaggingService`
-  with its nine specifications, applied where `SeriesService.UpdateTags`
-  is: after each series of a refresh, refreshed or skipped, on a
-  `PUT /series` and in the editor. One deliberate difference: when every
+- **Auto tagging** (`unarr_core::autotag`) is `AutoTaggingService`
+  with the specifications of the three applications, applied where
+  `SeriesService.UpdateTags` is: after each series of a refresh, refreshed
+  or skipped, on a `PUT /series` and in the editor. A movie's rules are
+  applied there too, when it is added and when a collection or *Clean
+  Library* changes its monitoring; an artist's after a refresh alone, as in
+  Lidarr. When a refresh changes the tags of a series or a movie the rules
+  are applied once more, as `UpdateSeries` and `UpdateMovie` do: a rule may
+  look at a tag another one just gave. One deliberate difference: when every
   series is refreshed the originals pass the rules the series as it was
   before the refresh and, if its tags change, write that stale copy back
   whole; Unarr gives the rules what the refresh just stored and writes the
@@ -2197,9 +2202,8 @@ been 20 MB since 20 November 2026 (section 21.11).
   ignored where the originals refuse the request
   (`docs/audit/8-radarr.md`). A full `RefreshMovie` of every movie is not
   in the goldens, and the metadata row of a movie the library holds is
-  deliberately kept when its collection drops it. Auto tagging does not
-  apply its tags on a refresh or an edit, as the original's
-  `UpdateTags` does. A proxy saved in Settings > General applies to the
+  deliberately kept when its collection drops it.
+  A proxy saved in Settings > General applies to the
   connections opened after the save: one already open to a host stays
   direct, or on the old proxy, until it has been idle for 90 seconds and
   the pool lets it go (the clients read the proxy when they connect, not

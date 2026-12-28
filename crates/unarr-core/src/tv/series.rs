@@ -512,7 +512,7 @@ pub fn update(conn: &Connection, edit: &SeriesEdit) -> anyhow::Result<Option<(Se
 /// `UpdateTags` and the write, as every `SeriesService.UpdateSeries` ends:
 /// the auto tagging rules see the settings that are about to be stored.
 pub fn update_tags_and_settings(conn: &Connection, series: &mut Series) -> anyhow::Result<()> {
-    if super::autotag::Rules::load(conn)?.apply(series) {
+    if crate::autotag::Rules::load(conn)?.apply(series) {
         series.tags.sort_unstable();
     }
     store::series::update_settings(conn, series)
@@ -604,7 +604,7 @@ pub fn update_many(conn: &Connection, edit: &BulkEdit) -> anyhow::Result<(Vec<Se
         }
         out.push(s);
     }
-    let rules = super::autotag::Rules::load(conn)?;
+    let rules = crate::autotag::Rules::load(conn)?;
     for s in &mut out {
         if rules.apply(s) {
             s.tags.sort_unstable();

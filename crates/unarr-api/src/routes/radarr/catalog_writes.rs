@@ -481,7 +481,7 @@ pub async fn collection_update_many(
                 if let Some(monitored) = sent["monitorMovies"].as_bool() {
                     for mut m in movies::movies_by_collection(&tx, c.tmdb_id)? {
                         m.monitored = monitored;
-                        movies::update_movie(&tx, &m)?;
+                        unarr_core::movies::library::update_tags_and_store(&tx, &mut m)?;
                         movie_ids.push(m.id);
                     }
                 }

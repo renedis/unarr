@@ -129,6 +129,13 @@ pub fn get_artist(conn: &Connection, id: i64) -> anyhow::Result<Option<Artist>> 
     Ok(artists_where(conn, "WHERE a.id = ?1", &[&id])?.into_iter().next())
 }
 
+/// The artist's tags alone, as the auto tagging rules changed them.
+pub fn set_artist_tags(conn: &Connection, id: i64, tags: &[i64]) -> anyhow::Result<()> {
+    let tags = serde_json::to_string(tags)?;
+    conn.execute("UPDATE artists SET tags = ?2 WHERE id = ?1", params![id, tags])?;
+    Ok(())
+}
+
 /// The artist with this MusicBrainz id, or one it had (`FindById`).
 pub fn find_artist(conn: &Connection, foreign_artist_id: &str) -> anyhow::Result<Option<Artist>> {
     if let Some(a) = artists_where(conn, "WHERE m.foreign_artist_id = ?1", &[&foreign_artist_id])?

@@ -91,9 +91,6 @@ skipped without a health message. Import lists behave as described below.
 - **Metadata files**: none of Kodi, Emby, Roksbox, WDTV writes files; the
   rows can be edited and tested, and their create, delete, bulk and action
   routes are not served. Kometa is gone, as in Radarr 7.
-- **Auto tagging**: rules can be created and edited, but are never applied
-  to movies (§19, "Radarr, from 4d"). **Still being considered**: open in
-  §19.
 
 Custom formats: every specification type is implemented.
 

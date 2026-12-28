@@ -8,10 +8,10 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{json, Value};
+use unarr_core::autotag::rules_with_tag;
 use unarr_core::model::{ProfileItem, ProviderKind, QualityProfile};
 use unarr_core::music::{quality, store as music};
 use unarr_core::store;
-use unarr_core::tv::autotag::rules_with_tag;
 
 use super::resources::{monitor_type, new_item_monitor, object};
 use crate::error::{ApiError, ApiResult};

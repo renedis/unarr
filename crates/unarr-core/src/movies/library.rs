@@ -676,7 +676,7 @@ pub async fn add(
     ctx: &MapContext,
     new: NewMovie,
 ) -> Result<Movie, WriteError> {
-    let movie = prepare(db, provider, ctx, new).await?.movie;
+    let mut movie = prepare(db, provider, ctx, new).await?.movie;
     tracing::info!("Adding Movie {} Path: [{}]", movie.metadata.title, movie.path);
     // The provider was asked between the validation and here: a second
     // request for the same movie may have added it meanwhile, and is
@@ -688,6 +688,8 @@ pub async fn add(
             if !store::movies_by_tmdb_id(&tx, movie.metadata.tmdb_id)?.is_empty() {
                 return Ok(Err(movie.metadata.tmdb_id));
             }
+            // `UpdateTags`; `AddMovies` leaves the tags to the next refresh.
+            crate::autotag::Rules::load(&tx)?.apply(&mut movie);
             let movie = insert(&tx, movie)?;
             tx.commit()?;
             Ok(Ok(movie))
@@ -817,6 +819,13 @@ pub fn validate_put(conn: &Connection, edit: &MovieEdit) -> anyhow::Result<Vec<V
     Ok(failures)
 }
 
+/// `UpdateTags` and the write, as every `MovieService.UpdateMovie` ends: the
+/// auto tagging rules see the settings that are about to be stored.
+pub fn update_tags_and_store(conn: &Connection, movie: &mut Movie) -> anyhow::Result<()> {
+    crate::autotag::Rules::load(conn)?.apply(movie);
+    store::update_movie(conn, movie)
+}
+
 /// `MovieService.UpdateMovie`: the movie as it was and as it is now, or
 /// `None` when there is no such movie. The caller publishes
 /// `MovieEditedEvent`.
@@ -831,7 +840,7 @@ pub fn update(conn: &Connection, edit: &MovieEdit) -> anyhow::Result<Option<(Mov
     movie.minimum_availability = edit.minimum_availability;
     movie.tags = edit.tags.clone();
     movie.add_options = edit.add_options.clone();
-    store::update_movie(conn, &movie)?;
+    update_tags_and_store(conn, &mut movie)?;
     Ok(Some((before, movie)))
 }
 
@@ -987,10 +996,12 @@ pub fn update_many(conn: &Connection, edit: &BulkEdit) -> Result<BulkEdited, Wri
         }
     }
     let tx = conn.unchecked_transaction().map_err(anyhow::Error::from)?;
+    let rules = crate::autotag::Rules::load(&tx)?;
     for movie in &mut movies {
         if let Some(root) = &root {
             movie.path = build_path(&tx, movie, root, !edit.move_files)?;
         }
+        rules.apply(movie);
         store::update_movie(&tx, movie)?;
     }
     tx.commit().map_err(anyhow::Error::from)?;

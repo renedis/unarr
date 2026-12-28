@@ -2938,7 +2938,7 @@ impl Runtime {
     async fn update_tags(&self, series_id: i64) {
         let updated = self
             .db
-            .call(move |conn| crate::tv::autotag::update_stored(conn, series_id))
+            .call(move |conn| crate::autotag::update_stored(conn, series_id))
             .await;
         match updated {
             Ok(Some(_)) => self.emit(Event::SeriesUpdated { series_id }),

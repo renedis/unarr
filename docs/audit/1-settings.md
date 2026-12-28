@@ -128,7 +128,7 @@ All rows below were checked for a consumer, not for parsing; the consumer line i
 | Import list: `EnableAutomaticAdd`, `SearchForMissingEpisodes`, `ShouldMonitor`, `MonitorNewItems`, `RootFolderPath`, `QualityProfileId`, `SeriesType`, `SeasonFolder`, `Tags`; Simkl `ListType`, `ShowType`; exclusions | ImportListSyncService, SimklUserRequestGenerator | APPLIED `core/importlists/mod.rs:344,416,430,489-507`, `core/importlists/simkl.rs:87-88` |
 | Import lists other than Simkl | - | OUT OF SCOPE |
 | Series: `Monitored`, `SeasonFolder`, `SeriesType`, `UseSceneNumbering`, `MonitorNewItems`, `QualityProfileId`, `Tags` | specifications, FileNameBuilder, RefreshEpisodeService | APPLIED `core/decision/specs.rs:996`, `core/mediafiles/approve.rs:145`, `core/naming.rs:1234-1237`, `core/decision/mapping.rs:282`, `core/tv/refresh.rs:209` |
-| Auto tagging rules (`RemoveTagsAutomatically`, 9 specifications) | AutoTaggingService | APPLIED `core/tv/autotag.rs:109` |
+| Auto tagging rules (`RemoveTagsAutomatically`, 9 specifications) | AutoTaggingService | APPLIED `core/autotag.rs` |
 | Metadata consumers (Kodi, Roksbox, WDTV, Plex) | - | OUT OF SCOPE |
 
 ## 4. Notes on evidence and limits

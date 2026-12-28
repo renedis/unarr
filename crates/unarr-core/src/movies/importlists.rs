@@ -887,7 +887,7 @@ impl MovieImportLists {
                                 "{title} was in your library, but not found in your lists --> Keeping in library but Unmonitoring it"
                             );
                             movie.monitored = false;
-                            movies::update_movie(conn, &movie)?;
+                            crate::movies::library::update_tags_and_store(conn, &mut movie)?;
                             outcome.updated.push(movie.id);
                         }
                         SyncLevel::RemoveAndKeep | SyncLevel::RemoveAndDelete => {

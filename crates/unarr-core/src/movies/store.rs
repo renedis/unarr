@@ -2079,6 +2079,15 @@ pub fn update_movie(conn: &Connection, m: &Movie) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The movie's tags alone, as the auto tagging rules changed them.
+pub fn set_tags(conn: &Connection, movie_id: i64, tags: &[i64]) -> anyhow::Result<()> {
+    conn.execute(
+        "UPDATE movies SET tags = ?2 WHERE id = ?1",
+        params![movie_id, to_json(&tags)?],
+    )?;
+    Ok(())
+}
+
 /// `MovieRepository.Insert`, under the next id.
 pub fn add_movie(conn: &Connection, m: &mut Movie) -> anyhow::Result<()> {
     m.id = crate::store::sequence::next_id(conn, "movies")?;

@@ -6,13 +6,13 @@ use axum::extract::{Path, State};
 use axum::http::Uri;
 use axum::Json;
 use serde_json::{json, Value};
+use unarr_core::autotag::rules_with_tag;
 use unarr_core::model::{CustomFormat, ProfileItem, ProviderKind, QualityProfile};
 use unarr_core::movies::quality::{
     MovieLanguage, MovieQuality, RADARR_INDEXER_FLAGS, RADARR_LANGUAGES, RADARR_QUALITIES,
 };
 use unarr_core::movies::store as movies;
 use unarr_core::store;
-use unarr_core::tv::autotag::rules_with_tag;
 
 use crate::error::{found, ApiError, ApiResult};
 use crate::query::Params;
