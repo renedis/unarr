@@ -472,10 +472,7 @@ pub async fn bulk_update(state: AppState, kind: Kind, request: Request) -> ApiRe
     ids.sort_unstable();
     ids.dedup();
     if ids.is_empty() {
-        return Err(ApiError::ServerException {
-            message: "ids must be provided".into(),
-            exception: "NzbDrone.Core.Exceptions.BadRequestException".into(),
-        });
+        return Err(ApiError::BadRequest("ids must be provided".into()));
     }
     let mut updated = Vec::new();
     for id in &ids {

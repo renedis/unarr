@@ -70,7 +70,11 @@ pub(crate) fn between(property: &str, value: i64, from: i64, to: i64) -> Option<
             ),
             json!(value),
         );
-        f.placeholders = vec![("from".into(), json!(from)), ("to".into(), json!(to))];
+        f.placeholders = vec![
+            ("from".into(), json!(from)),
+            ("to".into(), json!(to)),
+            ("value".into(), json!(value)),
+        ];
         f
     })
 }
@@ -455,6 +459,7 @@ pub async fn import_list(State(state): State<AppState>, Json(body): Json<Value>)
 pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
     check(limits::ui_language_failures(
+        state.personality(),
         int(&body, "uiLanguage"),
         unarr_core::quality::LAST_RELEASED_LANGUAGE_ID,
     ))?;
@@ -517,11 +522,11 @@ mod naming_rules {
         r"(?i)(?<separator>(?<=})[- ._]+?)?(?<absolute>{absolute(?::0+)?})(?<separator2>[- ._]+?(?={))?"
     );
     re!(air_date, r"(?i)\{Air(\s|\W|_)Date\}");
-    re!(
-        series_title,
-        r"(?i)(?<token>\{(?:Series)(?<separator>[- ._])(Clean)?Title(The)?(Without)?(Year)?(?::(?<customFormat>[0-9-]+))?\})"
-    );
-    re!(season_folder, r"(?i)(\{season(\:\d+)?\})");
+    /// As the validators' placeholders write them.
+    pub const SERIES_TITLE: &str = r"(?<token>\{(?:Series)(?<separator>[- ._])(Clean)?Title(The)?(Without)?(Year)?(?::(?<customFormat>[0-9-]+))?\})";
+    pub const SEASON_FOLDER: &str = r"(\{season(\:\d+)?\})";
+    re!(series_title, &format!("(?i){SERIES_TITLE}"));
+    re!(season_folder, &format!("(?i){SEASON_FOLDER}"));
     re!(original, r"(?i)(\{original[- ._](?:title|filename)\})");
 
     pub fn is(re: &Regex, value: &str) -> bool {
@@ -529,7 +534,30 @@ mod naming_rules {
     }
 }
 
-/// `NamingConfigController`'s rules: the first failure of each property.
+/// `IllegalCharactersValidator`: `Path.GetInvalidPathChars` on Linux is the
+/// null character alone.
+pub(crate) fn illegal_characters(property: &str, value: &str) -> Option<ValidationFailure> {
+    value.contains('\0').then(|| {
+        let mut f = rule(
+            property,
+            "IllegalCharactersValidator",
+            "Contains illegal characters: \0",
+            json!(value),
+        );
+        f.placeholders = vec![("invalidCharacters".into(), json!("\0"))];
+        f
+    })
+}
+
+/// `RegularExpressionValidator` with a message of its own, on a text that
+/// does not match; `pattern` is what the original's was written as.
+fn unmatched(property: &str, message: &str, value: &str, pattern: &str) -> ValidationFailure {
+    let mut f = rule(property, "RegularExpressionValidator", message, json!(value));
+    f.placeholders = vec![("regularExpression".into(), json!(pattern))];
+    f
+}
+
+/// `NamingConfigController`'s rules, every one that fails.
 fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
     use naming_rules::*;
     let mut failures = Vec::new();
@@ -546,12 +574,18 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
     ];
     for (property, key) in formats {
         let value = text(body, key);
-        if value.trim().is_empty() {
-            failures.push(ValidationFailure::not_empty(property, json!(value)));
-            continue;
-        }
-        if value.contains('\0') || value.contains('|') {
-            continue;
+        failures.extend(ValidationFailure::empty_text(property, body, key));
+        failures.extend(illegal_characters(property, &value));
+        let folder = match property {
+            "SeriesFolderFormat" => Some((series_title(), "Must contain series title", SERIES_TITLE)),
+            "SeasonFolderFormat" => Some((season_folder(), "Must contain season number", SEASON_FOLDER)),
+            _ => None,
+        };
+        // A regular expression passes a null.
+        if let Some((_, message, pattern)) =
+            folder.filter(|(re, ..)| body[key].is_string() && !is(re, &value))
+        {
+            failures.push(unmatched(property, message, &value, pattern));
         }
         let (ok, code, message) = match property {
             "StandardEpisodeFormat" => (
@@ -569,20 +603,10 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
                 "ValidAnimeEpisodeFormatValidator",
                 "Must contain Absolute Episode number OR Season and Episode OR Original Title",
             ),
-            "SeriesFolderFormat" => (
-                is(series_title(), &value),
-                "RegularExpressionValidator",
-                "Must contain series title",
-            ),
-            "SeasonFolderFormat" => (
-                is(season_folder(), &value),
-                "RegularExpressionValidator",
-                "Must contain season number",
-            ),
             _ => (true, "", ""),
         };
         if !ok {
-            failures.push(rule(property, code, message, json!(value)));
+            failures.push(rule(property, code, message, body[key].clone()));
         }
     }
     failures.extend(colon_failure(body));
@@ -930,6 +954,58 @@ fn valid_host(host: &str) -> bool {
     host.parse::<std::net::IpAddr>().is_ok() || dns(host)
 }
 
+/// `IsValidIpAddress`. The short forms .NET reads as well (`127.1`) are
+/// refused: the server could not listen on them.
+fn valid_ip_address(text: &str) -> bool {
+    let bare = text.strip_prefix('[').and_then(|t| t.strip_suffix(']'));
+    match bare.unwrap_or(text).parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(address)) => bare.is_none() && !address.is_broadcast(),
+        Ok(std::net::IpAddr::V6(address)) => !address.is_multicast(),
+        Err(_) => false,
+    }
+}
+
+/// `ValidPort`: a port, and over 1024 or one of the web's own.
+fn port_failures(property: &str, port: i64) -> Vec<ValidationFailure> {
+    let mut failures = Vec::from_iter(between(property, port, 1, 65535));
+    if port <= 1024 && port != 80 && port != 443 {
+        failures.push(rule(
+            property,
+            "PredicateValidator",
+            &format!(
+                "The specified condition was not met for '{}'.",
+                unarr_core::validation::display_name(property)
+            ),
+            json!(port),
+        ));
+    }
+    failures
+}
+
+/// `ValidUrlBase`: a path, not a whole address. Prowlarr's example is
+/// Sonarr's.
+fn url_base_failure(personality: unarr_core::Personality, url_base: &str) -> Option<ValidationFailure> {
+    let example = match personality {
+        unarr_core::Personality::Radarr => "/radarr",
+        unarr_core::Personality::Lidarr => "/lidarr",
+        unarr_core::Personality::Sonarr | unarr_core::Personality::Prowlarr => "/sonarr",
+    };
+    let lower = url_base.to_ascii_lowercase();
+    let path = lower.strip_prefix('/').unwrap_or(&lower);
+    let host = path
+        .strip_prefix("http://")
+        .or_else(|| path.strip_prefix("https://"));
+    host.is_some_and(|h| h.starts_with(|c: char| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+        .then(|| {
+            unmatched(
+                "UrlBase",
+                &format!("Must be a valid URL path (ie: '{example}')"),
+                url_base,
+                r"^(?!\/?https?://[-_a-z0-9.]+)",
+            )
+        })
+}
+
 /// Radarr 7's rules for `SslKeyPath`, when it is set: a valid path
 /// (`PathValidator`) to a file that exists (`FileExistsValidator`), both
 /// checked, as FluentValidation goes on after a failure.
@@ -1031,10 +1107,10 @@ async fn ssl_cert_path_failures(
     if !body.get("enableSsl").and_then(Value::as_bool).unwrap_or(false) {
         return Ok(Vec::new());
     }
-    let path = text(body, "sslCertPath");
-    if path.trim().is_empty() {
-        return Ok(vec![ValidationFailure::not_empty("SslCertPath", json!(path))]);
+    if let Some(failure) = ValidationFailure::empty_text("SslCertPath", body, "sslCertPath") {
+        return Ok(vec![failure]);
     }
+    let path = text(body, "sslCertPath");
     if !path.starts_with('/') || path.contains('\0') {
         let mut f = rule(
             "SslCertPath",
@@ -1113,27 +1189,28 @@ async fn ssl_cert_path_failures(
 pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
     let mut failures = Vec::new();
-    let prowlarr = state.personality() == unarr_core::Personality::Prowlarr;
-    let port = int(&body, "port");
-    failures.extend(between("Port", port, 1, 65535));
-    // Prowlarr's `ValidPort` also refuses the privileged ports but 80 and
-    // 443, with FluentValidation's default message.
-    if prowlarr && port <= 1024 && port != 80 && port != 443 {
+    let bind = text(&body, "bindAddress");
+    if bind != "*" && bind != "localhost" && !valid_ip_address(&bind) {
         failures.push(rule(
-            "Port",
+            "BindAddress",
             "PredicateValidator",
-            "The specified condition was not met for 'Port'.",
-            json!(port),
+            "Must contain wildcard (*) or a valid IP Address",
+            body["bindAddress"].clone(),
         ));
     }
+    let port = int(&body, "port");
+    failures.extend(port_failures("Port", port));
     let hosts = text(&body, "allowedHosts");
+    if body["allowedHosts"].is_null() {
+        failures.push(ValidationFailure::not_null("AllowedHosts"));
+    }
     let auth_required = text(&body, "authenticationRequired");
     if !auth_required.eq_ignore_ascii_case("enabled") && parse_hosts(&hosts).is_empty() {
         failures.push(rule(
             "AllowedHosts",
             "PredicateValidator",
             "Allowed Hosts is required when 'Authentication Required' is not 'Enabled'",
-            json!(hosts),
+            body["allowedHosts"].clone(),
         ));
     }
     if !hosts.trim().is_empty() {
@@ -1146,11 +1223,13 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
                 json!(hosts),
             ));
         }
-        // Radarr 7 refuses a bind address; Sonarr's pin takes it.
-        if state.personality() == unarr_core::Personality::Radarr
-            && parse_hosts(&hosts)
-                .iter()
-                .any(|h| crate::hosts::is_bind_address(h))
+        // Radarr and Prowlarr refuse a bind address; the others' pins take it.
+        if matches!(
+            state.personality(),
+            unarr_core::Personality::Radarr | unarr_core::Personality::Prowlarr
+        ) && parse_hosts(&hosts)
+            .iter()
+            .any(|h| crate::hosts::is_bind_address(h))
         {
             failures.push(rule(
                 "AllowedHosts",
@@ -1160,16 +1239,7 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
             ));
         }
     }
-    let url_base = text(&body, "urlBase");
-    let lower = url_base.trim_start_matches('/').to_ascii_lowercase();
-    if lower.starts_with("http://") || lower.starts_with("https://") {
-        failures.push(rule(
-            "UrlBase",
-            "RegularExpressionValidator",
-            "Must be a valid URL path (ie: '/sonarr')",
-            json!(url_base),
-        ));
-    }
+    failures.extend(url_base_failure(state.personality(), &text(&body, "urlBase")));
     let networks = text(&body, "trustedNetworks");
     if networks
         .split(',')
@@ -1183,19 +1253,6 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
         ));
     }
     failures.extend(instance_name_failures(state.personality(), &body));
-    // Prowlarr checks the branch after the log size, and names its own.
-    let branch_failure = text(&body, "branch").trim().is_empty().then(|| {
-        let mut f = ValidationFailure::not_empty("Branch", json!(text(&body, "branch")));
-        f.error_message = if prowlarr {
-            "Branch name is required, 'master' is the default".into()
-        } else {
-            "Branch name is required, 'main' is the default".into()
-        };
-        f
-    });
-    if !prowlarr {
-        failures.extend(branch_failure.clone());
-    }
     // Forms and Basic log somebody in: without a name and a password
     // nobody could pass the login the save would switch on.
     let method = text(&body, "authenticationMethod");
@@ -1204,10 +1261,7 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
     let basic = method.eq_ignore_ascii_case("basic");
     if method.eq_ignore_ascii_case("forms") || (basic && sonarr) {
         for (property, key) in [("Username", "username"), ("Password", "password")] {
-            let value = text(&body, key);
-            if value.is_empty() {
-                failures.push(ValidationFailure::not_empty(property, json!(value)));
-            }
+            failures.extend(ValidationFailure::empty_text(property, &body, key));
         }
     }
     if basic && !sonarr {
@@ -1236,21 +1290,16 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
         })
         .await?;
     if stored.as_deref() != Some(password.as_str()) && password != confirmation {
-        let mut f = rule(
+        failures.push(rule(
             "PasswordConfirmation",
             "PredicateValidator",
             "Must match Password",
-            json!(confirmation),
-        );
-        f.placeholders = vec![
-            ("propertyName".into(), json!("Password Confirmation")),
-            ("propertyValue".into(), json!(confirmation)),
-        ];
-        failures.push(f);
+            body["passwordConfirmation"].clone(),
+        ));
     }
     if body.get("enableSsl").and_then(Value::as_bool).unwrap_or(false) {
         let ssl_port = int(&body, "sslPort");
-        failures.extend(between("SslPort", ssl_port, 1, 65535));
+        failures.extend(port_failures("SslPort", ssl_port));
         if ssl_port == port {
             let mut f = rule(
                 "SslPort",
@@ -1286,28 +1335,30 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
         }
     }
     failures.extend(between("LogSizeLimit", int(&body, "logSizeLimit"), 1, 10));
-    if prowlarr {
-        failures.extend(branch_failure);
+    failures.extend(
+        ValidationFailure::empty_text("Branch", &body, "branch").map(|mut f| {
+            let default = if sonarr { "main" } else { "master" };
+            f.error_message = format!("Branch name is required, '{default}' is the default");
+            f
+        }),
+    );
+    let script = text(&body, "updateMechanism").eq_ignore_ascii_case("script");
+    let folder = text(&body, "backupFolder");
+    for (property, key, asked) in [
+        ("UpdateScriptPath", "updateScriptPath", script),
+        ("BackupFolder", "backupFolder", folder.starts_with('/')),
+    ] {
+        let path = text(&body, key);
+        if asked && (!path.starts_with('/') || path.contains('\0')) {
+            failures.push(ValidationFailure::invalid_path(
+                state.personality(),
+                property,
+                &body[key],
+            ));
+        }
     }
     failures.extend(between("BackupInterval", int(&body, "backupInterval"), 1, 7));
     failures.extend(between("BackupRetention", int(&body, "backupRetention"), 1, 90));
-    // Prowlarr's FluentValidation names the value an `InclusiveBetween`
-    // saw, and the pattern a `Matches` wanted.
-    if prowlarr {
-        for f in &mut failures {
-            match f.error_code.as_deref() {
-                Some("InclusiveBetweenValidator") => {
-                    let value = f.attempted_value.clone().unwrap_or(Value::Null);
-                    f.placeholders.push(("value".into(), value));
-                }
-                Some("RegularExpressionValidator") if f.property_name == "InstanceName" => {
-                    f.placeholders
-                        .push(("regularExpression".into(), json!("prowlarr")));
-                }
-                _ => {}
-            }
-        }
-    }
     check(failures)?;
     use Kind::*;
     save_config(
@@ -1331,6 +1382,7 @@ pub async fn host(State(state): State<AppState>, Json(body): Json<Value>) -> Api
     )
     .await?;
     // Prowlarr keeps its history's age with the host settings.
+    let prowlarr = state.personality() == unarr_core::Personality::Prowlarr;
     if prowlarr {
         save_config(&state, &body, &[("historyCleanupDays", Int)]).await?;
     }
@@ -1475,21 +1527,16 @@ fn tags_updated(state: &AppState) {
 }
 
 /// Radarr's `TagController` rule: a label, of letters, digits and hyphens.
-fn radarr_label_failures(label: &str) -> Vec<ValidationFailure> {
-    if label.is_empty() {
-        return vec![ValidationFailure::not_empty("Label", json!(label))];
-    }
-    if !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        let mut f = rule(
-            "Label",
-            "RegularExpressionValidator",
-            "Allowed characters a-z, 0-9 and -",
-            json!(label),
-        );
-        f.placeholders = vec![("regularExpression".into(), json!("^[a-z0-9-]+$"))];
-        return vec![f];
-    }
-    Vec::new()
+fn radarr_label_failures(body: &Value) -> Vec<ValidationFailure> {
+    let label = text(body, "label");
+    let valid = label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    ValidationFailure::empty_text("Label", body, "label")
+        .or_else(|| {
+            let message = "Allowed characters a-z, 0-9 and -";
+            (!valid).then(|| unmatched("Label", message, &label, "^[a-z0-9-]+$"))
+        })
+        .into_iter()
+        .collect()
 }
 
 /// `TagService` of Radarr: a tag found by its label as sent, else the label
@@ -1539,11 +1586,13 @@ fn some_label(body: &Value) -> ApiResult<()> {
 pub async fn tag_create(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     let label = text(&body, "label");
     if tag_rules(&state) {
-        check(radarr_label_failures(&label))?;
+        check(radarr_label_failures(&body))?;
     }
     some_label(&body)?;
-    if lidarr(&state) && label.is_empty() {
-        check(vec![ValidationFailure::not_empty("Label", json!(label))])?;
+    if lidarr(&state) {
+        check(Vec::from_iter(ValidationFailure::empty_text(
+            "Label", &body, "label",
+        )))?;
     }
     let existing = state
         .db()
@@ -1582,7 +1631,7 @@ pub async fn tag_update(
 ) -> ApiResult<Response> {
     let label = text(&body, "label");
     if tag_rules(&state) {
-        check(radarr_label_failures(&label))?;
+        check(radarr_label_failures(&body))?;
         radarr_label_taken(&state, &label, id).await?;
     }
     some_label(&body)?;
@@ -1646,14 +1695,19 @@ fn lidarr(state: &AppState) -> bool {
 // root folders
 
 /// `RootFolderController`'s path rules, the first failure.
-async fn root_folder_failure(state: &AppState, path: &str) -> ApiResult<Option<ValidationFailure>> {
+async fn root_folder_failure(state: &AppState, sent: &Value) -> ApiResult<Option<ValidationFailure>> {
+    let path = sent.as_str().unwrap_or("");
     let with = |code: &str, message: String| {
         let mut f = rule("Path", code, &message, json!(path));
         f.placeholders = vec![("path".into(), json!(path))];
         f
     };
     if !path.starts_with('/') {
-        return Ok(Some(with("PathValidator", format!("Invalid Path: '{path}'"))));
+        return Ok(Some(ValidationFailure::invalid_path(
+            state.personality(),
+            "Path",
+            sent,
+        )));
     }
     let p = path.to_string();
     let (roots, bin) = state
@@ -1718,7 +1772,7 @@ pub async fn root_folder_create(
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
     let path = text(&body, "path");
-    if let Some(f) = root_folder_failure(&state, &path).await? {
+    if let Some(f) = root_folder_failure(&state, &body["path"]).await? {
         return Err(ApiError::Validation(vec![f]));
     }
     let row = unarr_core::model::RootFolder {
@@ -1762,14 +1816,9 @@ fn remote_path_mapping_failures(
 ) -> Vec<ValidationFailure> {
     use unarr_core::Personality::{Lidarr, Radarr};
     let mut failures = Vec::new();
-    let host = text(body, "host");
-    if host.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Host", json!(host)));
-    }
+    failures.extend(ValidationFailure::empty_text("Host", body, "host"));
+    failures.extend(ValidationFailure::empty_text("RemotePath", body, "remotePath"));
     let remote = text(body, "remotePath");
-    if remote.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("RemotePath", json!(remote)));
-    }
     if matches!(personality, Radarr | Lidarr) {
         for (fails, end) in [(remote.starts_with(' '), "start"), (remote.ends_with(' '), "end")] {
             if fails || remote.trim().is_empty() {
@@ -1777,7 +1826,7 @@ fn remote_path_mapping_failures(
                     "RemotePath",
                     "PredicateValidator",
                     &format!("Remote Path '{remote}' must not {end} with a space"),
-                    json!(remote),
+                    body["remotePath"].clone(),
                 ));
             }
         }
@@ -1789,7 +1838,11 @@ fn remote_path_mapping_failures(
         f
     };
     if !local.starts_with('/') {
-        failures.push(with("PathValidator", format!("Invalid Path: '{local}'")));
+        failures.push(ValidationFailure::invalid_path(
+            personality,
+            "LocalPath",
+            &body["localPath"],
+        ));
     } else if !std::path::Path::new(&local).is_dir() {
         failures.push(with(
             "PathExistsValidator",
@@ -1959,13 +2012,13 @@ async fn delay_profile_failures(
     let mut failures = Vec::new();
     let tags = limits::tags_of(&body["tags"]);
     if id != 1 && tags.is_empty() {
-        failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
+        failures.push(ValidationFailure::not_empty("Tags", body["tags"].clone()));
     }
     if id == 1 && !tags.is_empty() {
         failures.push(rule(
             "Tags",
-            "EmptyCollectionValidator",
-            "'Tags' must be empty.",
+            "EmptyCollectionValidator`1",
+            "Collection Must Be Empty",
             json!(tags),
         ));
     }
@@ -2366,10 +2419,7 @@ async fn exclusion_failures(state: &AppState, body: &Value, id: i64) -> ApiResul
             ));
         }
     }
-    let title = text(body, "title");
-    if title.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Title", json!(title)));
-    }
+    failures.extend(ValidationFailure::empty_text("Title", body, "title"));
     Ok(failures)
 }
 
@@ -2482,11 +2532,8 @@ fn stored_specifications(
 
 /// `Name` not empty and unique, then the rules the two controllers share.
 fn named_failures(body: &Value, id: i64, taken: &[(i64, String)]) -> Vec<ValidationFailure> {
-    let mut failures = Vec::new();
+    let mut failures = Vec::from_iter(ValidationFailure::empty_text("Name", body, "name"));
     let name = text(body, "name");
-    if name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Name", json!(name)));
-    }
     if taken.iter().any(|(other, n)| *n == name && *other != id) {
         failures.push(rule("Name", "PredicateValidator", "Must be unique.", json!(name)));
     }
@@ -2529,7 +2576,7 @@ async fn auto_tagging_failures(state: &AppState, body: &Value, id: i64) -> ApiRe
     let mut failures = named_failures(body, id, &taken);
     let tags = limits::tags_of(&body["tags"]);
     if tags.is_empty() {
-        failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
+        failures.push(ValidationFailure::not_empty("Tags", body["tags"].clone()));
     }
     failures.extend(condition_failures(body, true));
     Ok(failures)
@@ -3218,27 +3265,19 @@ pub async fn quality_profile_schema(State(state): State<AppState>) -> ApiResult<
 /// `Contains<App>`, case ignored, on a name that is not blank.
 fn instance_name_failures(personality: unarr_core::Personality, body: &Value) -> Vec<ValidationFailure> {
     let instance = text(body, "instanceName");
-    let refused = |message: &str| {
-        rule(
-            "InstanceName",
-            "RegularExpressionValidator",
-            message,
-            json!(instance),
-        )
-    };
+    let refused = |message: &str, pattern: &str| unmatched("InstanceName", message, &instance, pattern);
     let mut failures = Vec::new();
     match personality {
         unarr_core::Personality::Sonarr => {
             let given = body["instanceName"].as_str();
-            if given.is_none_or(|v| v.trim().is_empty()) {
-                failures.push(ValidationFailure::not_empty(
-                    "InstanceName",
-                    body["instanceName"].clone(),
-                ));
-            }
+            failures.extend(ValidationFailure::empty_text(
+                "InstanceName",
+                body,
+                "instanceName",
+            ));
             // A regular expression passes a null.
             if given.is_some_and(|v| !v.starts_with("Sonarr") && !v.ends_with("Sonarr")) {
-                failures.push(refused("Must start or end with Sonarr"));
+                failures.push(refused("Must start or end with Sonarr", "^Sonarr|Sonarr$"));
             }
         }
         other if !instance.trim().is_empty() => {
@@ -3248,7 +3287,7 @@ fn instance_name_failures(personality: unarr_core::Personality, body: &Value) ->
                 _ => ("prowlarr", "Must contain Prowlarr"),
             };
             if !instance.to_lowercase().contains(needle) {
-                failures.push(refused(message));
+                failures.push(refused(message, needle));
             }
         }
         _ => {}

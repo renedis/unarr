@@ -54,8 +54,9 @@ fn new_item_monitor_id(name: &str) -> i64 {
     }
 }
 
-/// `CleanFilePath`'s refusals, which the root folder rule meets first
-/// (`RootFolderValidator` compares the path with every root folder's).
+/// `CleanFilePath`'s refusals, which the root folder rule of a creation
+/// meets first (`RootFolderValidator` compares the path with every root
+/// folder's).
 fn unusable_path(path: &str) -> Option<ApiError> {
     if path.trim().is_empty() {
         return Some(ApiError::ServerException {
@@ -82,7 +83,9 @@ async fn root_folder_failures(
     creating: bool,
 ) -> ApiResult<Vec<ValidationFailure>> {
     let path = text(body, "path");
-    if let Some(e) = unusable_path(&path) {
+    let unusable = unusable_path(&path);
+    let invalid = unusable.is_some();
+    if let Some(e) = unusable.filter(|_| creating && !body["path"].is_null()) {
         return Err(e);
     }
     let with = |code: &str, message: String| {
@@ -110,7 +113,13 @@ async fn root_folder_failures(
     let mut failures = Vec::new();
     let startup = state.runtime().startup_path.to_string_lossy().into_owned();
     let folder = std::path::Path::new(&path);
-    if let Some(relationship) = unarr_core::mediafiles::relationship_to(&startup, &path) {
+    if invalid {
+        failures.push(ValidationFailure::invalid_path(
+            unarr_core::Personality::Lidarr,
+            "Path",
+            &body["path"],
+        ));
+    } else if let Some(relationship) = unarr_core::mediafiles::relationship_to(&startup, &path) {
         let mut f = with(
             "StartupFolderValidator",
             format!("Path '{path}' cannot be {relationship} the start up folder"),
@@ -151,10 +160,7 @@ async fn root_folder_failures(
         f.placeholders.push(("user".into(), json!(user)));
         failures.push(f);
     }
-    let name = text(body, "name");
-    if name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Name", json!(name)));
-    }
+    failures.extend(ValidationFailure::empty_text("Name", body, "name"));
     for (property, id, known, code, message) in [
         (
             "DefaultMetadataProfileId",
@@ -366,9 +372,7 @@ fn metadata_profile_failures(body: &Value) -> Vec<ValidationFailure> {
         ];
         failures.push(f);
     }
-    if name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Name", json!(name)));
-    }
+    failures.extend(ValidationFailure::empty_text("Name", body, "name"));
     for (list, property, code, message) in [
         (
             "primaryAlbumTypes",
@@ -554,8 +558,8 @@ async fn exclusion_failures(
 ) -> ApiResult<Vec<ValidationFailure>> {
     let mut failures = Vec::new();
     let foreign = text(body, "foreignId");
-    if foreign.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("ForeignId", json!(foreign)));
+    if let Some(empty) = ValidationFailure::empty_text("ForeignId", body, "foreignId") {
+        failures.push(empty);
     } else if super::library::guid(&foreign).is_none() {
         failures.push(rule(
             "ForeignId",
@@ -582,10 +586,7 @@ async fn exclusion_failures(
             ));
         }
     }
-    let name = text(body, "artistName");
-    if name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("ArtistName", json!(name)));
-    }
+    failures.extend(ValidationFailure::empty_text("ArtistName", body, "artistName"));
     Ok(failures)
 }
 
@@ -647,13 +648,13 @@ async fn delay_profile_failures(
     let mut failures = Vec::new();
     let tags = limits::tags_of(&body["tags"]);
     if id != 1 && tags.is_empty() {
-        failures.push(ValidationFailure::not_empty("Tags", json!(tags)));
+        failures.push(ValidationFailure::not_empty("Tags", body["tags"].clone()));
     }
     if id == 1 && !tags.is_empty() {
         failures.push(rule(
             "Tags",
-            "EmptyCollectionValidator",
-            "'Tags' must be empty.",
+            "EmptyCollectionValidator`1",
+            "Collection Must Be Empty",
             json!(tags),
         ));
     }

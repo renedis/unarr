@@ -35,11 +35,9 @@ fn language_offered(value: &str) -> bool {
 pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
     let language = body["uiLanguage"].as_str().unwrap_or("");
-    let mut failures = Vec::new();
-    if language.trim().is_empty() {
-        let mut f = ValidationFailure::not_empty("UILanguage", json!(language));
+    let mut failures = Vec::from_iter(ValidationFailure::empty_text("UILanguage", &body, "uiLanguage"));
+    for f in &mut failures {
         f.error_message = "The UI Language value cannot be empty".into();
-        failures.push(f);
     }
     if !language_offered(language) {
         failures.push(ValidationFailure::bare("UILanguage", "Invalid UI Language value"));

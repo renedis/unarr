@@ -314,7 +314,7 @@ fn new_series(body: &Value) -> NewSeries {
     NewSeries {
         tvdb_id: body.get("tvdbId").and_then(Value::as_i64).unwrap_or(0),
         title: str_field(body, "title"),
-        path: str_field(body, "path").filter(|p| !p.trim().is_empty()),
+        path: str_field(body, "path"),
         root_folder_path: str_field(body, "rootFolderPath"),
         quality_profile_id: body.get("qualityProfileId").and_then(Value::as_i64).unwrap_or(0),
         season_folder: body.get("seasonFolder").and_then(Value::as_bool).unwrap_or(false),

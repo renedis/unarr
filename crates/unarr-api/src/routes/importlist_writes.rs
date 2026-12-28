@@ -107,14 +107,11 @@ async fn validate_resource(
         .await?;
     // `IsValidPath`, then `RootFolderExistsValidator` (the cascade stops).
     if !root.starts_with('/') || root.contains('\0') {
-        let mut f = ValidationFailure::rule(
+        failures.push(ValidationFailure::invalid_path(
+            state.personality(),
             "RootFolderPath",
-            "PathValidator",
-            &format!("Invalid Path: '{root}'"),
-            body["rootFolderPath"].clone(),
-        );
-        f.placeholders = vec![("path".into(), json!(root))];
-        failures.push(f);
+            &body["rootFolderPath"],
+        ));
     } else if !root_folders
         .iter()
         .any(|r| unarr_core::mediafiles::path_equals(&r.path, &root))

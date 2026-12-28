@@ -214,7 +214,8 @@ pub(crate) fn quality_items_failures(
             "Groups must have a name",
         ),
     ] {
-        if failed {
+        // No list fails every rule on it.
+        if failed || sent.is_null() {
             failures.push(rule("Items", code, message, sent.clone()));
         }
     }
@@ -244,7 +245,7 @@ pub(crate) fn check_quality_definitions(personality: Personality, sent: &[Value]
 
 /// What can be left out of a request and not of the row: the resource, the
 /// member and the column of the original.
-const NOT_NULL: [(&str, &str, &str); 10] = [
+const NOT_NULL: [(&str, &str, &str); 11] = [
     ("album", "foreignAlbumId", "Albums.ForeignAlbumId"),
     ("collection", "rootFolderPath", "Collections.RootFolderPath"),
     ("customfilter", "type", "CustomFilters.Type"),
@@ -253,6 +254,7 @@ const NOT_NULL: [(&str, &str, &str); 10] = [
     ("episodefile", "quality", "EpisodeFiles.Quality"),
     ("moviefile", "quality", "MovieFiles.Quality"),
     ("moviefile", "languages", "MovieFiles.Languages"),
+    ("qualitydefinition", "quality", "QualityDefinitions.Quality"),
     ("qualitydefinition", "title", "QualityDefinitions.Title"),
     ("trackfile", "quality", "TrackFiles.Quality"),
 ];
@@ -265,6 +267,8 @@ pub(crate) fn missing_column(personality: Personality, path: &str, body: &Value)
     let (_, _, column) = NOT_NULL.iter().find(|(name, member, _)| {
         *name == resource
             && body[member].is_null()
+            // A new album has a rule on it, which comes first.
+            && (*name != "album" || id != "0")
             // Prowlarr's alone, whose list is empty when it is left out.
             && (*member != "categories" || personality == Personality::Prowlarr && body.get(member).is_some())
     })?;
@@ -292,10 +296,15 @@ pub(crate) fn check_file_qualities(personality: Personality, sent: &[Value]) -> 
 
 /// `Language.All.Any(o => o.Id == value)`, then at least 1, on the
 /// language of the UI (Sonarr, Lidarr); `last` is the last language.
-pub(crate) fn ui_language_failures(language: i64, last: i64) -> Vec<ValidationFailure> {
+pub(crate) fn ui_language_failures(
+    personality: Personality,
+    language: i64,
+    last: i64,
+) -> Vec<ValidationFailure> {
     let mut failures = Vec::new();
-    // Any is -1 and Original -2.
-    if !(-2..=last).contains(&language) {
+    // Original is -2 and Any -1, which Sonarr's list does not have.
+    let any = personality == Personality::Sonarr && language == -1;
+    if any || !(-2..=last).contains(&language) {
         failures.push(ValidationFailure::bare("UILanguage", "Invalid UI Language value"));
     }
     failures.extend(at_least("UILanguage", language, 1).map(|mut f| {

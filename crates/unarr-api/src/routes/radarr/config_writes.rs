@@ -18,8 +18,8 @@ use super::config;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::limits;
 use crate::routes::settings_writes::{
-    accepted, at_least, check, chmod_failure, host_overrides, int, object, recycle_bin_failures, rule,
-    save_config, save_host_overrides, text, Kind,
+    accepted, at_least, check, chmod_failure, host_overrides, illegal_characters, int, object,
+    recycle_bin_failures, rule, save_config, save_host_overrides, text, Kind,
 };
 use crate::state::AppState;
 
@@ -249,27 +249,37 @@ fn matches(pattern: &Regex, text: &str) -> bool {
 fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
     let mut failures = Vec::new();
     let standard = text(body, "standardMovieFormat");
-    if standard.is_empty() {
-        failures.push(ValidationFailure::not_empty(
-            "StandardMovieFormat",
-            json!(standard),
-        ));
-    }
+    failures.extend(ValidationFailure::empty_text(
+        "StandardMovieFormat",
+        body,
+        "standardMovieFormat",
+    ));
+    failures.extend(illegal_characters("StandardMovieFormat", &standard));
     let original = matches(&ORIGINAL_TOKEN, &standard);
     if !(original || (matches(&MOVIE_TITLE, &standard) && matches(&RELEASE_YEAR, &standard))) {
         failures.push(rule(
             "StandardMovieFormat",
             "ValidMovieFormatValidator",
             "Must contain either movie title and release year OR Original Title/Filename",
-            json!(standard),
+            body["standardMovieFormat"].clone(),
         ));
     }
-    let folder = text(body, "movieFolderFormat");
-    if folder.is_empty() {
-        failures.push(ValidationFailure::not_empty("MovieFolderFormat", json!(folder)));
-    }
+    let (folder, sent) = (text(body, "movieFolderFormat"), &body["movieFolderFormat"]);
+    failures.extend(ValidationFailure::empty_text(
+        "MovieFolderFormat",
+        body,
+        "movieFolderFormat",
+    ));
+    failures.extend(illegal_characters("MovieFolderFormat", &folder));
     let deprecated = unarr_core::movies::naming::deprecated_folder_tokens(&folder);
-    if !deprecated.is_empty() {
+    if !sent.is_string() {
+        failures.push(rule(
+            "MovieFolderFormat",
+            "IllegalMovieFolderTokensValidator",
+            "Must not contain deprecated tokens derived from file properties: {tokens}",
+            sent.clone(),
+        ));
+    } else if !deprecated.is_empty() {
         let tokens = deprecated.join(", ");
         let mut f = rule(
             "MovieFolderFormat",
@@ -285,7 +295,7 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
             "MovieFolderFormat",
             "ValidMovieFolderFormatValidator",
             "Must contain movie title",
-            json!(folder),
+            sent.clone(),
         ));
     }
     failures

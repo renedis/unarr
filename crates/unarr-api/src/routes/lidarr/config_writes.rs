@@ -17,8 +17,8 @@ use super::config;
 use crate::error::{ApiError, ApiResult};
 use crate::routes::limits;
 use crate::routes::settings_writes::{
-    accepted, at_least, check, chmod_failure, host_overrides, int, object, recycle_bin_failures, rule,
-    save_config, save_host_overrides, text, Kind,
+    accepted, at_least, check, chmod_failure, host_overrides, illegal_characters, int, object,
+    recycle_bin_failures, rule, save_config, save_host_overrides, text, Kind,
 };
 use crate::state::AppState;
 
@@ -26,7 +26,11 @@ use crate::state::AppState;
 pub async fn ui(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
     object(&body)?;
     // `Language.All`: to Arabic (31).
-    check(limits::ui_language_failures(int(&body, "uiLanguage"), 31))?;
+    check(limits::ui_language_failures(
+        unarr_core::Personality::Lidarr,
+        int(&body, "uiLanguage"),
+        31,
+    ))?;
     use Kind::*;
     save_config(
         &state,
@@ -172,20 +176,6 @@ fn matches(pattern: &Regex, text: &str) -> bool {
     pattern.is_match(text).unwrap_or(false)
 }
 
-/// `Path.GetInvalidPathChars` on Linux: the null character alone.
-fn illegal_characters(property: &str, value: &str) -> Option<ValidationFailure> {
-    value.contains('\0').then(|| {
-        let mut f = rule(
-            property,
-            "IllegalCharactersValidator",
-            "Contains illegal characters: \0",
-            json!(value),
-        );
-        f.placeholders = vec![("InvalidCharacters".into(), json!("\0"))];
-        f
-    })
-}
-
 /// `ValidTrackFormat` (both track formats) and `ValidArtistFolderFormat`,
 /// every rule that fails.
 fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
@@ -195,9 +185,7 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
         ("multiDiscTrackFormat", "MultiDiscTrackFormat"),
     ] {
         let format = text(body, key);
-        if format.trim().is_empty() {
-            failures.push(ValidationFailure::not_empty(property, json!(format)));
-        }
+        failures.extend(ValidationFailure::empty_text(property, body, key));
         failures.extend(illegal_characters(property, &format));
         let valid =
             (matches(&TRACK_TITLE, &format) && matches(&TRACK, &format)) || matches(&ORIGINAL_TOKEN, &format);
@@ -206,16 +194,19 @@ fn naming_failures(body: &Value) -> Vec<ValidationFailure> {
                 property,
                 "ValidStandardTrackFormatValidator",
                 "Must contain Track Title and Track numbers OR Original Title",
-                json!(format),
+                body[key].clone(),
             ));
         }
     }
     let folder = text(body, "artistFolderFormat");
-    if folder.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("ArtistFolderFormat", json!(folder)));
-    }
+    failures.extend(ValidationFailure::empty_text(
+        "ArtistFolderFormat",
+        body,
+        "artistFolderFormat",
+    ));
     failures.extend(illegal_characters("ArtistFolderFormat", &folder));
-    if !matches(&ARTIST_NAME_RE, &folder) {
+    // A regular expression passes a null.
+    if body["artistFolderFormat"].is_string() && !matches(&ARTIST_NAME_RE, &folder) {
         let mut f = rule(
             "ArtistFolderFormat",
             "RegularExpressionValidator",

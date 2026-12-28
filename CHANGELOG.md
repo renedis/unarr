@@ -11,6 +11,17 @@ an original (issue #9) is an entry of its own. How a version is cut:
 
 ## Unreleased
 
+**Fixed**
+
+- Sonarr, Radarr, Lidarr and Prowlarr: `PUT /config/host` refuses a bind
+  address that is no address, ports up to 1024 other than 80 and 443, and a
+  body without `allowedHosts`, as the originals do. Prowlarr refuses `0.0.0.0`
+  and `[::]` as allowed hosts too.
+- Lidarr: an album is not added when its artist cannot be: without a quality
+  or metadata profile that exists, or a root folder.
+- Sonarr, Radarr, Lidarr and Prowlarr: settings that are refused list every
+  rule that fails, in the originals' order, each with the value as it was sent.
+
 ## 0.5.1 — 2026-12-27
 
 **Fixed**

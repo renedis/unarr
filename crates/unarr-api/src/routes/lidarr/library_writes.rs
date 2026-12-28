@@ -19,7 +19,7 @@ use super::resources::{self as res, AlbumContext};
 use crate::error::{ApiError, ApiResult};
 use crate::query::Params;
 use crate::routes::limits;
-use crate::routes::settings_writes::{accepted, rule};
+use crate::routes::settings_writes::{accepted, check, rule};
 use crate::state::AppState;
 
 fn created(state: &AppState, path: &str, id: i64, body: Value) -> Response {
@@ -540,65 +540,56 @@ fn path_rule(property: &str, code: &str, message: String, path: &str) -> Validat
     f
 }
 
-/// `ArtistController`'s path rules (`Path`, when set), the first that
-/// fails: a valid path, not a root folder, no other artist's, not above
-/// another artist's, not the recycling bin, not a system folder.
+/// The path rules of `ArtistController` and `AlbumController`, the first
+/// that fails: a valid path, not a root folder, not another artist's (which
+/// `own` leaves out when it has no id to give), not above another artist's,
+/// not the recycling bin, not a system folder.
 fn artist_path_failure(
     conn: &rusqlite::Connection,
+    property: &str,
     path: &str,
-    own_id: i64,
+    own: Option<i64>,
 ) -> anyhow::Result<Option<ValidationFailure>> {
-    let roots = unarr_core::store::catalog::list_root_folders(conn)?;
+    let refused = |code: &str, message: String| path_rule(property, code, message, path);
     if !path.starts_with('/') {
-        return Ok(Some(path_rule(
-            "Path",
-            "PathValidator",
-            format!("Invalid Path: '{path}'"),
-            path,
-        )));
+        return Ok(Some(refused("PathValidator", format!("Invalid Path: '{path}'"))));
     }
+    let roots = unarr_core::store::catalog::list_root_folders(conn)?;
     if roots
         .iter()
         .any(|r| unarr_core::mediafiles::path_equals(&r.path, path))
     {
-        return Ok(Some(path_rule(
-            "Path",
+        return Ok(Some(refused(
             "RootFolderValidator",
             format!("Path '{path}' is already configured as a root folder"),
-            path,
         )));
     }
     let paths = store::all_artist_paths(conn)?;
-    if paths
-        .iter()
-        .any(|(id, p)| *id != own_id && unarr_core::mediafiles::path_equals(p, path))
-    {
-        return Ok(Some(path_rule(
-            "Path",
+    if own.is_some_and(|own| {
+        paths
+            .iter()
+            .any(|(id, p)| *id != own && unarr_core::mediafiles::path_equals(p, path))
+    }) {
+        return Ok(Some(refused(
             "ArtistPathValidator",
             format!("Path '{path}' is already configured for an existing artist"),
-            path,
         )));
     }
     if paths
         .iter()
-        .any(|(id, p)| *id != own_id && unarr_core::mediafiles::is_parent_path(path, p))
+        .any(|(id, p)| Some(*id) != own && unarr_core::mediafiles::is_parent_path(path, p))
     {
-        return Ok(Some(path_rule(
-            "Path",
+        return Ok(Some(refused(
             "ArtistAncestorValidator",
             format!("Path '{path}' is an ancestor of an existing artist"),
-            path,
         )));
     }
     let bin = unarr_core::store::config::config(conn, "recyclebin")?.unwrap_or_default();
     if !bin.trim().is_empty() {
         if let Some(relationship) = unarr_core::mediafiles::relationship_to(&bin, path) {
-            let mut f = path_rule(
-                "Path",
+            let mut f = refused(
                 "RecycleBinValidator",
                 format!("Path '{path}' is {relationship} configured recycle bin folder"),
-                path,
             );
             f.placeholders.push(("relationship".into(), json!(relationship)));
             return Ok(Some(f));
@@ -607,11 +598,9 @@ fn artist_path_failure(
     if let Some((relationship, system)) =
         unarr_core::mediafiles::system_folder_of(unarr_core::Personality::Lidarr, path)
     {
-        let mut f = path_rule(
-            "Path",
+        let mut f = refused(
             "SystemFolderValidator",
             format!("Path '{path}' is {relationship} system folder {system}"),
-            path,
         );
         f.placeholders.push(("systemFolder".into(), json!(system)));
         f.placeholders.push(("relationship".into(), json!(relationship)));
@@ -620,100 +609,150 @@ fn artist_path_failure(
     Ok(None)
 }
 
-/// The two profiles' rules: `ValidId`, then that the profile exists.
-fn profile_failures(conn: &rusqlite::Connection, body: &Value) -> anyhow::Result<Vec<ValidationFailure>> {
-    let mut failures = Vec::new();
-    let quality = body["qualityProfileId"].as_i64().unwrap_or(0);
-    let metadata = body["metadataProfileId"].as_i64().unwrap_or(0);
-    if quality <= 0 {
-        failures.push(ValidationFailure::greater_than(
-            "QualityProfileId",
-            json!(quality),
-            0,
-        ));
-    }
-    if metadata <= 0 {
-        failures.push(ValidationFailure::greater_than(
-            "MetadataProfileId",
-            json!(metadata),
-            0,
-        ));
-    }
-    if quality > 0
-        && !unarr_core::store::catalog::list_quality_profiles(conn)?
-            .iter()
-            .any(|p| p.id == quality)
-    {
-        failures.push(rule(
-            "QualityProfileId",
+/// The two profiles of an artist, as the rules name them.
+const PROFILES: [(&str, &str); 2] = [
+    ("QualityProfileId", "qualityProfileId"),
+    ("MetadataProfileId", "metadataProfileId"),
+];
+
+/// `QualityProfileExistsValidator` and `MetadataProfileExistsValidator`,
+/// which pass a 0.
+fn missing_profile(
+    conn: &rusqlite::Connection,
+    property: &str,
+    id: i64,
+) -> anyhow::Result<Option<ValidationFailure>> {
+    let (known, code, message) = if property.ends_with("QualityProfileId") {
+        let profiles = unarr_core::store::catalog::list_quality_profiles(conn)?;
+        (
+            profiles.iter().any(|p| p.id == id),
             "QualityProfileExistsValidator",
             "Quality Profile does not exist",
-            json!(quality),
-        ));
-    }
-    if metadata > 0
-        && !store::list_metadata_profiles(conn)?
-            .iter()
-            .any(|p| p.id == metadata)
-    {
-        failures.push(rule(
-            "MetadataProfileId",
+        )
+    } else {
+        let profiles = store::list_metadata_profiles(conn)?;
+        (
+            profiles.iter().any(|p| p.id == id),
             "MetadataProfileExistsValidator",
             "Metadata profile does not exist",
-            json!(metadata),
+        )
+    };
+    Ok((id != 0 && !known).then(|| rule(property, code, message, json!(id))))
+}
+
+/// `ArtistController`'s shared rules, in their order: `ValidId` on the
+/// profiles, the path when there is one, then that the profiles exist.
+fn shared_failures(
+    conn: &rusqlite::Connection,
+    body: &Value,
+    own_id: i64,
+) -> anyhow::Result<Vec<ValidationFailure>> {
+    let id = |key: &str| body[key].as_i64().unwrap_or(0);
+    let mut failures: Vec<ValidationFailure> = PROFILES
+        .iter()
+        .filter(|(_, key)| id(key) <= 0)
+        .map(|(property, key)| ValidationFailure::greater_than(property, json!(id(key)), 0))
+        .collect();
+    let path = body["path"].as_str().unwrap_or("");
+    if !path.trim().is_empty() {
+        failures.extend(artist_path_failure(conn, "Path", path, Some(own_id))?);
+    }
+    for (property, key) in PROFILES {
+        failures.extend(missing_profile(conn, property, id(key))?);
+    }
+    Ok(failures)
+}
+
+/// `RootFolderPath`: a valid path, and a root folder.
+fn root_failure(
+    conn: &rusqlite::Connection,
+    property: &str,
+    sent: &Value,
+) -> anyhow::Result<Option<ValidationFailure>> {
+    let root = sent.as_str().unwrap_or("");
+    if !root.starts_with('/') {
+        return Ok(Some(ValidationFailure::invalid_path(
+            unarr_core::Personality::Lidarr,
+            property,
+            sent,
+        )));
+    }
+    let known = unarr_core::store::catalog::list_root_folders(conn)?
+        .iter()
+        .any(|r| unarr_core::mediafiles::path_equals(&r.path, root));
+    Ok((!known).then(|| {
+        path_rule(
+            property,
+            "RootFolderExistsValidator",
+            format!("Root folder '{root}' does not exist"),
+            root,
+        )
+    }))
+}
+
+/// `AlbumController`'s rules for a new album: its own, then those on the
+/// artist it comes with.
+fn album_failures(conn: &rusqlite::Connection, body: &Value) -> anyhow::Result<Vec<ValidationFailure>> {
+    let foreign = body["foreignAlbumId"].as_str().unwrap_or("");
+    let mut failures = Vec::from_iter(ValidationFailure::empty_text(
+        "ForeignAlbumId",
+        body,
+        "foreignAlbumId",
+    ));
+    let taken = store::albums_where(conn, "WHERE b.foreign_album_id = ?1", [foreign])?;
+    if !taken.is_empty() {
+        failures.push(rule(
+            "ForeignAlbumId",
+            "AlbumExistsValidator",
+            "This album has already been added.",
+            json!(foreign),
         ));
     }
+    let artist = &body["artist"];
+    if !artist.is_object() {
+        failures.push(ValidationFailure::not_null("Artist"));
+        return Ok(failures);
+    }
+    failures.extend(ValidationFailure::empty_text(
+        "Artist.ForeignArtistId",
+        artist,
+        "foreignArtistId",
+    ));
+    for (property, key) in PROFILES {
+        let (property, id) = (format!("Artist.{property}"), artist[key].as_i64().unwrap_or(0));
+        if id <= 0 {
+            failures.push(ValidationFailure::greater_than(&property, json!(id), 0));
+        } else {
+            failures.extend(missing_profile(conn, &property, id)?);
+        }
+    }
+    let path = artist["path"].as_str().unwrap_or("");
+    failures.extend(if path.trim().is_empty() {
+        root_failure(conn, "Artist.RootFolderPath", &artist["rootFolderPath"])?
+    } else {
+        artist_path_failure(conn, "Artist.Path", path, None)?
+    });
     Ok(failures)
 }
 
 /// `ArtistController`'s rules for a new artist (shared and post).
 fn post_failures(conn: &rusqlite::Connection, body: &Value) -> anyhow::Result<Vec<ValidationFailure>> {
-    let mut failures = profile_failures(conn, body)?;
-    let path = body["path"].as_str().unwrap_or("");
-    if !path.trim().is_empty() {
-        failures.extend(artist_path_failure(conn, path, 0)?);
+    let mut failures = shared_failures(conn, body, 0)?;
+    let blank = |key: &str| body[key].as_str().is_none_or(|v| v.trim().is_empty());
+    if blank("rootFolderPath") && !body["path"].as_str().is_some_and(|p| p.starts_with('/')) {
+        failures.push(ValidationFailure::invalid_path(
+            unarr_core::Personality::Lidarr,
+            "Path",
+            &body["path"],
+        ));
     }
-    let root = body["rootFolderPath"].as_str().unwrap_or("");
-    let null_path = |property: &str| {
-        let mut f = ValidationFailure::rule(property, "PathValidator", "Invalid Path: '{path}'", Value::Null);
-        f.attempted_value = None;
-        f
-    };
-    if path.trim().is_empty() && root.trim().is_empty() {
-        failures.push(null_path("Path"));
+    if blank("path") {
+        failures.extend(root_failure(conn, "RootFolderPath", &body["rootFolderPath"])?);
     }
-    if path.trim().is_empty() {
-        if root.trim().is_empty() {
-            failures.push(null_path("RootFolderPath"));
-        } else if !root.starts_with('/') {
-            failures.push(path_rule(
-                "RootFolderPath",
-                "PathValidator",
-                format!("Invalid Path: '{root}'"),
-                root,
-            ));
-        } else {
-            let roots = unarr_core::store::catalog::list_root_folders(conn)?;
-            if !roots
-                .iter()
-                .any(|r| unarr_core::mediafiles::path_equals(&r.path, root))
-            {
-                failures.push(path_rule(
-                    "RootFolderPath",
-                    "RootFolderExistsValidator",
-                    format!("Root folder '{root}' does not exist"),
-                    root,
-                ));
-            }
-        }
-    }
-    let name = body["artistName"].as_str().unwrap_or("");
-    if name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("ArtistName", json!(name)));
-    }
+    failures.extend(ValidationFailure::empty_text("ArtistName", body, "artistName"));
     let foreign = body["foreignArtistId"].as_str().unwrap_or("");
-    if foreign.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("ForeignArtistId", json!(foreign)));
+    if let Some(empty) = ValidationFailure::empty_text("ForeignArtistId", body, "foreignArtistId") {
+        failures.push(empty);
     } else if store::find_artist(conn, foreign)?.is_some() {
         failures.push(rule(
             "ForeignArtistId",
@@ -824,27 +863,12 @@ pub async fn artist_update(
     let failures = state
         .db()
         .call(move |conn| {
-            let mut failures = Vec::new();
-            let path = b["path"].as_str().unwrap_or("");
-            if !path.trim().is_empty() {
-                failures.extend(artist_path_failure(conn, path, id)?);
-            }
-            // `QualityProfileExistsValidator` and its twin, after `ValidId`.
-            let quality = b["qualityProfileId"].as_i64().unwrap_or(0);
-            let metadata = b["metadataProfileId"].as_i64().unwrap_or(0);
-            let mut profiles = profile_failures(conn, &b)?;
-            profiles.retain(|f| {
-                (f.property_name == "QualityProfileId" && quality > 0)
-                    || (f.property_name == "MetadataProfileId" && metadata > 0)
-                    || f.error_code.as_deref() == Some("GreaterThanValidator")
-            });
-            failures.extend(profiles);
-            if path.trim().is_empty() || !path.starts_with('/') {
-                failures.push(path_rule(
+            let mut failures = shared_failures(conn, &b, id)?;
+            if !b["path"].as_str().is_some_and(|p| p.starts_with('/')) {
+                failures.push(ValidationFailure::invalid_path(
+                    unarr_core::Personality::Lidarr,
                     "Path",
-                    "PathValidator",
-                    format!("Invalid Path: '{path}'"),
-                    path,
+                    &b["path"],
                 ));
             }
             Ok(failures)
@@ -1194,6 +1218,8 @@ pub async fn artist_editor_delete(
 /// `POST /album`: `AddAlbumService.AddAlbum`, the artist added unrefreshed
 /// when the library does not have it, then `AlbumAddedEvent`.
 pub async fn album_create(State(state): State<AppState>, Json(body): Json<Value>) -> ApiResult<Response> {
+    let b = body.clone();
+    check(state.db().call(move |conn| album_failures(conn, &b)).await?)?;
     let foreign = body["foreignAlbumId"].as_str().unwrap_or("").to_string();
     let metadata = state.commands()?.lidarr_metadata().await;
     let info = unarr_core::music::refresh::album_info(&metadata, &foreign)

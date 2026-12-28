@@ -7,6 +7,8 @@
 
 use serde_json::{json, Map, Value};
 
+use crate::Personality;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValidationFailure {
     pub property_name: String,
@@ -97,6 +99,37 @@ impl ValidationFailure {
             &format!("'{}' must not be empty.", display_name(property)),
             attempted,
         )
+    }
+
+    /// `NotEmpty` on a text of `body`: one that is missing, empty or only
+    /// spaces, shown as it was sent.
+    pub fn empty_text(property: &str, body: &Value, key: &str) -> Option<ValidationFailure> {
+        let value = &body[key];
+        value
+            .as_str()
+            .is_none_or(|v| v.trim().is_empty())
+            .then(|| Self::not_empty(property, value.clone()))
+    }
+
+    /// `PathValidator` on what was sent. No path at all fails before the
+    /// message is given one, in Radarr after.
+    pub fn invalid_path(personality: Personality, property: &str, path: &Value) -> ValidationFailure {
+        let given = path.is_string() || personality == Personality::Radarr;
+        let shown = if given {
+            path.as_str().unwrap_or("")
+        } else {
+            "{path}"
+        };
+        let mut f = Self::rule(
+            property,
+            "PathValidator",
+            &format!("Invalid Path: '{shown}'"),
+            path.clone(),
+        );
+        if given {
+            f.placeholders = vec![("path".into(), path.clone())];
+        }
+        f
     }
 
     /// `'Fields' must not be empty.` for a `NotNullValidator`.

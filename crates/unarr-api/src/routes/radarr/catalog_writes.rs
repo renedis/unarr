@@ -90,10 +90,7 @@ async fn quality_profile_failures(state: &AppState, body: &Value) -> ApiResult<V
         .call(|c| store::catalog::list_custom_formats(c))
         .await?;
     let p = quality_profile_row(body, 0);
-    let mut failures = Vec::new();
-    if p.name.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("Name", json!(p.name)));
-    }
+    let mut failures = Vec::from_iter(ValidationFailure::empty_text("Name", body, "name"));
     failures.extend(at_least("MinUpgradeFormatScore", p.min_upgrade_format_score, 1));
     let cutoff_ok = p.items.iter().any(|i| {
         i.allowed && (i.quality == Some(p.cutoff) || (i.quality.is_none() && i.id == Some(p.cutoff)))
@@ -284,10 +281,7 @@ fn exclusion_failures(body: &Value, id: i64, all: &[ImportExclusion]) -> Vec<Val
             json!(tmdb),
         ));
     }
-    let title = text(body, "movieTitle");
-    if title.trim().is_empty() {
-        failures.push(ValidationFailure::not_empty("MovieTitle", json!(title)));
-    }
+    failures.extend(ValidationFailure::empty_text("MovieTitle", body, "movieTitle"));
     failures.extend(at_least("MovieYear", int(body, "movieYear"), 0));
     failures
 }

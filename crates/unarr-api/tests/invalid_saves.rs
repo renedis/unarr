@@ -1217,3 +1217,282 @@ async fn an_indexer_of_prowlarr_has_its_settings_by_type() {
     assert_eq!(value("vipExpiration"), Some(&json!("")), "{answer}");
     assert_eq!(value("notASetting"), None, "{answer}");
 }
+
+/// A refused save: the property and the message of each failure, in order.
+async fn failures(state: &AppState, method: &str, path: &str, body: &Value) -> Vec<(String, String)> {
+    let (status, answer) = send(state, method, path, body).await;
+    assert_eq!(status, 400, "{path}: {answer}");
+    let text = |f: &Value, key: &str| f[key].as_str().unwrap_or_default().to_string();
+    let list = answer.as_array().unwrap_or_else(|| panic!("{path}: {answer}"));
+    list.iter()
+        .map(|f| (text(f, "propertyName"), text(f, "errorMessage")))
+        .collect()
+}
+
+/// `failures` as they are compared.
+fn listed(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    expected
+        .iter()
+        .map(|(property, message)| (property.to_string(), message.to_string()))
+        .collect()
+}
+
+/// Every rule that fails is reported, not only the first of a property.
+#[tokio::test]
+async fn every_rule_that_fails_is_reported() {
+    let sonarr = state(Sonarr);
+    assert_eq!(
+        failures(&sonarr, "PUT", "config/naming/1", &json!({"id": 1})).await,
+        listed(&[
+            (
+                "StandardEpisodeFormat",
+                "'Standard Episode Format' must not be empty."
+            ),
+            (
+                "StandardEpisodeFormat",
+                "Must contain season and episode numbers OR Original Title"
+            ),
+            ("DailyEpisodeFormat", "'Daily Episode Format' must not be empty."),
+            (
+                "DailyEpisodeFormat",
+                "Must contain Air Date OR Season and Episode OR Original Title"
+            ),
+            ("AnimeEpisodeFormat", "'Anime Episode Format' must not be empty."),
+            (
+                "AnimeEpisodeFormat",
+                "Must contain Absolute Episode number OR Season and Episode OR Original Title"
+            ),
+            ("SeriesFolderFormat", "'Series Folder Format' must not be empty."),
+            ("SeasonFolderFormat", "'Season Folder Format' must not be empty."),
+            (
+                "SpecialsFolderFormat",
+                "'Specials Folder Format' must not be empty."
+            ),
+        ])
+    );
+    // A pattern passes what was not sent, and not a text without it.
+    let mut naming = get(&sonarr, "config/naming").await;
+    naming["seriesFolderFormat"] = json!(" ");
+    assert_eq!(
+        failures(&sonarr, "PUT", "config/naming/1", &naming).await,
+        listed(&[
+            ("SeriesFolderFormat", "'Series Folder Format' must not be empty."),
+            ("SeriesFolderFormat", "Must contain series title"),
+        ])
+    );
+    assert_eq!(
+        failures(&state(Radarr), "PUT", "config/naming/1", &json!({"id": 1})).await,
+        listed(&[
+            (
+                "StandardMovieFormat",
+                "'Standard Movie Format' must not be empty."
+            ),
+            (
+                "StandardMovieFormat",
+                "Must contain either movie title and release year OR Original Title/Filename"
+            ),
+            ("MovieFolderFormat", "'Movie Folder Format' must not be empty."),
+            (
+                "MovieFolderFormat",
+                "Must not contain deprecated tokens derived from file properties: {tokens}"
+            ),
+            ("MovieFolderFormat", "Must contain movie title"),
+        ])
+    );
+    for personality in [Sonarr, Radarr, Lidarr] {
+        let state = state(personality);
+        let mut profile = first(&get(&state, "qualityprofile").await);
+        profile["items"] = Value::Null;
+        let path = format!("qualityprofile/{}", profile["id"]);
+        assert_eq!(
+            failures(&state, "PUT", &path, &profile).await,
+            listed(&[
+                ("Cutoff", "Cutoff must be an allowed quality or group"),
+                ("Items", "'Items' must not be empty."),
+                ("Items", "Must contain at least one allowed quality"),
+                ("Items", "Individual qualities should not be named"),
+                ("Items", "Groups must contain multiple qualities"),
+                ("Items", "Groups must have an ID"),
+                ("Items", "Groups must have a unique ID"),
+                ("Items", "Qualities can only be used once"),
+                ("Items", "Must contain all qualities"),
+                ("Items", "Groups must have a name"),
+            ])
+        );
+    }
+}
+
+/// The host settings as they can be saved: the fixture allows any host.
+async fn host_of(state: &AppState) -> Value {
+    let mut host = get(state, "config/host").await;
+    host["allowedHosts"] = json!("unarr.test");
+    host
+}
+
+/// An address or a port the server could not listen on after its restart.
+#[tokio::test]
+async fn an_address_the_server_cannot_have_is_refused() {
+    for personality in ALL {
+        let state = state(personality);
+        let host = host_of(&state).await;
+        for (field, value, message) in [
+            (
+                "bindAddress",
+                json!("nowhere"),
+                "Must contain wildcard (*) or a valid IP Address",
+            ),
+            (
+                "bindAddress",
+                Value::Null,
+                "Must contain wildcard (*) or a valid IP Address",
+            ),
+            (
+                "bindAddress",
+                json!("255.255.255.255"),
+                "Must contain wildcard (*) or a valid IP Address",
+            ),
+            (
+                "port",
+                json!(1024),
+                "The specified condition was not met for 'Port'.",
+            ),
+        ] {
+            let mut sent = host.clone();
+            sent[field] = value;
+            let property = format!("{}{}", field[..1].to_uppercase(), &field[1..]);
+            assert_eq!(
+                failures(&state, "PUT", "config/host/1", &sent).await,
+                listed(&[(&property, message)]),
+                "{personality:?} {}",
+                sent[field]
+            );
+        }
+        // Nor is what it answers to left out.
+        for (hosts, message) in [
+            (Value::Null, Some("'Allowed Hosts' must not be empty.")),
+            (
+                json!("0.0.0.0"),
+                matches!(personality, Radarr | Prowlarr)
+                    .then_some("0.0.0.0 and [::] are not host names, leave empty to allow all hosts"),
+            ),
+        ] {
+            let mut sent = host.clone();
+            sent["allowedHosts"] = hosts;
+            let Some(message) = message else { continue };
+            assert_eq!(
+                failures(&state, "PUT", "config/host/1", &sent).await,
+                listed(&[("AllowedHosts", message)]),
+                "{personality:?}"
+            );
+        }
+        assert_eq!(host_of(&state).await, host);
+        for address in ["localhost", "::1", "*"] {
+            let mut sent = host.clone();
+            sent["bindAddress"] = json!(address);
+            let (status, answer) = send(&state, "PUT", "config/host/1", &sent).await;
+            assert_eq!(status, 202, "{personality:?} {address}: {answer}");
+        }
+    }
+}
+
+/// A failure shows the value as it was sent, and none that was not.
+#[tokio::test]
+async fn a_failure_shows_what_was_sent() {
+    let state = state(Radarr);
+    for (sent, shown) in [
+        (json!({"name": ""}), json!("")),
+        (json!({"name": null}), Value::Null),
+    ] {
+        let (_, answer) = send(&state, "POST", "customformat", &sent).await;
+        assert_eq!(answer[0]["attemptedValue"], shown, "{sent}: {answer}");
+        let placeholders = &answer[0]["formattedMessagePlaceholderValues"];
+        assert_eq!(placeholders["propertyValue"], shown, "{sent}: {answer}");
+    }
+    let mut host = host_of(&state).await;
+    host["backupInterval"] = json!(8);
+    let (_, answer) = send(&state, "PUT", "config/host/1", &host).await;
+    assert_eq!(
+        answer[0]["formattedMessagePlaceholderValues"],
+        json!({"from": 1, "to": 7, "value": 8, "propertyName": "Backup Interval", "propertyValue": 8})
+    );
+}
+
+/// `NotBlank` is two rules, and a text that is there passes the first. A
+/// folder that cannot be one is told of like the rest, but when Lidarr looks
+/// for it among the root folders.
+#[tokio::test]
+async fn a_blank_is_told_from_nothing() {
+    let sonarr = state(Sonarr);
+    let empty = "'Name' must not be empty.";
+    for (sent, rules) in [
+        (json!({}), 2),
+        (json!({"name": ""}), 1),
+        (json!({"name": " "}), 1),
+    ] {
+        let expected = vec![("Name", empty); rules];
+        assert_eq!(
+            failures(&sonarr, "POST", "command", &sent).await,
+            listed(&expected),
+            "{sent}"
+        );
+    }
+    let (_, answer) = send(&sonarr, "POST", "series", &json!({"path": " "})).await;
+    assert_eq!(answer[1]["propertyName"], "Path", "{answer}");
+    assert_eq!(answer[1]["attemptedValue"], " ", "{answer}");
+    let lidarr = state(Lidarr);
+    let mut folder = first(&get(&lidarr, "rootfolder").await);
+    for (path, message) in [
+        (Value::Null, "Invalid Path: '{path}'"),
+        (json!("x"), "Invalid Path: 'x'"),
+    ] {
+        folder["path"] = path;
+        let id = format!("rootfolder/{}", folder["id"]);
+        assert_eq!(
+            failures(&lidarr, "PUT", &id, &folder).await,
+            listed(&[("Path", message)])
+        );
+    }
+}
+
+/// An album comes with an artist that can be added: the profiles are there
+/// and there is a folder for it.
+#[tokio::test]
+async fn an_album_is_not_added_without_what_it_needs() {
+    let state = state(Lidarr);
+    let artists = get(&state, "artist").await;
+    assert_eq!(
+        failures(&state, "POST", "album", &json!({})).await,
+        listed(&[
+            ("ForeignAlbumId", "'Foreign Album Id' must not be empty."),
+            ("Artist", "'Artist' must not be empty."),
+        ])
+    );
+    let mut album = json!({
+        "foreignAlbumId": "11111111-2222-3333-4444-555555555555",
+        "artist": {"metadataProfileId": 99, "rootFolderPath": "/nowhere"},
+    });
+    assert_eq!(
+        failures(&state, "POST", "album", &album).await,
+        listed(&[
+            (
+                "Artist.ForeignArtistId",
+                "'Artist. Foreign Artist Id' must not be empty."
+            ),
+            (
+                "Artist.QualityProfileId",
+                "'Artist. Quality Profile Id' must be greater than '0'."
+            ),
+            ("Artist.MetadataProfileId", "Metadata profile does not exist"),
+            ("Artist.RootFolderPath", "Root folder '/nowhere' does not exist"),
+        ])
+    );
+    // One the library has is not added again.
+    let known = first(&get(&state, "album").await);
+    album["foreignAlbumId"] = known["foreignAlbumId"].clone();
+    album["artist"] = first(&artists);
+    assert_eq!(
+        failures(&state, "POST", "album", &album).await,
+        listed(&[("ForeignAlbumId", "This album has already been added.")])
+    );
+    assert_eq!(get(&state, "artist").await, artists);
+}

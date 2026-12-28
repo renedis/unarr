@@ -80,23 +80,13 @@ pub async fn start(
     Json(body): Json<Value>,
 ) -> ApiResult<Response> {
     let name = body["name"].as_str().unwrap_or("");
-    if name.trim().is_empty() {
+    if let Some(empty) = ValidationFailure::empty_text("Name", &body, "name") {
         // `NotBlank` is a NotNull and a NotEmpty rule; both fail on nothing.
-        let attempted = body["name"].clone();
-        return Err(ApiError::Validation(vec![
-            ValidationFailure::rule(
-                "Name",
-                "NotNullValidator",
-                "'Name' must not be empty.",
-                attempted.clone(),
-            ),
-            ValidationFailure::rule(
-                "Name",
-                "NotEmptyValidator",
-                "'Name' must not be empty.",
-                attempted,
-            ),
-        ]));
+        let mut failures = vec![empty];
+        if body["name"].is_null() {
+            failures.insert(0, ValidationFailure::not_null("Name"));
+        }
+        return Err(ApiError::Validation(failures));
     }
     let command = CommandBody::parse_posted(state.personality(), name, &body)
         .ok_or_else(|| ApiError::Internal(anyhow::anyhow!("Sequence contains no matching element")))?
