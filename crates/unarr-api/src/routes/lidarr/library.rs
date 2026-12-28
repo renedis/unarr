@@ -363,7 +363,7 @@ pub async fn albums(State(state): State<AppState>, uri: Uri) -> ApiResult<axum::
     let artist_id = b.int("artistId");
     let album_ids = b.ints("albumIds");
     let all_artist = b.bool("includeAllArtistAlbums", false);
-    b.finish()?;
+    b.finish_as(crate::binding::PROBLEM_JSON)?;
     let foreign = p
         .get("foreignAlbumId")
         .filter(|v| !v.is_empty())
@@ -461,7 +461,7 @@ pub async fn tracks(State(state): State<AppState>, uri: Uri) -> ApiResult<Json<V
     let album_id = b.int("albumId");
     let release_id = b.int("albumReleaseId");
     let track_ids = b.ints("trackIds");
-    b.finish()?;
+    b.finish_as(crate::binding::PROBLEM_JSON)?;
     if artist_id.is_none() && album_id.is_none() && release_id.is_none() && track_ids.is_empty() {
         return Err(ApiError::BadRequest(
             "One of artistId, albumId, albumReleaseId or trackIds must be provided".into(),
@@ -573,7 +573,7 @@ pub async fn track_files(State(state): State<AppState>, uri: Uri) -> ApiResult<J
     let file_ids = b.ints("trackFileIds");
     let album_ids = b.ints("albumId");
     let unmapped = b.nullable_bool("unmapped");
-    b.finish()?;
+    b.finish_as(crate::binding::PROBLEM_JSON)?;
     if artist_id.is_none() && file_ids.is_empty() && album_ids.is_empty() && unmapped.is_none() {
         return Err(ApiError::BadRequest(
             "artistId, albumId, trackFileIds or unmapped must be provided".into(),

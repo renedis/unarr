@@ -157,12 +157,37 @@ fn refused_query(personality: Personality, method: &Method, path: &str, uri: &Ur
     let mut binder = Binder::new(&params, personality);
     let naming = path == "/config/naming/examples";
     binder.check(parameters, event_names(personality), naming || path == "/search");
-    let read = if naming {
-        binder.finish_as("application/problem+json; charset=utf-8")
+    let read = if says_problem(personality, method, path) {
+        binder.finish_as(PROBLEM_JSON)
     } else {
         binder.finish()
     };
     read.err().map(IntoResponse::into_response)
+}
+
+/// What an action without `[Produces("application/json")]` calls the
+/// refusal of a value it cannot read.
+pub(crate) const PROBLEM_JSON: &str = "application/problem+json; charset=utf-8";
+
+/// Whether the original's action has no `[Produces]`.
+fn says_problem(personality: Personality, method: &Method, path: &str) -> bool {
+    match *method {
+        Method::GET => match personality {
+            _ if path == "/config/naming/examples" => true,
+            Personality::Radarr => path == "/credit",
+            Personality::Lidarr => matches!(
+                path,
+                "/album" | "/manualimport" | "/release" | "/rename" | "/retag" | "/track" | "/trackfile"
+            ),
+            Personality::Sonarr | Personality::Prowlarr => false,
+        },
+        Method::DELETE => true,
+        _ => {
+            path == "/episode/monitor"
+                || path.ends_with("/test")
+                || personality != Personality::Radarr && path.starts_with("/delayprofile/reorder/")
+        }
+    }
 }
 
 /// `RestController`: the id of a resource that is saved is the one its body
@@ -240,7 +265,7 @@ pub(crate) async fn read_body(State(state): State<AppState>, request: Request, n
     let content_type = if bodies::of(personality).plain(method.as_str(), &path) {
         "application/json; charset=utf-8"
     } else {
-        "application/problem+json; charset=utf-8"
+        PROBLEM_JSON
     };
     crate::error::validation_problem(document, content_type, json!({ member: [message] }))
 }
@@ -312,6 +337,36 @@ mod tests {
         assert_eq!(resource_id(&json!({}), 7), 7);
         assert_eq!(resource_id(&json!({"id": 0}), 7), 7);
         assert_eq!(resource_id(&json!({"id": 3}), 7), 3);
+    }
+
+    /// By whether the original's action has a `[Produces]`.
+    #[test]
+    fn a_query_is_refused_in_the_media_type_of_its_action() {
+        use Personality::{Lidarr, Prowlarr, Radarr, Sonarr};
+        for (personality, method, uri, problem) in [
+            (Sonarr, Method::GET, "/series?tvdbId=x", false),
+            (Sonarr, Method::GET, "/config/naming/examples?id=x", true),
+            (Sonarr, Method::DELETE, "/series/1?deleteFiles=x", true),
+            (Sonarr, Method::PUT, "/series/1?moveFiles=x", false),
+            (Sonarr, Method::PUT, "/episode/monitor?includeImages=x", true),
+            (Sonarr, Method::PUT, "/delayprofile/reorder/1?after=x", true),
+            (Radarr, Method::PUT, "/delayprofile/reorder/1?after=x", false),
+            (Radarr, Method::GET, "/credit?movieId=x", true),
+            (Radarr, Method::GET, "/alttitle?movieId=x", false),
+            (Radarr, Method::DELETE, "/queue/bulk?blocklist=x", true),
+            (Lidarr, Method::GET, "/album?artistId=x", true),
+            (Lidarr, Method::GET, "/manualimport?artistId=x", true),
+            (Lidarr, Method::GET, "/history/artist?artistId=x", false),
+            (Prowlarr, Method::POST, "/notification/test?forceTest=x", true),
+            (Prowlarr, Method::POST, "/notification?forceSave=x", false),
+            (Prowlarr, Method::GET, "/search?limit=x", false),
+        ] {
+            let path = uri.split('?').next().unwrap();
+            let answer = refused_query(personality, &method, path, &uri.parse().unwrap()).unwrap();
+            assert_eq!(answer.status(), StatusCode::BAD_REQUEST, "{uri}");
+            let said = answer.headers()[header::CONTENT_TYPE].to_str().unwrap();
+            assert_eq!(said == PROBLEM_JSON, problem, "{personality:?} {uri}: {said}");
+        }
     }
 
     #[test]
